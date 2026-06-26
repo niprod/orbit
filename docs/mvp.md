@@ -1,0 +1,252 @@
+# Orbit - MVP
+
+## Objectif du MVP
+
+Livrer une première version utile du logiciel avec le minimum de fonctionnalités nécessaires pour :
+
+- structurer l'organisation
+- créer et lier les projets
+- gérer les activités en arbre
+- saisir la charge mensuelle par rôle
+- visualiser les capacités et les écarts charge/capacité
+
+Le MVP doit être exploitable rapidement par un petit groupe d'utilisateurs pilotes.
+
+## Ce que le MVP doit faire
+
+### Organisation
+
+- gérer les départements
+- gérer les services
+- gérer les équipes
+- rattacher une équipe à un service ou directement à un département
+- gérer les utilisateurs
+- gérer les rôles
+- affecter les utilisateurs à une équipe avec un pourcentage d'occupation
+- autoriser plusieurs affectations d'équipe sur le même mois pour un utilisateur
+- répartir l'occupation de chaque affectation d'équipe entre des rôles
+- historiser la répartition des rôles des utilisateurs par période mensuelle
+- afficher une erreur si la répartition des rôles d'une affectation d'équipe n'atteint pas 100 % ou dépasse 100 %
+- gérer trois rôles applicatifs : `Viewer Only`, `Manager`, `Admin`
+- définir un périmètre de droit au niveau service, département ou société
+- définir la portée de visibilité d'un `Manager`
+
+### Projets
+
+- créer un projet
+- fixer son niveau à la création
+- rattacher un projet à un parent unique
+- gérer tout projet de niveau société comme un programme
+- modifier le parent d'un projet
+- interdire les rattachements inverses dans la hiérarchie organisationnelle
+- autoriser les sauts de niveau uniquement avec validation explicite
+- stocker un saut de niveau avec un simple indicateur booléen
+- afficher les projets dans les vues métier
+- gérer les statuts projet `draft`, `active` et `archived`
+- créer une version de planning de travail pour un projet
+- autoriser plusieurs versions de travail en parallèle pour un projet
+- nommer les versions de planning pour les distinguer
+- choisir une version source à copier lors de la création d'une version de travail
+- autoriser la copie depuis une version de travail, publiée ou archivée
+- créer une version de planning vide
+- supprimer une version de travail
+- supprimer directement une version de travail, même si elle contient des données de planning
+- publier explicitement une version de planning
+- garantir qu'une seule version de planning est publique par projet
+- rendre la version publiée totalement en lecture seule
+- archiver automatiquement l'ancienne version publiée lorsqu'une nouvelle version est publiée
+- conserver les versions archivées en lecture seule
+- afficher les versions archivées par défaut dans l'interface
+- créer automatiquement un rapport de publication à chaque publication
+- rattacher le rapport de publication au projet racine de la hiérarchie
+- rendre ce rapport lisible par tous les projets de la même hiérarchie
+- rendre les rapports de publication non modifiables après création
+- conserver et afficher les rapports de publication indéfiniment
+- permettre un commentaire de publication facultatif
+- garder les informations de base du projet hors version
+- archiver un projet en lecture seule
+- supprimer les versions `draft` et `archived` lorsqu'un projet est archivé
+- conserver les versions publiées et les rapports lors de l'archivage d'un projet
+- supprimer un projet non lié à un autre projet
+- réserver à l'`Admin` la suppression d'un projet lié à un autre projet
+
+### Activités
+
+- créer des activités
+- créer des sous-activités
+- réordonner les activités
+- afficher l'arbre des activités
+- ne pas gérer de statut métier ou d'avancement sur les activités
+- saisir une date de début et une date de fin sur une activité
+- rattacher une charge mensuelle à un rôle pour une activité
+- limiter la saisie des charges aux mois couverts par les dates de l'activité
+- conserver les charges existantes devenues hors période après modification des dates et les afficher en erreur
+- autoriser les charges uniquement sur les activités feuilles
+- empêcher qu'une activité chargée devienne parente sans déplacement ou suppression des charges
+
+### Charges et capacité
+
+- saisir une charge par mois
+- accepter des valeurs décimales
+- calculer la capacité mensuelle d'une équipe
+- calculer la capacité mensuelle disponible par rôle
+- prendre en compte la répartition de chaque affectation d'équipe entre plusieurs rôles
+- comparer la charge d'une activité à la capacité disponible du rôle concerné
+- afficher en rouge si charge > capacité
+- afficher en vert si charge = capacité
+- afficher en bleu si charge < capacité
+- ne pas appliquer de seuil
+- signaler un salarié à temps partiel sans le considérer comme une erreur
+- afficher une erreur visible si un salarié dépasse 100 %
+- alerter sans bloquer si une répartition de rôles est incomplète ou dépasse 100 %
+
+### Jalons
+
+- créer un jalon de date fixe jour/mois/année
+- créer un jalon lié à la date de fin d'une activité
+- faire suivre automatiquement un jalon lié lorsque la date de fin de son activité change
+- demander si un jalon recréé avec le même nom qu'un jalon absent doit réutiliser l'identité stable précédente
+- avertir et demander confirmation avant de supprimer un jalon utilisé comme dépendance
+- définir un jalon comme public ou privé
+- permettre à une activité de dépendre d'un jalon public publié du même projet ou d'un projet de la même hiérarchie
+- faire pointer une dépendance vers le jalon de la version publiée actuelle du projet source
+- conserver une dépendance dont le jalon public n'existe plus dans la version publiée actuelle et l'afficher en erreur
+- limiter la visibilité des jalons publics à la même hiérarchie de projets
+- limiter le MVP à un seul jalon dépendant par activité
+- empêcher qu'une activité dépende d'un jalon qu'elle produit elle-même
+- empêcher les cycles indirects de dépendances entre activités et jalons
+- afficher une alerte si une activité est prévue avant le jalon dont elle dépend
+- rattacher un jalon projet à un jalon programme
+- afficher un jalon en rouge s'il est en retard par rapport au jalon programme lié
+
+### Vues
+
+- accueil simple
+- vue projet
+- vue service - projet
+- vue département - projet
+- vue équipe
+- vue société
+
+## Ce que le MVP ne doit pas faire
+
+- gestion détaillée des droits complexes
+- workflow d'approbation
+- versioning complet des rattachements de projet
+- planification intra-mensuelle
+- déplacement automatique des activités à partir des dépendances de jalons
+- affectation nominative d'un salarié à une activité
+- intégration email, export avancé, ou reporting complexe
+- notifications temps réel
+- gestion avancée des congés et absences
+
+## Priorités fonctionnelles
+
+### Priorité 1
+
+Les fonctions indispensables pour faire tourner le produit :
+
+- structure organisationnelle
+- projets
+- activités
+- charge mensuelle
+- capacité mensuelle
+- vues projet et département
+
+### Priorité 2
+
+Les fonctions utiles mais non bloquantes :
+
+- vue service
+- vue société
+- jalons
+- vue équipe
+
+### Priorité 3
+
+Les fonctions à repousser :
+
+- export PDF/Excel
+- tableaux de bord avancés
+- filtres très poussés
+- personnalisation graphique
+- audit complet des modifications
+
+## Parcours MVP cible
+
+### Création de structure
+
+1. créer les départements
+2. créer les services
+3. créer les équipes
+4. créer les rôles
+5. créer les utilisateurs
+6. affecter les utilisateurs aux équipes
+7. répartir l'occupation de chaque affectation d'équipe entre les rôles
+
+### Création projet
+
+1. créer un projet
+2. choisir son niveau
+3. définir son parent
+4. créer les activités
+5. répartir les charges par rôle et par mois
+6. créer les jalons
+
+### Contrôle
+
+1. ouvrir une vue service ou département
+2. observer les charges et capacités par mois
+3. repérer les zones rouges, vertes ou bleues
+4. ouvrir le détail projet ou activité
+5. corriger la charge ou le rattachement
+
+## Règles de coupe pour le MVP
+
+- rester strict sur la granularité mensuelle
+- garder la hiérarchie des projets simple
+- conserver l'arbre des activités comme seule hiérarchie profonde
+- limiter le versioning au planning du projet, sans versionner les métadonnées projet
+- éviter toute complexité de droits au départ
+- privilégier une interface claire à une interface riche
+
+## Données minimales à préparer
+
+- départements de l'entreprise
+- services rattachés
+- équipes de base
+- salariés pilotes
+- rôles métiers principaux
+- un ou deux programmes
+- quelques projets liés
+- des activités tests
+- des charges mensuelles fictives
+
+## Critères de réussite du MVP
+
+Le MVP est réussi si l'on peut :
+
+- représenter l'organisation réelle de l'entreprise
+- suivre plusieurs projets liés à un programme
+- voir les activités sous forme d'arbre
+- saisir une charge mensuelle par rôle
+- comparer cette charge à la capacité mensuelle disponible sur le même rôle
+- visualiser les écarts charge/capacité sans bloquer la saisie
+- visualiser l'égalité charge/capacité en vert
+- visualiser les erreurs d'occupation ou de répartition sans bloquer la saisie
+- identifier rapidement les problèmes de capacité
+
+## Ce qui viendra après
+
+Une fois le MVP validé, on pourra ajouter :
+
+- vues plus détaillées
+- filtres avancés
+- exports
+- historique enrichi
+- droits plus fins
+- ergonomie de saisie plus poussée
+
+## Prochaine étape
+
+Définir la structure initiale du code PHP et les premiers écrans à coder.
