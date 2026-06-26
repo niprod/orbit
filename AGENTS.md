@@ -24,8 +24,9 @@ AI agents must use a dedicated development branch for their work.
 
 Strict rules:
 
-- Never push to the `master` branch.
-- Do not develop directly on `master`.
+- Never push directly to the `main` branch.
+- Never push directly to the `master` branch if it exists.
+- Do not develop directly on `main` or `master`.
 - Prefer a dedicated branch named for the task, for example `feature/sql-installer` or `fix/project-versions`.
 - Commit work regularly.
 - Keep commits atomic: each commit should contain one coherent change.
