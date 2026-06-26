@@ -1,0 +1,36 @@
+# Development Rules For AI Agents
+
+## Database Changes
+
+Any database schema or data migration required by application code must be
+implemented as an incremental SQL file in `sql/`.
+
+Strict rules:
+
+- Before changing code that depends on database structure, inspect `sql/`.
+- Create exactly one new SQL file per logical database change set.
+- Name SQL files with the next integer: `1.sql`, `2.sql`, `3.sql`, etc.
+- Never edit, reorder, rename, or delete an existing numbered SQL file.
+- Do not commit `sql/current.ini`; it is environment-local state.
+- If a change needs no database update, say so explicitly in the final response.
+- Run or mention the update path after adding SQL: `http://orbit.local/update.php`.
+
+The production update tool reads CakePHP datasource configuration and applies
+pending SQL files in order.
+
+## Git Workflow
+
+AI agents must use a dedicated development branch for their work.
+
+Strict rules:
+
+- Never push to the `master` branch.
+- Do not develop directly on `master`.
+- Prefer a dedicated branch named for the task, for example `feature/sql-installer` or `fix/project-versions`.
+- Commit work regularly.
+- Keep commits atomic: each commit should contain one coherent change.
+- Push work regularly to the remote task branch.
+- Before committing, check `git status` and make sure no local secrets or ignored runtime files are staged.
+- Before pushing, run the relevant checks for the change.
+- If a database change is included, commit the matching `sql/N.sql` file with the application code that requires it.
+- Mention the branch name, commit hash, and verification status in the final response.

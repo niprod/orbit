@@ -598,6 +598,32 @@ La structure doit suivre les conventions CakePHP 5 :
 - `plugins/` : extensions éventuelles
 - `tests/` : tests automatisés
 - `docs/` : documentation projet
+- `sql/` : fichiers SQL incrémentaux exécutés par l'outil de mise à jour
+
+## Mise à jour de production
+
+Le site fournit un outil web léger pour installer ou mettre à jour la base après un déploiement :
+
+```text
+/update.php
+```
+
+Principes :
+
+- l'outil lit les informations de connexion depuis la datasource CakePHP `default`
+- les scripts SQL incrémentaux sont stockés dans `sql/`
+- les scripts sont nommés `1.sql`, `2.sql`, `3.sql`, etc.
+- `sql/current.ini` contient la version appliquée sur l'environnement courant
+- `sql/current.ini` n'est pas versionné
+- si aucune version courante n'est détectée et que la base n'est pas vide, l'outil demande une confirmation avant d'agir
+- au premier lancement autorisé, l'outil vérifie que le projet CakePHP est correctement configuré
+- après chaque fichier SQL appliqué, l'outil met à jour `sql/current.ini`
+
+Règle de développement stricte :
+
+- toute modification de structure ou de données SQL nécessaire à l'application doit créer un nouveau fichier incrémental dans `sql/`
+- un fichier SQL déjà créé ne doit jamais être modifié après application
+- cette règle est aussi documentée dans `AGENTS.md` pour les interventions IA
 
 ## Décisions techniques recommandées
 

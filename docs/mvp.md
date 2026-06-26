@@ -249,4 +249,4 @@ Une fois le MVP validé, on pourra ajouter :
 
 ## Prochaine étape
 
-Définir la structure initiale du code PHP et les premiers écrans à coder.
+Définir le schéma SQL initial sous forme de fichier incrémental dans `sql/`, puis coder les premiers écrans.

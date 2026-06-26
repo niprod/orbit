@@ -14,6 +14,19 @@ Le modèle doit rester lisible et évolutif.
 La base cible est MySQL, utilisée via CakePHP 5 et ses migrations.
 La base locale de développement s'appelle `orbit` et utilise l'utilisateur MySQL `orbit`.
 
+## Mises à jour incrémentales
+
+Les changements SQL sont appliqués par fichiers incrémentaux dans le dossier `sql/`.
+
+Règles :
+
+- chaque changement SQL requis par le code doit créer un nouveau fichier `N.sql`
+- `N` est un entier strictement croissant
+- les fichiers sont exécutés dans l'ordre numérique par `webroot/update.php`
+- la version appliquée est stockée localement dans `sql/current.ini`
+- `sql/current.ini` n'est pas versionné
+- si la base n'est pas vide et qu'aucune version courante n'existe, l'outil demande confirmation avant le premier lancement
+
 ## Choix de modélisation
 
 - identifiants techniques en `BIGINT` auto-incrémentés ou équivalent
