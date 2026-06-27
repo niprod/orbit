@@ -141,6 +141,53 @@ Priorite 3 - finition et coherence :
 
 Etat global apres re-analyse : boucle a poursuivre. Les corrections de `081d6b3` sont confirmees et utiles, mais le MVP reste incomplet cote UI/UX : les vues projet, charges, service/departement/societe et les formulaires metier critiques ne sont pas encore au niveau attendu.
 
+### Iteration 2 - commit `9d323c1`
+
+La deuxieme boucle de correction a ete commitee sur la branche
+`codex/mvp-ui-ux-loop` avec le commit `9d323c1` (`Add project version load grid autosave`).
+
+Fichiers applicatifs modifies par cette iteration :
+
+- `src/Controller/ActivityRoleLoadsController.php`
+- `src/Controller/ProjectVersionsController.php`
+- `templates/ProjectVersions/view.php`
+- `webroot/css/orbit.css`
+
+Corrections constatees apres inspection :
+
+- `templates/ProjectVersions/view.php` expose maintenant une grille `Monthly role loads` sur la fiche version.
+- La grille affiche les activites feuilles, les roles, les dates d'activite et les mois utiles.
+- Les cellules de charge sont editables seulement si la version est `draft` et si l'utilisateur peut gerer le projet.
+- Les versions publiees, archivees ou non editables affichent les charges en lecture seule.
+- Les mois hors periode d'activite sont bloques cote interface et les charges hors periode deja presentes sont signalees.
+- `ActivityRoleLoads::autosave` sauvegarde les charges mensuelles par activite, role et mois avec validation serveur.
+- `ProjectVersionsController::view` prepare les activites feuilles, les mois, les charges par cellule et les roles disponibles pour alimenter la grille.
+- `webroot/css/orbit.css` ajoute les styles de grille, cellules, etats `saving` / `saved` / `error` et messages de statut.
+
+Ecart mis a jour :
+
+- L'ecart "charges par role uniquement en CRUD" est maintenant partiellement corrige. Il existe une grille mensuelle de charges dans la fiche version et l'edition inline est branchee sur un autosave serveur.
+
+Limites a conserver dans le suivi :
+
+- La grille est situee dans la fiche version, pas encore dans une vue projet complete et integree.
+- Les activites restent affichees principalement en tables separees ; l'arbre d'activites metier reste limite.
+- Le filtrage des roles est imparfait : il repose sur le departement du projet quand il existe, mais ne garantit pas encore un choix parfaitement contextualise par service, equipe, perimetre ou projet.
+- La vue capacite ne propose toujours pas de drill-down depuis une cellule vers le projet, l'activite ou la charge responsable.
+- Le formulaire projet reste trop CRUD et les parcours de creation/rattachement ne sont pas encore suffisamment guides.
+- Les vues Service, Departement et Societe restent ouvertes.
+- Les charges sont mieux saisissables sur une version, mais la planification projet reste fragmentee entre projet, version, activites, jalons et capacite.
+
+Verification de cette iteration :
+
+- `/opt/homebrew/opt/php@8.3/bin/php -l src/Controller/ActivityRoleLoadsController.php` : OK.
+- `/opt/homebrew/opt/php@8.3/bin/php -l src/Controller/ProjectVersionsController.php` : OK.
+- `/opt/homebrew/opt/php@8.3/bin/php -l templates/ProjectVersions/view.php` : OK.
+- `/opt/homebrew/opt/php@8.3/bin/php vendor/bin/phpunit tests/TestCase/Controller/CapacityControllerTest.php` : OK.
+- `git diff --check` : OK.
+
+Aucun SQL n'est necessaire pour cette iteration de documentation. Etat global : boucle a poursuivre. Le commit `9d323c1` corrige un ecart important sur la saisie des charges, mais le MVP UI/UX n'est pas encore complet.
+
 ## Etat general
 
 Le projet dispose deja d'un socle technique solide et d'une intention produit claire. Les entites principales du MVP sont presentes dans le code : organisation, salaries, roles, projets, versions, activites, charges, jalons, rapports de publication et droits utilisateurs.
@@ -246,6 +293,8 @@ La vue `templates/ProjectVersions/view.php` permet deja :
 - de voir les rapports de publication
 - de creer rapidement une activite sur une version draft
 - de creer rapidement un jalon sur une version draft
+- de saisir les charges mensuelles par role dans une grille sur les activites feuilles d'une version draft
+- de sauvegarder automatiquement les charges modifiees depuis cette grille
 
 Cette vue constitue un bon point d'entree technique pour construire la future vue projet metier.
 
@@ -365,24 +414,23 @@ Aujourd'hui, la vue projet affiche surtout :
 - rapports
 - actions de creation/publish de version
 
-La vue version affiche les activites et jalons, mais sous forme de tables separees.
+La vue version affiche les activites, les jalons et maintenant une grille de charges mensuelles par role. Elle reste cependant une fiche version technique plus qu'une vue projet metier complete.
 
 Il manque :
 
 - l'arbre d'activites visible directement
-- l'edition rapide des charges mensuelles par role
-- l'integration charges / activites / jalons dans un meme espace de travail
+- l'integration complete charges / activites / jalons dans un meme espace de travail projet
 - une navigation claire entre projet, version, activite et sous-activite
 - une lecture claire des versions publiees et archivees en lecture seule
 - une vraie vue de planning projet orientee metier
 
-### Saisie des charges trop technique
+### Saisie des charges partiellement corrigee
 
-Les charges existent via `ActivityRoleLoads`, mais la saisie n'est pas proposee dans une grille metier.
+Les charges existent via `ActivityRoleLoads` et la fiche version propose maintenant une grille mensuelle par role.
 
-L'utilisateur doit passer par des ecrans CRUD techniques.
+La correction est importante : l'utilisateur peut saisir des charges sur les activites feuilles d'une version draft sans passer par le formulaire CRUD `ActivityRoleLoads::add`.
 
-Le MVP demande une saisie mensuelle par role, lisible et rapide, idealement proche du tableur salaries.
+Limites restantes : cette grille est dans `templates/ProjectVersions/view.php`, pas encore dans une vue projet complete. Les roles disponibles sont filtres de facon imparfaite, le drill-down capacite n'est pas branche et le parcours global reste fragmente entre version, activites, jalons et capacite.
 
 ### Formulaires CRUD trop bruts
 
@@ -509,7 +557,7 @@ Le parcours actuel est plutot :
 4. ouvrir la version
 5. creer une activite via quick add
 6. ouvrir l'activite
-7. passer par les CRUD de charges pour saisir les charges
+7. saisir les charges dans la grille de fiche version, puis retourner ailleurs pour comprendre les impacts capacite
 
 Ce parcours demande trop de comprehension technique.
 
@@ -623,26 +671,29 @@ Risque MVP : eleve, car la vue projet repose dessus.
 
 ### Charges et capacite
 
-Etat : calcul present, saisie insuffisante.
+Etat : calcul present, saisie partiellement corrigee.
 
 Fait :
 
 - charge mensuelle par role
+- grille mensuelle de charges par role sur la fiche version
+- autosave serveur des charges modifiees dans une version draft
 - capacite mensuelle calculee
 - comparaison charge/capacite
 - couleurs rouge/vert/bleu
 - contrainte charge uniquement sur activite feuille
 - contrainte charge seulement sur version draft
+- limitation UI aux mois couverts par l'activite
+- affichage des charges hors periode en erreur dans la fiche version
 
 Manque :
 
-- saisie charge dans une grille metier
-- limitation UI aux mois couverts par l'activite
-- affichage des charges hors periode en erreur
-- recalcul interactif apres modification
+- integration de cette grille dans une vraie vue projet metier
+- role filtering parfaitement contextualise
+- recalcul interactif complet des impacts capacite apres modification
 - lien clair depuis cellule capacite vers projet/activite en cause
 
-Risque MVP : eleve.
+Risque MVP : moyen a eleve. L'ecart CRUD est reduit, mais la lecture charge/capacite reste encore trop separee.
 
 ### Jalons
 
@@ -716,11 +767,12 @@ Actions recommandees :
 
 1. Afficher l'arbre d'activites dans la vue projet ou version.
 2. Permettre la creation de sous-activite depuis l'arbre.
-3. Ajouter une grille de charges par role et mois.
-4. Brancher l'edition inline des charges.
+3. Integrer la grille de charges existante dans un espace projet plus complet.
+4. Renforcer le filtrage des roles selon le perimetre reel du projet.
 5. Afficher les jalons dans le meme contexte.
 6. Distinguer clairement version draft, published et archived.
 7. Rendre les versions published/archived visiblement non editables.
+8. Relier les modifications de charges a la lecture capacite.
 
 ### Priorite 3 : remplacer les formulaires CRUD critiques
 
@@ -765,4 +817,4 @@ Pour atteindre un MVP exploitable par un groupe pilote, il faut concentrer l'eff
 2. creer une vue projet metier avec arbre d'activites et charges mensuelles
 3. remplacer les CRUD visibles par des parcours guides
 
-En l'etat, l'application est une bonne base de prototype avance. L'iteration 1 a corrige plusieurs ecarts critiques de la grille Salaries, mais le rapport ne conclut pas que le MVP est pret : la boucle continue, avec en priorite les validations Salaries restantes, la vraie vue projet et les vues service/departement/societe.
+En l'etat, l'application est une bonne base de prototype avance. L'iteration 1 a corrige plusieurs ecarts critiques de la grille Salaries et l'iteration 2 a partiellement corrige l'ecart des charges par role en ajoutant une grille mensuelle autosauvegardee dans la fiche version. Le rapport ne conclut pas que le MVP est pret : la boucle continue, avec en priorite les validations Salaries restantes, la vraie vue projet integree, le drill-down capacite et les vues service/departement/societe.
