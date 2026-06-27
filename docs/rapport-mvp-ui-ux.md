@@ -1760,6 +1760,167 @@ role/equipe reste absente, que les actions role/equipe ne sont pas encore des
 modales ou panneaux contextuels, et que les vues Service/Departement/Societe ne
 sont pas encore des cockpits metier complets.
 
+### Iteration 9 - re-analyse apres 5f166df et 535695c
+
+Cette re-analyse reprend l'etat du projet apres :
+
+- `5f166df` (`Guide employee assignment add flows`)
+- `535695c` (`Update MVP UI UX report after assignment flows`)
+
+Elle confirme que `535695c` documente la correction sans changer le code
+applicatif. La presente re-analyse ne modifie que ce rapport et ne requiert
+aucun SQL.
+
+#### Flux d'ajout role/equipe Salaries
+
+Correction confirmee.
+
+Par inspection de `templates/Employees/index.php`, les actions visibles
+`+ ajouter un role` et `+ ajouter a une equipe` pointent toujours depuis la
+grille Salaries vers les controleurs dedies, avec le contexte utile dans la
+query string :
+
+- `employee_team_assignment_id`, `start_month`, `allocation_percent` pour
+  l'ajout de role.
+- `employee_id`, `start_month`, `occupation_percent` pour l'ajout a une
+  equipe.
+
+Par inspection de `EmployeeRoleAssignmentsController::add` et
+`EmployeeTeamAssignmentsController::add`, ce contexte est maintenant repris
+dans les entites avant rendu, les timestamps sont alimentes cote serveur, les
+messages flash sont francises et les sauvegardes redirigent vers
+`Employees::index`.
+
+Par inspection de `templates/EmployeeRoleAssignments/add.php` et
+`templates/EmployeeTeamAssignments/add.php`, les pages d'ajout ne sont plus des
+CRUD bruts :
+
+- elles affichent un titre metier en francais ;
+- elles montrent le contexte salarie/equipe quand il existe ;
+- elles masquent `created_at` et `updated_at` ;
+- elles guident la saisie en deux sections ;
+- elles proposent `Retour a la grille Salaries` et `Annuler` vers la grille.
+
+Conclusion : l'ecart "action d'ajout visible mais branchee vers un CRUD
+technique" est corrige de facon defendable. Le parcours reste une page
+dediee, pas une modale ou un panneau inline, mais il est maintenant coherent,
+contextualise et reconnecte a la vue tableur.
+
+#### Actions et parcours encore incomplets
+
+La conformite MVP complete n'est pas defendable.
+
+Priorite haute :
+
+- L'occupation equipe (`occupation_percent`) n'est toujours pas editable
+  inline dans `templates/Employees/index.php`. La grille affiche et utilise
+  cette valeur pour calculer la capacite, mais seul `allocation_percent` est
+  modifiable et autosauvegarde via `Employees::updateRoleAllocation`.
+- Les diagnostics Salaries sont bien visibles et recalcules apres autosave,
+  mais l'utilisateur ne peut corriger dans la grille que la repartition de role,
+  pas une occupation equipe excessive ou incorrecte.
+- La suppression de ligne role/equipe demandee par `docs/ecrans.md` n'est pas
+  exposee dans la grille. Le ruban supprime uniquement le salarie selectionne.
+- Les commandes `Gerer les roles` et `Gerer les equipes` du ruban Salaries
+  restent des liens vers `Roles::index` et `Teams::index`. Elles ne sont pas
+  encore des interfaces modales ou contextuelles dans le flux Salaries.
+
+Priorite moyenne :
+
+- `templates/ProjectVersions/view.php` contient une grille autosauvegardee de
+  charges mensuelles, mais la creation d'activite et de jalon reste dans un
+  bloc `Quick add` avec plusieurs libelles anglais et champs techniques
+  (`stable_key`, `type`, `visibility`, `sort_order`).
+- `templates/Projects/view.php` expose le cockpit planning, le commentaire de
+  publication et la suppression de draft, mais conserve plusieurs libelles
+  anglais (`Edit`, `Archive`, `Delete`, `Project scope`, `Draft versions`,
+  `Read-only planning`, etc.).
+- `templates/Services/index.php` et `templates/Departments/index.php` sont
+  devenus plus metier, mais restent des index tabulaires avec actions `View`,
+  `Edit`, `Delete` et boutons `New Service` / `New Department` en anglais.
+- `templates/Capacity/index.php` est maintenant filtrable et propose un
+  drill-down par cellule vers projet, version, activite et charge. Le fond MVP
+  est corrige, mais la presentation reste dense, avec style local inline et
+  libelles non harmonises (`Role`, `No team`, `Charge egale a la capacite`).
+
+Priorite basse mais visible :
+
+- Le shell `templates/layout/default.php` active correctement les onglets
+  Salaries, Service, Departement et Societe selon les controleurs et le scope,
+  mais les commandes du ruban utilisent encore des icones texte (`R`, `E`,
+  `C`, `P`) plutot que de vrais pictogrammes ou libelles visuellement
+  standardises.
+- Plusieurs confirmations et messages restent en anglais dans les parcours
+  projet et referentiels.
+- La synthese generale plus bas dans ce rapport reste historique : elle doit
+  etre relue lors d'une tranche de nettoyage documentaire finale, car plusieurs
+  points deja corriges y apparaissent encore comme manquants.
+
+#### Re-evaluation MVP UI/UX
+
+Ce qui est maintenant solide pour le MVP pilote :
+
+- grille Salaries avec groupes salarie/equipe/role, actions d'ajout visibles,
+  totaux, selection salarie et autosave reel de l'allocation role ;
+- diagnostics serveur et client sur occupation totale et repartition roles ;
+- formulaires d'ajout role/equipe contextualises et reconnectes a la grille ;
+- grille de charges mensuelles par role sur version de planning draft ;
+- capacite avec filtres service/departement et drill-down vers les causes ;
+- cockpit projet avec versions draft/published/archived, publication avec
+  commentaire et suppression de draft ;
+- formulaires projet add/edit guides et validations serveur de hierarchie.
+
+Ce qui empeche encore de dire `tout est OK` :
+
+- edition inline de l'occupation equipe absente ;
+- suppression de lignes role/equipe absente dans la grille Salaries ;
+- gestion roles/equipes encore hors modales depuis le ruban Salaries ;
+- arbre d'activites et jalons encore trop proches d'un formulaire technique ;
+- vues Service, Departement et Societe encore insuffisamment cockpit ;
+- harmonisation francaise et finition des actions visibles incomplete.
+
+Etat global apres re-analyse : boucle a poursuivre.
+
+Prochaine correction recommandee : ajouter l'edition inline autosauvegardee de
+`occupation_percent` dans la grille Salaries, avec endpoint serveur dedie,
+recalcul des diagnostics apres sauvegarde, mise a jour des totaux de capacite
+et tests controller. C'est la correction la plus utile car elle ferme le
+principal decalage restant entre diagnostic visible et action corrective
+directement accessible dans le tableur.
+
+#### Verification executee pour cette re-analyse
+
+Inspection realisee :
+
+- `docs/rapport-mvp-ui-ux.md`
+- `docs/mvp.md`
+- `docs/ecrans.md`
+- `templates/Employees/index.php`
+- `src/Controller/EmployeesController.php`
+- `templates/EmployeeTeamAssignments/add.php`
+- `templates/EmployeeRoleAssignments/add.php`
+- `src/Controller/EmployeeTeamAssignmentsController.php`
+- `src/Controller/EmployeeRoleAssignmentsController.php`
+- `tests/TestCase/Controller/EmployeeTeamAssignmentsControllerTest.php`
+- `tests/TestCase/Controller/EmployeeRoleAssignmentsControllerTest.php`
+- `tests/TestCase/Controller/EmployeesControllerTest.php`
+- `templates/layout/default.php`
+- `templates/Capacity/index.php`
+- `src/Controller/CapacityController.php`
+- `templates/Services/index.php`
+- `templates/Departments/index.php`
+- `templates/Projects/view.php`
+- `templates/ProjectVersions/view.php`
+- `templates/Projects/add.php`
+- `src/Controller/ProjectsController.php`
+
+Verification executee :
+
+- `/opt/homebrew/opt/php@8.3/bin/php vendor/bin/phpunit tests/TestCase/Controller/EmployeeTeamAssignmentsControllerTest.php` : OK, PHP 8.3.21, 2 tests, 13 assertions.
+- `/opt/homebrew/opt/php@8.3/bin/php vendor/bin/phpunit tests/TestCase/Controller/EmployeeRoleAssignmentsControllerTest.php` : OK, PHP 8.3.21, 2 tests, 13 assertions.
+- `/opt/homebrew/opt/php@8.3/bin/php vendor/bin/phpunit tests/TestCase/Controller/EmployeesControllerTest.php` : OK, PHP 8.3.21, 2 tests, 10 assertions.
+- `git diff --check` : OK.
+
 ## Etat general
 
 Le projet dispose deja d'un socle technique solide et d'une intention produit claire. Les entites principales du MVP sont presentes dans le code : organisation, salaries, roles, projets, versions, activites, charges, jalons, rapports de publication et droits utilisateurs.
