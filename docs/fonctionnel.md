@@ -369,6 +369,32 @@ La charge et la capacité restent des valeurs mensuelles uniquement.
 
 ## Vues attendues
 
+Toutes les vues principales doivent s'inscrire dans un shell inspiré de Microsoft Office Web :
+
+- barre haute avec le nom de l'application, une icône et l'utilisateur connecté
+- bandeau d'onglets avec actions contextuelles
+- zone principale sous forme de tableur métier quand la saisie mensuelle ou l'analyse consolidée le justifie
+
+Les cellules éditables doivent s'enregistrer automatiquement après modification.
+Une cellule en erreur doit apparaître sur fond rouge pâle.
+
+### Vue salariés
+
+- vue dédiée aux responsables de département
+- tableur des salariés, équipes, rôles et mois
+- colonnes fixes : nom du salarié, équipe, rôle
+- colonnes mensuelles au format court, par exemple `1-26`, `2-26`, `3-26`
+- groupe de lignes par salarié
+- nom du salarié visuellement fusionné sur les lignes du même salarié
+- ligne `+ ajouter à une équipe` sous chaque salarié
+- ligne `+ ajouter un rôle` sous chaque équipe du salarié
+- suppression d'une ligne de rôle possible
+- sortie automatique d'une équipe si le salarié n'y porte plus aucun rôle
+- totaux par rôle, par équipe et par couple équipe / rôle
+- bouton d'ajout de salarié dans le bandeau d'actions
+- bouton de suppression du salarié sélectionné avec confirmation nominative
+- gestion des rôles et des équipes via interfaces modales
+
 ### Vue projet
 
 - liste des projets
@@ -404,6 +430,15 @@ La charge et la capacité restent des valeurs mensuelles uniquement.
 - vue de tous les projets
 - détail des affectations dans les équipes
 - pas de zoom sur le détail des activités
+
+### Vue administration
+
+- création et modification des départements
+- création et modification des services
+- création et modification des utilisateurs
+- affectation des rôles applicatifs `Admin`, `Manager` et `Viewer Only`
+- attribution d'un périmètre par département, service ou société
+- rattachement éventuel à des utilisateurs selon les règles de visibilité retenues
 
 ## Indicateurs charge / capacité
 

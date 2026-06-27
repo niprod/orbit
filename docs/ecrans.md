@@ -19,24 +19,37 @@ L'interface doit permettre à la fois :
 
 ## Principes d'interface
 
+- l'interface doit s'inspirer de Microsoft Office Web et du Fluent Design
+- la navigation doit combiner une barre haute d'application, un bandeau d'onglets et une zone de travail principale
+- la zone de travail principale doit se comporter comme un grand tableur métier
 - chaque vue doit rester orientée métier
 - les actions fréquentes doivent être accessibles sans navigation lourde
 - les vues mensuelles doivent rester lisibles
 - les écarts charge/capacité doivent être visibles immédiatement
 - les vues projet doivent aussi permettre de naviguer dans les activités
+- l'édition inline doit être privilégiée pour les cellules métier courantes
+- une modification de cellule doit enregistrer automatiquement la donnée, sans bouton de sauvegarde global
 
 ## Navigation principale
 
-Menu principal proposé :
+La navigation principale doit reprendre une logique Office Web :
 
-- Accueil
+- une barre haute avec le nom de l'application à gauche, accompagné d'une icône
+- l'utilisateur connecté à droite, avec son rôle et son menu de session
+- un bandeau d'onglets sous la barre haute
+- des actions contextuelles dans le bandeau selon l'onglet actif
+- un tableur occupant le reste de l'écran
+
+Onglets principaux proposés :
+
+- Salariés
 - Projets
-- Activités
-- Équipes
-- Services
-- Départements
+- Service
+- Département
 - Société
-- Référentiels
+- Administration
+
+Les onglets visibles et leurs actions dépendent des droits et du périmètre de l'utilisateur.
 
 ## Écran d'accueil
 
@@ -58,6 +71,118 @@ Donner une vision rapide de l'état global.
 - ouvrir une vue service
 - ouvrir une vue département
 - créer un projet
+
+## Vue salariés
+
+### But
+
+Permettre à un responsable de département de gérer les salariés, leurs équipes, leurs rôles et leur capacité mensuelle dans une interface de type tableur.
+
+### Bandeau d'actions
+
+L'onglet `Salariés` doit proposer :
+
+- ajouter un salarié
+- supprimer le salarié sélectionné
+- gérer les rôles
+- gérer les équipes
+
+`Gérer les rôles` ouvre une interface modale de gestion des rôles disponibles dans le département.
+`Gérer les équipes` ouvre une interface modale de gestion des équipes disponibles dans le périmètre.
+
+La suppression d'un salarié doit demander une confirmation explicite :
+
+```text
+Êtes-vous sûr de vouloir supprimer le salarié <nom> ?
+```
+
+### Structure du tableur
+
+Colonnes fixes :
+
+- Nom du salarié
+- Équipe du salarié
+- Rôle du salarié
+
+Colonnes mensuelles :
+
+- `1-26`
+- `2-26`
+- `3-26`
+- etc.
+
+Les mois sont affichés sous forme courte pour garder une grille compacte.
+Le format doit rester cohérent sur toutes les vues mensuelles.
+
+### Structure des lignes
+
+Chaque salarié est représenté par un groupe de lignes.
+
+Le groupe contient :
+
+- une ligne par couple équipe / rôle actif du salarié
+- une ligne d'action `+ ajouter un rôle` sous chaque équipe
+- une ligne d'action `+ ajouter à une équipe` sous le salarié
+
+Quand un salarié appartient à plusieurs équipes ou possède plusieurs rôles, la cellule `Nom du salarié` doit être visuellement fusionnée sur toutes les lignes du même salarié.
+
+Exemple :
+
+```text
+Nom du salarié | Équipe   | Rôle        | 1-26 | 2-26 | 3-26
+Alice Martin   | Équipe A | Développeur | 1,0  | 0,8  | 0,8
+               |          | Manager     | 0,0  | 0,2  | 0,2
+               |          | + ajouter un rôle
+               | Équipe B | Lead        | 0,2  | 0,2  | 0,0
+               |          | + ajouter un rôle
+               | + ajouter à une équipe
+```
+
+### Edition
+
+Les cellules de charge, d'occupation et de répartition doivent être modifiables directement dans la grille.
+
+Chaque modification de cellule doit :
+
+- valider localement la valeur saisie quand c'est possible
+- envoyer l'enregistrement au serveur automatiquement
+- afficher un état discret pendant l'enregistrement
+- afficher la cellule en erreur si l'enregistrement échoue ou si la valeur est incohérente
+
+Il ne doit pas y avoir de bouton `Sauvegarder` pour les modifications de cellule.
+
+### Suppression de ligne
+
+Une ligne correspondant à un rôle peut être supprimée.
+
+Cette action supprime le rôle du salarié dans l'équipe concernée.
+Si le salarié n'a plus aucun rôle dans cette équipe, il sort automatiquement de l'équipe.
+
+Les suppressions structurantes doivent demander une confirmation lorsque la perte de données est significative.
+
+### Totaux
+
+La vue doit contenir un groupe de lignes dédié aux totaux.
+
+Les totaux attendus sont :
+
+- total par rôle
+- total par équipe
+- total par couple équipe / rôle
+
+Les totaux sont recalculés dès qu'une cellule est modifiée.
+
+### Erreurs visuelles
+
+Dès qu'une erreur concerne une cellule, cette cellule doit apparaître sur fond rouge pâle.
+
+Exemples d'erreurs :
+
+- occupation totale d'un salarié supérieure à 100 %
+- répartition des rôles différente de 100 % pour une affectation d'équipe
+- valeur non numérique
+- valeur hors période autorisée
+- échec d'enregistrement serveur
 
 ## Vue projet
 
@@ -270,11 +395,11 @@ Consulter une équipe et ses ressources.
 - déplacer un salarié vers une autre équipe
 - consulter l'historique
 
-## Vue référentiel
+## Vue administration
 
 ### But
 
-Gérer les données de structure.
+Gérer les données de structure, les utilisateurs et les droits applicatifs.
 
 ### Contenu
 
@@ -284,6 +409,8 @@ Gérer les données de structure.
 - rôles
 - utilisateurs
 - droits utilisateurs
+- affectations des utilisateurs à un rôle applicatif
+- rattachements d'un droit à un département, un service ou un périmètre société
 
 ### Actions
 
@@ -292,6 +419,9 @@ Gérer les données de structure.
 - archiver si nécessaire
 - attribuer un rôle applicatif : `Viewer Only`, `Manager`, `Admin`
 - définir le périmètre et la visibilité d'un `Manager`
+- affecter un utilisateur à des départements, services ou utilisateurs selon les règles de droits retenues
+
+L'administration peut utiliser des modales ou des panneaux dédiés, mais elle doit rester cohérente avec le shell Office Web.
 
 ## Parcours utilisateur principal
 
@@ -329,10 +459,14 @@ Gérer les données de structure.
 - les changements structurants peuvent passer par un formulaire dédié
 - les suppressions doivent être prudentes
 - les éléments liés doivent être validés avant enregistrement
+- les cellules de tableur doivent s'enregistrer automatiquement après modification
+- l'interface doit distinguer visuellement les états `en cours`, `enregistré` et `erreur`
+- les erreurs de cellule doivent utiliser un fond rouge pâle
 
 ## Cas d'alerte visuelle
 
 - rouge : charge > capacité
+- rouge pâle sur cellule : valeur invalide, incohérente ou non enregistrée
 - vert : charge = capacité
 - bleu : charge < capacité
 - rouge sur jalon : jalon projet après jalon programme
@@ -343,19 +477,21 @@ Gérer les données de structure.
 Pour une première version, les écrans prioritaires sont :
 
 1. accueil
-2. vue projet
-3. vue service - projet
+2. vue salariés
+3. vue projet
 4. vue département - projet
-5. vue équipe
+5. vue service - projet
 6. vue société
+7. vue administration
 
 Les autres vues peuvent venir ensuite si elles ne sont pas indispensables au premier usage.
 
 ## Points à clarifier avant maquettes
 
-- faut-il une navigation en arborescence à gauche ou un menu horizontal ?
-- faut-il une grille mensuelle compacte ou une vue par onglets ?
-- faut-il privilégier l'édition directe dans les tableaux ou des formulaires séparés ?
+- quel niveau de fidélité Fluent Design faut-il viser au départ ?
+- faut-il prévoir un vrai ruban Office complet ou un bandeau d'actions plus simple ?
+- faut-il figer les colonnes salarié, équipe et rôle pendant le défilement horizontal ?
+- faut-il afficher les mois sur 26 mois glissants ou sur une année civile sélectionnée ?
 - faut-il afficher les activités en arbre repliable par défaut ?
 
 ## Prochaine étape

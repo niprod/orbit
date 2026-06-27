@@ -30,6 +30,11 @@ Le MVP doit être exploitable rapidement par un petit groupe d'utilisateurs pilo
 - gérer trois rôles applicatifs : `Viewer Only`, `Manager`, `Admin`
 - définir un périmètre de droit au niveau service, département ou société
 - définir la portée de visibilité d'un `Manager`
+- fournir une vue `Salariés` en tableur pour gérer les affectations équipe / rôle par mois
+- permettre l'ajout et la suppression d'un salarié depuis le bandeau d'actions
+- permettre la gestion des rôles et des équipes depuis des interfaces modales
+- afficher les totaux par équipe, par rôle et par couple équipe / rôle
+- enregistrer automatiquement les modifications de cellule sans bouton de sauvegarde global
 
 ### Projets
 
@@ -121,12 +126,15 @@ Le MVP doit être exploitable rapidement par un petit groupe d'utilisateurs pilo
 
 ### Vues
 
-- accueil simple
+- shell applicatif inspiré Microsoft Office Web et Fluent Design
+- barre haute avec nom de l'application, icône et utilisateur connecté
+- bandeau d'onglets avec actions contextuelles
+- vue salariés
 - vue projet
 - vue service - projet
 - vue département - projet
-- vue équipe
 - vue société
+- vue administration
 
 ## Ce que le MVP ne doit pas faire
 
@@ -139,6 +147,7 @@ Le MVP doit être exploitable rapidement par un petit groupe d'utilisateurs pilo
 - intégration email, export avancé, ou reporting complexe
 - notifications temps réel
 - gestion avancée des congés et absences
+- interface complète de type Excel généraliste
 
 ## Priorités fonctionnelles
 
@@ -146,6 +155,8 @@ Le MVP doit être exploitable rapidement par un petit groupe d'utilisateurs pilo
 
 Les fonctions indispensables pour faire tourner le produit :
 
+- shell Office Web / Fluent Design
+- vue salariés en tableur
 - structure organisationnelle
 - projets
 - activités
@@ -160,7 +171,7 @@ Les fonctions utiles mais non bloquantes :
 - vue service
 - vue société
 - jalons
-- vue équipe
+- vue administration avancée
 
 ### Priorité 3
 
@@ -183,6 +194,17 @@ Les fonctions à repousser :
 5. créer les utilisateurs
 6. affecter les utilisateurs aux équipes
 7. répartir l'occupation de chaque affectation d'équipe entre les rôles
+
+### Gestion des salariés
+
+1. ouvrir l'onglet `Salariés`
+2. ajouter un salarié depuis le bandeau d'actions
+3. ajouter le salarié à une équipe
+4. ajouter un ou plusieurs rôles dans cette équipe
+5. saisir les valeurs mensuelles directement dans la grille
+6. laisser chaque cellule s'enregistrer automatiquement
+7. corriger les cellules sur fond rouge pâle
+8. contrôler les totaux par équipe et par rôle
 
 ### Création projet
 
@@ -208,7 +230,8 @@ Les fonctions à repousser :
 - conserver l'arbre des activités comme seule hiérarchie profonde
 - limiter le versioning au planning du projet, sans versionner les métadonnées projet
 - éviter toute complexité de droits au départ
-- privilégier une interface claire à une interface riche
+- privilégier une interface tableur claire à une interface riche ou générique
+- limiter le tableur aux comportements métier nécessaires
 
 ## Données minimales à préparer
 
@@ -227,6 +250,8 @@ Les fonctions à repousser :
 Le MVP est réussi si l'on peut :
 
 - représenter l'organisation réelle de l'entreprise
+- gérer les salariés, équipes et rôles depuis une vue tableur dédiée
+- modifier une cellule et voir la donnée enregistrée sans bouton de sauvegarde
 - suivre plusieurs projets liés à un programme
 - voir les activités sous forme d'arbre
 - saisir une charge mensuelle par rôle
