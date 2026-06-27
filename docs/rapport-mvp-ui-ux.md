@@ -2200,6 +2200,105 @@ Prochaine correction recommandee : ajouter la suppression inline des lignes
 role/equipe dans la grille Salaries, avec confirmation, recalcul des
 diagnostics/totaux et tests ciblant le parcours utilisateur.
 
+### Iteration 11 - commit `3ea0d7a`
+
+La onzieme boucle de correction a ete commitee et poussee sur la branche
+`codex/mvp-ui-ux-loop` avec le commit `3ea0d7a`
+(`Add inline employee assignment deletes`).
+
+Cette iteration traite le principal manque restant dans le parcours Salaries :
+retirer proprement une affectation role ou equipe depuis la grille, sans
+passer par des ecrans CRUD techniques ni supprimer le salarie entier.
+
+#### Corrections maintenant branchees
+
+Par inspection de `src/Controller/EmployeesController.php`,
+`templates/Employees/index.php`, `tests/TestCase/Controller/EmployeesControllerTest.php`
+et `webroot/css/orbit.css`, les points suivants sont maintenant effectifs :
+
+- `EmployeesController::deleteRoleAssignment` expose un endpoint JSON dedie a
+  la suppression d'une affectation role depuis la grille Salaries.
+- `EmployeesController::deleteTeamAssignment` expose un endpoint JSON dedie a
+  la suppression d'une affectation equipe depuis la meme grille.
+- Les deux endpoints refusent les utilisateurs non administrateurs et imposent
+  une methode `POST` ou `DELETE`.
+- La suppression role valide la coherence entre l'id d'URL, le
+  `role_assignment_id`, le `employee_team_assignment_id` et le `employee_id`.
+- La suppression equipe valide la coherence entre l'id d'URL, le
+  `employee_team_assignment_id` et le `employee_id`.
+- La suppression equipe supprime aussi les roles lies a cette affectation dans
+  une transaction, ce qui evite de laisser des lignes role orphelines.
+- La grille Salaries affiche maintenant des boutons inline `Supprimer le role`
+  et `Supprimer l'equipe` au niveau des lignes concernees.
+- Les confirmations sont contextualisees en francais : elles nomment le
+  salarie, l'equipe et le role lorsque l'information est disponible, et
+  signalent explicitement que la suppression equipe supprime aussi les roles
+  lies.
+- Le JavaScript appelle les endpoints via `fetch`, transmet le token CSRF et
+  les identifiants de coherence attendus, puis affiche un message utilisateur.
+- Apres suppression reussie, la grille est rechargee afin de recalculer les
+  lignes, diagnostics et totaux a partir de l'etat serveur.
+- `orbit.css` ajoute un style d'action inline danger pour rendre ces actions
+  visibles sans les confondre avec les champs editables.
+
+#### Verification de la correction
+
+Le test `EmployeesControllerTest` couvre maintenant ce parcours :
+
+- la presence des actions `data-delete-role-assignment` et
+  `data-delete-team-assignment` dans la grille ;
+- la suppression d'une affectation role avec reponse JSON, message utilisateur
+  et indicateur `reload` ;
+- le rejet d'une suppression role lorsque le salarie fourni ne correspond pas a
+  la ligne ;
+- la suppression d'une affectation equipe et de ses roles lies ;
+- la preservation des autres affectations non concernees.
+
+Verification executee pour cette mise a jour documentaire :
+
+- `/opt/homebrew/opt/php@8.3/bin/php vendor/bin/phpunit tests/TestCase/Controller/EmployeesControllerTest.php` : OK, PHP 8.3.21, 6 tests, 40 assertions.
+- `git diff --check` : OK.
+
+#### Limites restantes
+
+Cette correction ferme un ecart important de la vue Salaries : l'utilisateur
+peut maintenant ajouter, modifier et supprimer les affectations role/equipe
+principales depuis le flux de la grille. Le parcours Salaries est donc beaucoup
+plus proche du tableur MVP attendu.
+
+La conformite MVP complete n'est toutefois pas encore defendable :
+
+- Les actions `Gerer les roles` et `Gerer les equipes` du ruban Salaries
+  restent des liens vers des index CRUD referentiels. Elles ne sont pas encore
+  des modales ou panneaux contextuels integres au parcours Salaries.
+- Les formulaires `+ ajouter un role` et `+ ajouter a une equipe` ont ete
+  contextualises, mais ils restent des pages dediees plutot que des controles
+  inline ou panneaux lateraux.
+- Les vues Service, Departement et Societe ont progresse, mais ne consolident
+  pas encore toutes les charges, capacites, ecarts et objets responsables dans
+  des cockpits metier complets.
+- La fiche projet et la fiche version restent partiellement techniques :
+  activites, jalons, actions de version, libelles anglais et champs avances ne
+  sont pas encore totalement harmonises pour un pilote metier.
+- Les vues CRUD secondaires conservent encore des libelles anglais et des
+  actions generiques (`View`, `Edit`, `Delete`, `New ...`) qui rompent la
+  coherence UI/UX francaise.
+- La synthese generale historique plus bas dans ce rapport contient encore des
+  constats initiaux qui doivent etre relus lors d'une passe documentaire
+  finale, car certaines corrections recentes y sont encore listees comme
+  manquantes.
+
+Aucune migration SQL n'est necessaire pour cette iteration : le commit
+`3ea0d7a` ajoute des endpoints, du rendu, du JavaScript, du CSS et des tests en
+s'appuyant sur les tables existantes.
+
+Etat global apres cette mise a jour : boucle a poursuivre.
+
+Prochaine correction recommandee : transformer les actions de ruban `Gerer les
+roles` et `Gerer les equipes` en modales ou panneaux contextuels, ou traiter en
+priorite les vues metier detaillees Service/Departement/Societe si le besoin
+pilote porte davantage sur la lecture consolidee.
+
 ## Etat general
 
 Le projet dispose deja d'un socle technique solide et d'une intention produit claire. Les entites principales du MVP sont presentes dans le code : organisation, salaries, roles, projets, versions, activites, charges, jalons, rapports de publication et droits utilisateurs.
