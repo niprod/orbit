@@ -1032,6 +1032,134 @@ Verification executee apres mise a jour de ce rapport :
 
 Aucun SQL n'est attendu : cette re-analyse ne modifie que la documentation, et les corrections inspectees utilisent la structure existante. Etat global apres re-analyse : boucle a poursuivre. Les vues metier et le ruban ont avance, mais la conformite MVP complete n'est pas prouvee tant que le filtre/drill-down capacite, les validations Salaries, les agregats Departement complets, les modales roles/equipes et les actions visibles encore partielles restent ouverts.
 
+### Iteration 7 - commit `de4dee9`
+
+La septieme boucle de correction a ete commitee et poussee sur la branche
+`codex/mvp-ui-ux-loop` avec le commit `de4dee9`
+(`Add capacity scope filters and drilldown`). Elle traite directement la
+priorite precedente sur la capacite : filtrer la matrice par perimetre et
+rendre les cellules diagnosticables.
+
+#### Ce qui est maintenant branche dans l'UI/UX capacite
+
+Correction confirmee par inspection de `src/Controller/CapacityController.php`,
+`templates/Capacity/index.php`, `templates/Services/index.php`,
+`tests/TestCase/Controller/CapacityControllerTest.php` et
+`tests/Fixture/ProjectVersionsFixture.php` :
+
+- `CapacityController::index` lit maintenant les query params `department_id`
+  et `service_id` cote serveur.
+- Le perimetre actif est calcule et expose a la vue avec un libelle visible :
+  tous les departements/services, departement cible, service cible ou perimetre
+  introuvable.
+- Le filtre `service_id` restreint les equipes via leur `service_id` et les
+  charges via le service direct du projet ou le service de l'equipe du projet.
+- Le filtre `department_id` restreint les equipes via leur departement direct
+  ou le departement de leur service, et les charges via le departement direct du
+  projet, le departement de son service, le departement de son equipe ou le
+  departement du service de son equipe.
+- La vue capacite affiche le perimetre courant et propose `Voir tout` lorsque
+  l'utilisateur consulte un perimetre filtre.
+- `templates/Services/index.php` ajoute une action `Capacité` qui ouvre
+  directement `Capacity::index?service_id=...`.
+- Chaque cellule de charge/capacite conserve son code couleur et affiche
+  maintenant un detail ouvrable avec les causes de charge.
+- Le detail de cellule donne acces au projet, a la version, a l'activite et a
+  la ligne de charge via des liens explicites.
+- `CapacityControllerTest` couvre maintenant le filtre service et la presence
+  des liens drill-down vers projet, version, activite et charge.
+- `ProjectVersionsFixture` a ete corrigee avec un statut `draft` valide pour
+  permettre ce test.
+
+Conclusion : les ecarts "filtre capacite ignore" et "cellules capacite sans
+drill-down" sont reellement reduits. Le parcours de controle devient plus
+defendable : depuis un service, l'utilisateur peut ouvrir la capacite filtree,
+lire les ecarts, puis ouvrir les objets responsables.
+
+#### Limites restantes apres `de4dee9`
+
+- Le filtrage capacite suit les rattachements existants projet, service,
+  departement, equipe et service d'equipe. Il ne prouve pas encore une
+  consolidation recursive complete de toute l'organisation.
+- L'action `Capacité` existe depuis l'index Service, mais les vues detaillees
+  Service, Departement et Societe ne sont pas encore des cockpits complets
+  regroupant projets, charges, capacites, ecarts et diagnostic dans un meme flux.
+- Les compteurs Departement restent a reevaluer : ils sont utiles mais encore
+  decrits comme directs ou partiels dans les sections precedentes.
+- Les validations Salaries restent ouvertes : autosave limite aux allocations
+  de role, diagnostic global 100 %, occupation par mois et suppression de lignes
+  role/equipe depuis la grille ne sont pas encore traites completement.
+- Les parcours `Gerer les roles`, `Gerer les equipes`, `+ ajouter un role` et
+  `+ ajouter a une equipe` restent a transformer en modales ou panneaux
+  contextuels si l'objectif MVP exige de rester dans la grille Salaries.
+- Certains libelles et actions restent heterogenes (`Edit`, `Delete`, `View`,
+  `New Service`, `New Department`) et doivent encore etre harmonises pour une
+  UX francaise finalisee.
+
+#### Priorites restantes reevaluees
+
+Priorite 1 - validations Salaries :
+
+- Etat : toujours partiel.
+- La grille Salaries a progresse depuis l'iteration 1, mais le rapport ne peut
+  pas conclure que les allocations, occupations et repartitions sont toutes
+  controlees a 100 % dans le parcours utilisateur.
+- Prochaine tranche recommandee : ajouter un diagnostic serveur par
+  salarie/equipe/role/mois, expose dans la grille, puis recalculable apres
+  autosave.
+
+Priorite 2 - vues Service, Departement et Societe :
+
+- Etat : partiellement corrige.
+- Les index Service/Departement sont plus metier, et la capacite peut maintenant
+  etre ouverte avec un perimetre filtre.
+- Il manque encore des vues detaillees consolidant projets, charges, capacites,
+  ecarts et liens de diagnostic dans un meme parcours.
+- Prochaine tranche recommandee : transformer au moins une fiche Service ou
+  Departement en cockpit pilote, en reutilisant les filtres capacite maintenant
+  disponibles.
+
+Priorite 3 - agregats et regles de consolidation :
+
+- Etat : partiellement corrige.
+- Le filtre capacite a maintenant une regle applicative concrete, mais les
+  compteurs et vues de synthese doivent etre alignes sur la meme definition de
+  perimetre.
+- Prochaine tranche recommandee : documenter puis appliquer une regle unique
+  d'agregation departement/service pour projets, equipes, charges et capacite.
+
+Priorite 4 - modales roles/equipes Salaries :
+
+- Etat : non corrige par `de4dee9`.
+- Les liens de gestion restent des navigations vers index ou formulaires.
+- Prochaine tranche recommandee : conserver l'utilisateur dans la grille via
+  modales ou panneaux contextuels pour ajouter/gerer roles et equipes.
+
+#### Verification executee pour cette mise a jour
+
+Inspection realisee :
+
+- `src/Controller/CapacityController.php`
+- `templates/Capacity/index.php`
+- `templates/Services/index.php`
+- `tests/TestCase/Controller/CapacityControllerTest.php`
+- `tests/Fixture/ProjectVersionsFixture.php`
+- `docs/rapport-mvp-ui-ux.md`
+
+Verification executee apres mise a jour de ce rapport :
+
+- `/opt/homebrew/opt/php@8.3/bin/php vendor/bin/phpunit tests/TestCase/Controller/CapacityControllerTest.php` : OK, PHP 8.3.21, 2 tests, 14 assertions.
+- `git diff --check` : OK.
+
+Aucun SQL n'est necessaire : `de4dee9` reutilise la structure existante et cette
+mise a jour ne modifie que la documentation.
+
+Etat global apres cette mise a jour : boucle a poursuivre. Le filtre et le
+drill-down capacite sont maintenant branches, mais `tout est OK` n'est pas
+defendable tant que les validations Salaries, les vues metier detaillees
+Service/Departement/Societe, les agregats de consolidation et les parcours
+roles/equipes inline restent ouverts.
+
 ## Etat general
 
 Le projet dispose deja d'un socle technique solide et d'une intention produit claire. Les entites principales du MVP sont presentes dans le code : organisation, salaries, roles, projets, versions, activites, charges, jalons, rapports de publication et droits utilisateurs.
