@@ -45,10 +45,15 @@ class ActivitiesController extends AppController
     public function add()
     {
         $activity = $this->Activities->newEmptyEntity();
+        $redirectVersionId = (int)($this->request->getData('project_version_id') ?? 0);
         if ($this->request->is('post')) {
             $activity = $this->Activities->patchEntity($activity, $this->request->getData());
             if ($this->Activities->save($activity)) {
                 $this->Flash->success(__('The activity has been saved.'));
+
+                if ($redirectVersionId > 0) {
+                    return $this->redirect(['controller' => 'ProjectVersions', 'action' => 'view', $redirectVersionId]);
+                }
 
                 return $this->redirect(['action' => 'index']);
             }
@@ -70,10 +75,15 @@ class ActivitiesController extends AppController
     public function edit(?string $id = null)
     {
         $activity = $this->Activities->get($id, contain: []);
+        $redirectVersionId = (int)($this->request->getData('project_version_id') ?? $activity->project_version_id);
         if ($this->request->is(['patch', 'post', 'put'])) {
             $activity = $this->Activities->patchEntity($activity, $this->request->getData());
             if ($this->Activities->save($activity)) {
                 $this->Flash->success(__('The activity has been saved.'));
+
+                if ($redirectVersionId > 0) {
+                    return $this->redirect(['controller' => 'ProjectVersions', 'action' => 'view', $redirectVersionId]);
+                }
 
                 return $this->redirect(['action' => 'index']);
             }

@@ -51,7 +51,16 @@ class ProjectVersionsController extends AppController
                     ->orderBy(['PublicationReports.created_at' => 'DESC', 'PublicationReports.id' => 'DESC']);
             },
         ]);
-        $this->set(compact('projectVersion'));
+        $activityOptions = [];
+        $milestoneOptions = [];
+        foreach ($projectVersion->activities ?? [] as $activity) {
+            $activityOptions[$activity->id] = $activity->name;
+        }
+        foreach ($projectVersion->milestones ?? [] as $milestone) {
+            $milestoneOptions[$milestone->id] = $milestone->name;
+        }
+
+        $this->set(compact('projectVersion', 'activityOptions', 'milestoneOptions'));
     }
 
     /**

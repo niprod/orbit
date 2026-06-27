@@ -45,10 +45,15 @@ class MilestonesController extends AppController
     public function add()
     {
         $milestone = $this->Milestones->newEmptyEntity();
+        $redirectVersionId = (int)($this->request->getData('project_version_id') ?? 0);
         if ($this->request->is('post')) {
             $milestone = $this->Milestones->patchEntity($milestone, $this->request->getData());
             if ($this->Milestones->save($milestone)) {
                 $this->Flash->success(__('The milestone has been saved.'));
+
+                if ($redirectVersionId > 0) {
+                    return $this->redirect(['controller' => 'ProjectVersions', 'action' => 'view', $redirectVersionId]);
+                }
 
                 return $this->redirect(['action' => 'index']);
             }
@@ -71,10 +76,15 @@ class MilestonesController extends AppController
     public function edit(?string $id = null)
     {
         $milestone = $this->Milestones->get($id, contain: []);
+        $redirectVersionId = (int)($this->request->getData('project_version_id') ?? $milestone->project_version_id);
         if ($this->request->is(['patch', 'post', 'put'])) {
             $milestone = $this->Milestones->patchEntity($milestone, $this->request->getData());
             if ($this->Milestones->save($milestone)) {
                 $this->Flash->success(__('The milestone has been saved.'));
+
+                if ($redirectVersionId > 0) {
+                    return $this->redirect(['controller' => 'ProjectVersions', 'action' => 'view', $redirectVersionId]);
+                }
 
                 return $this->redirect(['action' => 'index']);
             }

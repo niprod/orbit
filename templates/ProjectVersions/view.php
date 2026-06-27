@@ -2,6 +2,8 @@
 /**
  * @var \App\View\AppView $this
  * @var \App\Model\Entity\ProjectVersion $projectVersion
+ * @var array<int, string> $activityOptions
+ * @var array<int, string> $milestoneOptions
  */
 ?>
 <div class="project-versions view content">
@@ -35,6 +37,48 @@
             <li><?= __('Team') ?>: <?= $projectVersion->project && $projectVersion->project->team ? h($projectVersion->project->team->name) : __('None') ?></li>
         </ul>
     </section>
+
+    <?php if ($projectVersion->status === 'draft'): ?>
+    <section style="margin-bottom:24px;">
+        <h4><?= __('Quick add') ?></h4>
+        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:16px;">
+            <div>
+                <h5 style="margin-top:0;"><?= __('Activity') ?></h5>
+                <?= $this->Form->create(null, ['url' => ['controller' => 'Activities', 'action' => 'add']]) ?>
+                <?= $this->Form->hidden('project_version_id', ['value' => $projectVersion->id]) ?>
+                <?= $this->Form->hidden('project_id', ['value' => $projectVersion->project_id]) ?>
+                <?= $this->Form->control('parent_activity_id', ['options' => $activityOptions, 'empty' => __('None'), 'label' => __('Parent')]) ?>
+                <?= $this->Form->control('name') ?>
+                <div style="display:grid; grid-template-columns: 1fr 1fr 1fr; gap:12px;">
+                    <?= $this->Form->control('start_date', ['empty' => true]) ?>
+                    <?= $this->Form->control('end_date', ['empty' => true]) ?>
+                    <?= $this->Form->control('sort_order', ['value' => 0]) ?>
+                </div>
+                <?= $this->Form->button(__('Create activity')) ?>
+                <?= $this->Form->end() ?>
+            </div>
+            <div>
+                <h5 style="margin-top:0;"><?= __('Milestone') ?></h5>
+                <?= $this->Form->create(null, ['url' => ['controller' => 'Milestones', 'action' => 'add']]) ?>
+                <?= $this->Form->hidden('project_version_id', ['value' => $projectVersion->id]) ?>
+                <?= $this->Form->hidden('project_id', ['value' => $projectVersion->project_id]) ?>
+                <?= $this->Form->control('stable_key') ?>
+                <?= $this->Form->control('name') ?>
+                <div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px;">
+                    <?= $this->Form->control('type', ['options' => ['fixed_date' => 'fixed_date', 'activity_end' => 'activity_end']]) ?>
+                    <?= $this->Form->control('visibility', ['options' => ['private' => 'private', 'public' => 'public']]) ?>
+                </div>
+                <div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px;">
+                    <?= $this->Form->control('fixed_date', ['empty' => true]) ?>
+                    <?= $this->Form->control('activity_id', ['options' => $activityOptions, 'empty' => __('None'), 'label' => __('Activity')]) ?>
+                </div>
+                <?= $this->Form->control('linked_program_milestone_id', ['options' => $milestoneOptions, 'empty' => __('None')]) ?>
+                <?= $this->Form->button(__('Create milestone')) ?>
+                <?= $this->Form->end() ?>
+            </div>
+        </div>
+    </section>
+    <?php endif; ?>
 
     <section style="margin-bottom:24px;">
         <h4><?= __('Activities') ?></h4>
