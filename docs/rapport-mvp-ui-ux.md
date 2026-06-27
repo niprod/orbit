@@ -704,6 +704,50 @@ Verification executee apres mise a jour de ce rapport :
 
 Etat global apres re-analyse : boucle a poursuivre. Les formulaires projet corrigent un ecart visible important, mais la conformite MVP complete n'est pas prouvee : validations serveur de rattachement projet, vues Service/Departement/Societe, onglet Societe actif, placeholders ruban, validations salaries et drill-down capacite restent a traiter. Aucun SQL n'est attendu pour cette tranche de documentation.
 
+### Iteration 5 - commit `967b43c`
+
+La cinquieme boucle de correction a ete commitee sur la branche
+`codex/mvp-ui-ux-loop` avec le commit `967b43c` (`Validate project hierarchy on server`).
+
+Fichiers applicatifs modifies par cette iteration :
+
+- `src/Controller/ProjectsController.php`
+- `src/Model/Table/ProjectsTable.php`
+- `tests/Fixture/ProjectsFixture.php`
+- `tests/TestCase/Model/Table/ProjectsTableTest.php`
+
+Corrections constatees apres inspection :
+
+- Les validations serveur de hierarchie projet sont maintenant centralisees dans `ProjectsTable`.
+- Le niveau d'organisation d'un projet est bloque apres creation par la regle `organizationLevelUnchanged`.
+- Le parent choisi doit etre plus haut que le projet enfant dans la hierarchie `society -> department -> service -> team`.
+- Un rattachement avec saut de niveau doit etre confirme via `has_level_skip`.
+- Les rattachements incoherents de meme niveau ou vers un niveau plus bas sont refuses.
+- Les auto-rattachements et cycles de parente sont refuses par `parentCycle`.
+- `ProjectsController::normalizeProjectFormData()` conserve le niveau courant en edition quand le formulaire ne renvoie pas `organization_level`, deduit toujours `is_program` et neutralise les champs de perimetre incompatibles avec le niveau.
+
+Ecarts mis a jour :
+
+- L'ecart "validations serveur de rattachement projet" est corrige sur les points essentiels : parent plus haut, niveau fixe apres creation, confirmation de saut de niveau, auto-parent et cycles.
+- L'ecart "saut de niveau non recoupe cote serveur" est corrige : un saut non adjacent sans confirmation est refuse.
+- L'ecart "rattachements inverses ou incoherents non bloques" est corrige cote modele pour les parents de meme niveau, de niveau plus bas et les cycles.
+- Le formulaire projet reste seulement partiellement corrige cote UI : la liste de parents n'est pas encore filtree dynamiquement selon le niveau choisi, meme si le serveur refuse maintenant les combinaisons invalides.
+
+Limites a conserver dans le suivi :
+
+- Les vues Service, Departement et Societe restent ouvertes : elles ne fournissent pas encore les syntheses metier attendues avec projets, charges, capacites, ecarts et navigation directe.
+- L'onglet Societe actif reste ouvert : le lien `Projects::index?scope=society` ne prouve pas encore un vrai contexte actif Societe.
+- Les placeholders du ruban (`Actions contextuelles`, `Premier jet design`) restent visibles pour les onglets sans commandes reelles.
+- Les validations Salaries restent incompletes : occupation totale, repartition de roles, erreurs globales et suppression de lignes role/equipe depuis la grille restent a traiter.
+- Le drill-down capacite reste ouvert : les cellules de `Capacity::index` n'ouvrent pas encore les projets, versions, activites ou charges responsables.
+
+Verification executee pour cette iteration :
+
+- `/opt/homebrew/opt/php@8.3/bin/php vendor/bin/phpunit tests/TestCase/Model/Table/ProjectsTableTest.php` : OK, 6 tests, 11 assertions.
+- `/opt/homebrew/opt/php@8.3/bin/php vendor/bin/phpunit tests/TestCase/Controller/CapacityControllerTest.php` : OK, 1 test, 3 assertions.
+
+Aucun SQL n'est necessaire pour cette iteration : le commit ajoute des regles applicatives et des tests sur une structure de donnees existante. Etat global : boucle a poursuivre. La prochaine priorite recommandee est de transformer les vues Service, Departement et Societe en vues metier de synthese, ou de traiter le drill-down capacite si le besoin pilote prioritaire est l'analyse des ecarts charge/capacite.
+
 ## Etat general
 
 Le projet dispose deja d'un socle technique solide et d'une intention produit claire. Les entites principales du MVP sont presentes dans le code : organisation, salaries, roles, projets, versions, activites, charges, jalons, rapports de publication et droits utilisateurs.
