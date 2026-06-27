@@ -4,6 +4,20 @@
  */
 
 $cakeDescription = 'Orbit';
+$controller = (string)$this->request->getParam('controller');
+$action = (string)$this->request->getParam('action');
+$activeTab = match ($controller) {
+    'Users', 'UserTeamAssignments', 'UserRoleAssignments' => 'employees',
+    'Projects', 'ProjectVersions', 'Activities', 'ActivityRoleLoads', 'Milestones' => 'projects',
+    'Services' => 'service',
+    'Departments', 'Teams', 'Capacity' => 'department',
+    'UserPermissions', 'Roles' => 'administration',
+    default => 'projects',
+};
+$currentUserName = !empty($orbitCurrentUser)
+    ? trim($orbitCurrentUser->first_name . ' ' . $orbitCurrentUser->last_name)
+    : __('No user selected');
+$currentRole = $orbitCurrentPermission?->role ?? __('Development mode');
 ?>
 <!DOCTYPE html>
 <html>
@@ -16,55 +30,75 @@ $cakeDescription = 'Orbit';
     </title>
     <?= $this->Html->meta('icon') ?>
 
-    <?= $this->Html->css(['normalize.min', 'milligram.min', 'fonts', 'cake']) ?>
-    <style>
-        :root { --orbit-border: #d0d5dd; --orbit-bg: #f9fafb; --orbit-text: #101828; --orbit-muted: #667085; }
-        body { color: var(--orbit-text); }
-        .main .container { max-width: 1280px; }
-        .button { border-radius: 6px; }
-        .card { border: 1px solid var(--orbit-border); border-radius: 6px; background: white; padding: 12px 14px; }
-        .card strong { display:block; font-size: 1.6rem; line-height: 1.1; }
-        .card div { color: var(--orbit-muted); margin-top: 4px; }
-        section { border-top: 1px solid var(--orbit-border); padding-top: 16px; }
-        h3, h4 { margin-bottom: 12px; }
-        table { margin-top: 0.5rem; }
-        .top-nav { border-bottom: 1px solid var(--orbit-border); }
-    </style>
+    <?= $this->Html->css(['normalize.min', 'orbit']) ?>
 
     <?= $this->fetch('meta') ?>
     <?= $this->fetch('css') ?>
     <?= $this->fetch('script') ?>
 </head>
 <body>
-    <nav class="top-nav">
-        <div class="top-nav-title">
-            <a href="<?= $this->Url->build('/') ?>"><span>Orbit</span></a>
-        </div>
-        <div class="top-nav-links">
-            <?= $this->Html->link(__('Projects'), ['controller' => 'Projects', 'action' => 'index']) ?>
-            <?= $this->Html->link(__('Capacity'), ['controller' => 'Capacity', 'action' => 'index']) ?>
-        </div>
-        <div class="top-nav-links" style="display:flex; align-items:center; gap:8px;">
-            <?php if (!empty($orbitCurrentUser)): ?>
-                <span style="color: var(--orbit-muted); font-size: .9rem;">
-                    <?= h(trim($orbitCurrentUser->first_name . ' ' . $orbitCurrentUser->last_name)) ?>
-                </span>
-                <?= $this->Form->postLink(__('Clear'), ['controller' => 'Session', 'action' => 'clearUser'], ['class' => 'button button-outline']) ?>
-            <?php endif; ?>
-            <?= $this->Form->create(null, ['url' => ['controller' => 'Session', 'action' => 'switchUser'], 'style' => 'display:flex; align-items:center; gap:8px; margin:0;']) ?>
-            <?= $this->Form->hidden('return_url', ['value' => $this->request->getRequestTarget()]) ?>
-            <?= $this->Form->select('user_id', $orbitUsers ?? [], ['empty' => __('Select user'), 'value' => $orbitCurrentUser?->id]) ?>
-            <?= $this->Form->button(__('Use')) ?>
-            <?= $this->Form->end() ?>
-        </div>
-    </nav>
-    <main class="main">
-        <div class="container">
+    <div class="orbit-app">
+        <header class="orbit-topbar">
+            <?= $this->Html->link(
+                '<span class="orbit-brand-mark">O</span><span>Orbit</span>',
+                ['controller' => 'Projects', 'action' => 'index'],
+                ['class' => 'orbit-brand', 'escape' => false]
+            ) ?>
+            <div class="orbit-topbar-user">
+                <div class="orbit-current-user">
+                    <strong><?= h($currentUserName) ?></strong>
+                    <span><?= h((string)$currentRole) ?></span>
+                </div>
+                <?php if (!empty($orbitCurrentUser)): ?>
+                    <?= $this->Form->postLink(__('Clear'), ['controller' => 'Session', 'action' => 'clearUser'], ['class' => 'orbit-clear-user']) ?>
+                <?php endif; ?>
+                <?= $this->Form->create(null, ['url' => ['controller' => 'Session', 'action' => 'switchUser'], 'class' => 'orbit-user-switch']) ?>
+                <?= $this->Form->hidden('return_url', ['value' => $this->request->getRequestTarget()]) ?>
+                <?= $this->Form->select('user_id', $orbitUsers ?? [], ['empty' => __('Select user'), 'value' => $orbitCurrentUser?->id, 'aria-label' => __('Current user')]) ?>
+                <?= $this->Form->button(__('Use')) ?>
+                <?= $this->Form->end() ?>
+            </div>
+        </header>
+
+        <nav class="orbit-ribbon" aria-label="<?= h(__('Main navigation')) ?>">
+            <div class="orbit-tabs">
+                <?= $this->Html->link(__('Salariés'), ['controller' => 'Users', 'action' => 'index'], ['class' => 'orbit-tab' . ($activeTab === 'employees' ? ' is-active' : '')]) ?>
+                <?= $this->Html->link(__('Projets'), ['controller' => 'Projects', 'action' => 'index'], ['class' => 'orbit-tab' . ($activeTab === 'projects' ? ' is-active' : '')]) ?>
+                <?= $this->Html->link(__('Service'), ['controller' => 'Services', 'action' => 'index'], ['class' => 'orbit-tab' . ($activeTab === 'service' ? ' is-active' : '')]) ?>
+                <?= $this->Html->link(__('Département'), ['controller' => 'Capacity', 'action' => 'index'], ['class' => 'orbit-tab' . ($activeTab === 'department' ? ' is-active' : '')]) ?>
+                <?= $this->Html->link(__('Société'), ['controller' => 'Projects', 'action' => 'index', '?' => ['scope' => 'society']], ['class' => 'orbit-tab' . ($activeTab === 'society' ? ' is-active' : '')]) ?>
+                <?= $this->Html->link(__('Administration'), ['controller' => 'UserPermissions', 'action' => 'index'], ['class' => 'orbit-tab' . ($activeTab === 'administration' ? ' is-active' : '')]) ?>
+            </div>
+            <div class="orbit-ribbon-commands">
+                <?php if ($activeTab === 'employees'): ?>
+                    <div class="orbit-command-group">
+                        <?= $this->Html->link('<span class="orbit-command-icon">+</span><span>' . __('Ajouter un salarié') . '</span>', ['controller' => 'Users', 'action' => 'add'], ['class' => 'orbit-command orbit-command-primary', 'escape' => false]) ?>
+                        <button class="orbit-command orbit-command-secondary" type="button"><span class="orbit-command-icon">-</span><span><?= h(__('Supprimer')) ?></span></button>
+                    </div>
+                    <div class="orbit-command-group">
+                        <?= $this->Html->link('<span class="orbit-command-icon">R</span><span>' . __('Gérer les rôles') . '</span>', ['controller' => 'Roles', 'action' => 'index'], ['class' => 'orbit-command', 'escape' => false]) ?>
+                        <?= $this->Html->link('<span class="orbit-command-icon">E</span><span>' . __('Gérer les équipes') . '</span>', ['controller' => 'Teams', 'action' => 'index'], ['class' => 'orbit-command', 'escape' => false]) ?>
+                    </div>
+                <?php elseif ($activeTab === 'projects'): ?>
+                    <div class="orbit-command-group">
+                        <?= $this->Html->link('<span class="orbit-command-icon">+</span><span>' . __('Nouveau projet') . '</span>', ['controller' => 'Projects', 'action' => 'add'], ['class' => 'orbit-command orbit-command-primary', 'escape' => false]) ?>
+                        <?= $this->Html->link('<span class="orbit-command-icon">C</span><span>' . __('Capacité') . '</span>', ['controller' => 'Capacity', 'action' => 'index'], ['class' => 'orbit-command', 'escape' => false]) ?>
+                    </div>
+                <?php else: ?>
+                    <div class="orbit-command-group">
+                        <span class="orbit-pill"><?= h(__('Actions contextuelles')) ?></span>
+                        <span class="orbit-pill"><?= h(__('Premier jet design')) ?></span>
+                    </div>
+                <?php endif; ?>
+            </div>
+        </nav>
+
+        <main class="orbit-main">
+            <section class="orbit-workspace">
             <?= $this->Flash->render() ?>
             <?= $this->fetch('content') ?>
-        </div>
-    </main>
-    <footer>
-    </footer>
+            </section>
+        </main>
+    </div>
 </body>
 </html>
