@@ -748,6 +748,115 @@ Verification executee pour cette iteration :
 
 Aucun SQL n'est necessaire pour cette iteration : le commit ajoute des regles applicatives et des tests sur une structure de donnees existante. Etat global : boucle a poursuivre. La prochaine priorite recommandee est de transformer les vues Service, Departement et Societe en vues metier de synthese, ou de traiter le drill-down capacite si le besoin pilote prioritaire est l'analyse des ecarts charge/capacite.
 
+### Iteration 5 - Re-analyse UI/UX apres 967b43c et c77a44e
+
+Cette re-analyse reprend l'etat du projet apres :
+
+- `967b43c` (`Validate project hierarchy on server`)
+- `c77a44e` (`Update MVP UI UX report after project hierarchy validation`)
+
+Elle confirme que `967b43c` a ferme une partie importante du risque de coherence projet cote serveur, tandis que `c77a44e` a documente cette evolution. La presente re-analyse n'a pas modifie de code applicatif et ne requiert aucun SQL.
+
+#### Ce que les validations serveur projet corrigent reellement
+
+Correction confirmee par inspection de `src/Model/Table/ProjectsTable.php`, `tests/TestCase/Model/Table/ProjectsTableTest.php`, `templates/Projects/add.php`, `templates/Projects/edit.php` et `src/Controller/ProjectsController.php` :
+
+- Le niveau d'organisation est valide dans une liste fermee : `team`, `service`, `department`, `society`.
+- Le perimetre est recoupe avec le niveau : un projet `society` doit etre un programme sans departement/service/equipe ; un projet `department` doit porter un departement seul ; un projet `service` doit porter un service seul ; un projet `team` doit porter une equipe seule.
+- Le niveau d'organisation ne peut plus etre change apres creation via `organizationLevelUnchanged`.
+- Le parent doit etre strictement plus haut que l'enfant dans la hierarchie `society -> department -> service -> team`.
+- Les rattachements de meme niveau, vers un niveau plus bas ou inverses sont refuses cote modele.
+- Un saut non adjacent dans la hierarchie doit etre confirme par `has_level_skip`.
+- L'auto-rattachement et les cycles de parente sont refuses par `parentCycle`.
+- Les tests couvrent le perimetre incoherent, le rattachement parent valide, le parent de meme niveau ou plus bas, le saut de niveau non confirme puis confirme, le changement de niveau apres creation et l'auto-parent.
+
+Conclusion : les validations serveur projet corrigent bien les risques metier essentiels de rattachement et de niveau. Elles ne corrigent pas, a elles seules, l'UX de selection : les listes de parents et de perimetres restent visibles de maniere large, sans filtrage dynamique strict avant soumission.
+
+#### Priorites restantes reevaluees
+
+Priorite 1 - vues Service, Departement et Societe :
+
+- Etat : non corrige par `967b43c`.
+- `templates/Services/index.php` reste une liste CRUD referentielle avec identifiants, timestamps et actions generiques.
+- `templates/Departments/index.php` reste une liste CRUD referentielle, pas une vue metier de projets/capacite/ecarts.
+- L'onglet `Departement` pointe vers `Capacity::index`, qui est utile pour lire les ecarts mais ne remplace pas une synthese departement complete.
+- L'onglet `Societe` pointe vers `Projects::index?scope=society`, mais `ProjectsController::index` ne filtre pas ce `scope`.
+- Prochaine tranche recommandee : construire des vues de synthese par perimetre avec projets, charges, capacites, ecarts et liens de navigation.
+
+Priorite 2 - onglet Societe actif :
+
+- Etat : non corrige.
+- Dans `templates/layout/default.php`, le controleur `Projects` active toujours l'onglet `Projets`.
+- Le lien `Societe` utilise une query string, mais `$activeTab` ne tient pas compte de `scope=society`.
+- Resultat : l'onglet `Societe` reste visible mais son etat actif et son contexte metier ne sont pas branches.
+
+Priorite 3 - placeholders du ruban :
+
+- Etat : non corrige.
+- Pour les onglets hors `employees` et `projects`, le ruban affiche encore `Actions contextuelles` et `Premier jet design`.
+- Ces elements restent visibles, non actionnables et doivent etre remplaces par des commandes reelles ou masques.
+
+Priorite 4 - validations Salaries :
+
+- Etat : partiellement corrige par les iterations precedentes, non corrige par `967b43c`.
+- `templates/Employees/index.php` sauvegarde l'allocation de role, affiche les erreurs serveur et recalcule les totaux.
+- La page indique encore que l'autosave reel porte uniquement sur les allocations de role.
+- Les validations MVP globales restent incompletes : occupation totale d'un salarie > 100 %, repartition de roles differente de 100 % par affectation equipe/mois, repartition incomplete ou superieure a 100 %, suppression de ligne role/equipe depuis la grille.
+
+Priorite 5 - drill-down capacite :
+
+- Etat : non corrige.
+- `templates/Capacity/index.php` affiche bien les charges, capacites et couleurs rouge/vert/bleu par equipe, role et mois.
+- Les cellules ne sont pas ouvrables et ne renvoient pas vers les projets, versions, activites ou charges responsables.
+- Prochaine tranche recommandee : rendre chaque cellule equipe/role/mois navigable vers un detail filtre, puis vers la version et l'activite chargee.
+
+#### Actions visibles encore non ou partiellement branchees
+
+Non branchees ou placeholders :
+
+- `Actions contextuelles` et `Premier jet design` dans le ruban hors onglets salaries/projets.
+- Onglet `Societe` : visible, mais etat actif, filtrage `scope=society` et vue metier non branches.
+- Drill-down depuis `Capacity::index` vers les causes des ecarts.
+- Vues Service, Departement et Societe metier : les entrees existent, mais renvoient encore vers CRUD, capacite globale ou liste projets generique.
+
+Partiellement branchees :
+
+- `Nouveau projet` et `Modifier le projet` : formulaires guides et validations serveur solides, mais listes de parents/perimetres encore larges cote UI.
+- `Projet parent` dans add/edit : le serveur refuse les combinaisons invalides, mais l'utilisateur peut encore les choisir avant soumission.
+- Confirmation de saut de niveau : desormais recoupee cote serveur, mais non declenchee dynamiquement seulement quand un saut existe.
+- `Gerer les roles` et `Gerer les equipes` : liens vers CRUD `Roles::index` et `Teams::index`, pas des modales depuis Salaries.
+- `+ ajouter un role` et `+ ajouter a une equipe` : liens avec contexte pre-rempli, mais parcours CRUD hors grille.
+- `Supprimer` salarie : branche sur le salarie selectionne, mais pas sur les lignes role/equipe.
+- `Capacite` dans le ruban Projets : ouvre la matrice capacite, mais sans contexte projet ni retour vers les charges responsables.
+- Grille de charges mensuelles : autosave reel et validations serveur, mais pas reliee au drill-down capacite ni a une vue projet unique.
+
+#### Verification executee pour cette re-analyse
+
+Inspection minimale realisee :
+
+- `docs/rapport-mvp-ui-ux.md`
+- `docs/mvp.md`
+- `docs/ecrans.md`
+- `src/Model/Table/ProjectsTable.php`
+- `tests/TestCase/Model/Table/ProjectsTableTest.php`
+- `templates/layout/default.php`
+- `templates/Services/index.php`
+- `templates/Departments/index.php`
+- `templates/Capacity/index.php`
+- `templates/Projects/index.php`
+- `templates/Employees/index.php`
+- `templates/Projects/add.php`
+- `templates/Projects/edit.php`
+- `src/Controller/ProjectsController.php`
+- `sql/`
+
+Verification executee apres mise a jour de ce rapport :
+
+- `/opt/homebrew/opt/php@8.3/bin/php vendor/bin/phpunit tests/TestCase/Model/Table/ProjectsTableTest.php` : OK, PHP 8.3.21, 6 tests, 11 assertions.
+- `/opt/homebrew/opt/php@8.3/bin/php vendor/bin/phpunit tests/TestCase/Controller/CapacityControllerTest.php` : OK, PHP 8.3.21, 1 test, 3 assertions.
+
+Aucun SQL n'est attendu : la re-analyse ne modifie que la documentation, et les changements inspectes utilisent la structure existante. Etat global apres re-analyse : boucle a poursuivre. Les validations serveur projet sont maintenant nettement plus solides, mais la conformite MVP complete n'est pas prouvee tant que les vues Service/Departement/Societe, l'onglet Societe actif, les placeholders du ruban, les validations Salaries et le drill-down capacite restent ouverts.
+
 ## Etat general
 
 Le projet dispose deja d'un socle technique solide et d'une intention produit claire. Les entites principales du MVP sont presentes dans le code : organisation, salaries, roles, projets, versions, activites, charges, jalons, rapports de publication et droits utilisateurs.
