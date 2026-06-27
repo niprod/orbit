@@ -1160,6 +1160,159 @@ defendable tant que les validations Salaries, les vues metier detaillees
 Service/Departement/Societe, les agregats de consolidation et les parcours
 roles/equipes inline restent ouverts.
 
+### Iteration 7 - re-analyse apres de4dee9 et dacdae9
+
+Cette re-analyse reprend l'etat du projet apres :
+
+- `de4dee9` (`Add capacity scope filters and drilldown`)
+- `dacdae9` (`Update MVP UI UX report after capacity drilldown`)
+
+Elle confirme que `de4dee9` a bien traite la priorite capacite identifiee par
+la boucle precedente, et que `dacdae9` a documente cette correction sans
+modifier le code applicatif. La presente re-analyse ne modifie que ce rapport et
+ne requiert aucun SQL.
+
+#### Correction filtre et drill-down capacite
+
+Correction confirmee par inspection de `src/Controller/CapacityController.php`,
+`templates/Capacity/index.php`, `templates/Services/index.php`,
+`templates/Departments/index.php`, `templates/Projects/index.php` et
+`templates/layout/default.php` :
+
+- `CapacityController::index` lit et applique maintenant `department_id` et
+  `service_id`.
+- Le perimetre actif est visible dans `templates/Capacity/index.php`, avec un
+  lien `Voir tout` lorsque la vue est filtree.
+- Le filtre service couvre les equipes rattachees au service, les projets du
+  service et les projets d'equipe rattaches a ce service.
+- Le filtre departement couvre les equipes du departement, les equipes des
+  services du departement, les projets du departement, les projets de service et
+  les projets d'equipe du departement.
+- Chaque cellule de capacite conserve le code couleur rouge / vert / bleu et
+  expose maintenant un detail ouvrable par `details`.
+- Le detail de cellule donne des liens vers le projet, la version, l'activite et
+  la charge responsable.
+- L'index Service donne un acces direct a la capacite filtree par `service_id`.
+- L'index Departement donne un acces direct a la capacite filtree par
+  `department_id`.
+
+Conclusion : le filtre et le drill-down capacite sont reellement branches. Le
+parcours de controle est maintenant defendable : depuis Service ou Departement,
+l'utilisateur peut ouvrir une matrice filtree, comprendre les causes d'une
+surcharge ou sous-charge et revenir aux objets metier.
+
+#### Actions visibles et parcours re-evalues
+
+Actions maintenant correctement branchees ou nettement ameliorees :
+
+- Onglet `Societe` : `templates/layout/default.php` reconnait maintenant
+  `Projects::index?scope=society` comme onglet actif.
+- Ruban hors Salaries/Projets : les placeholders `Actions contextuelles` et
+  `Premier jet design` ne sont plus visibles ; ils ont ete remplaces par des
+  commandes reelles.
+- Vues Service et Departement : elles ne sont plus de simples tables CRUD
+  techniques. Elles affichent des compteurs, des liens projet et des liens
+  capacite filtres.
+- Vue Societe : `Projects::index` exploite `scope=society` et affiche une liste
+  centree sur les projets/programmes de niveau societe.
+- Cockpit projet : les actions publication avec commentaire, suppression de
+  draft et ouverture du planning restent presentes et branchees.
+- Fiche version : la grille de charges mensuelles autosauvegardee reste
+  disponible, limite les mois hors periode et marque les charges hors periode.
+
+Actions encore partielles ou trop CRUD :
+
+- `Gerer les roles` et `Gerer les equipes` restent des liens vers des index,
+  pas des modales ou panneaux contextuels depuis la grille Salaries.
+- `+ ajouter un role` et `+ ajouter a une equipe` sortent encore du flux
+  tableur vers les formulaires `EmployeeRoleAssignments::add` et
+  `EmployeeTeamAssignments::add`.
+- La grille Salaries autosauvegarde l'allocation de role, mais pas l'occupation
+  equipe ni la suppression de ligne role/equipe.
+- Les validations Salaries restent insuffisantes pour conclure MVP : pas de
+  diagnostic global visible par salarie/equipe/mois quand l'occupation depasse
+  100 %, quand une repartition de roles est incomplete, ou quand elle depasse
+  100 %.
+- Les formulaires et listes conservent encore des libelles anglais visibles :
+  `New Service`, `New Department`, `View`, `Edit`, `Delete`, `Projects`,
+  `Draft`, `Active`, `Archived`, `Quick add`, `Publish with report`.
+- Les vues Service, Departement et Societe sont utiles, mais restent surtout des
+  index de synthese. Elles ne sont pas encore de vrais cockpits detail avec
+  projets, charges, capacites, ecarts et diagnostic dans un seul flux.
+- Les compteurs Departement restent a consolider : ils donnent une lecture
+  utile, mais ne prouvent pas encore la meme regle d'agregation que la capacite
+  filtree.
+
+#### Priorites restantes reevaluees
+
+Priorite 1 - fiabiliser Salaries comme tableur MVP :
+
+- Etat : partiellement fait, encore bloquant pour un pilote.
+- La vue est la plus proche du tableur attendu, mais elle reste limitee a
+  l'allocation de role.
+- Prochaine correction recommandee : ajouter un diagnostic serveur par
+  salarie/equipe/mois, afficher les erreurs de repartition directement dans la
+  grille, puis recalculer ces erreurs apres chaque autosave.
+
+Priorite 2 - transformer les actions roles/equipes en flux contextuel :
+
+- Etat : non termine.
+- Les liens existent, mais ils cassent encore le parcours tableur.
+- Prochaine correction recommandee : remplacer les navigations role/equipe par
+  des modales ou panneaux contextuels qui reviennent dans la grille Salaries
+  sans perte de contexte.
+
+Priorite 3 - consolider les vues Service/Departement/Societe :
+
+- Etat : partiellement fait.
+- Les index sont devenus metier et les liens capacite sont branches, mais les
+  vues detaillees ne sont pas encore des cockpits complets.
+- Prochaine correction recommandee : commencer par une fiche Departement ou
+  Service qui regroupe projets, capacite filtree, ecarts et liens de diagnostic.
+
+Priorite 4 - harmoniser les libelles et les actions restantes :
+
+- Etat : ouvert.
+- L'interface melange encore francais et anglais sur des actions principales.
+- Prochaine correction recommandee : franciser les libelles visibles des vues
+  MVP et masquer ou remplacer les actions CRUD secondaires quand elles ne sont
+  pas utiles au parcours pilote.
+
+#### Verification executee pour cette re-analyse
+
+Inspection realisee :
+
+- `docs/rapport-mvp-ui-ux.md`
+- `docs/mvp.md`
+- `docs/ecrans.md`
+- `templates/Capacity/index.php`
+- `src/Controller/CapacityController.php`
+- `templates/Employees/index.php`
+- `src/Controller/EmployeesController.php`
+- `templates/Services/index.php`
+- `templates/Departments/index.php`
+- `templates/Projects/index.php`
+- `templates/Projects/view.php`
+- `templates/ProjectVersions/view.php`
+- `templates/layout/default.php`
+- `src/Controller/ProjectsController.php`
+- `tests/TestCase/Controller/CapacityControllerTest.php`
+- `tests/TestCase/Model/Table/ProjectsTableTest.php`
+
+Verification lancee :
+
+- `/opt/homebrew/opt/php@8.3/bin/php vendor/bin/phpunit tests/TestCase/Controller/CapacityControllerTest.php` : lance, mais erreur de chargement fixtures avant assertions. La datasource locale `test` pointe vers une base deja peuplee et l'insertion des fixtures echoue sur des doublons de cles primaires `projects.PRIMARY`.
+- `/opt/homebrew/opt/php@8.3/bin/php vendor/bin/phpunit tests/TestCase/Model/Table/ProjectsTableTest.php` : lance, mais erreur de chargement fixtures sur doublons `departments.PRIMARY` pour la meme raison.
+- Creation d'une base MySQL temporaire isolee `orbit_codex_test` tentee, mais refusee par les droits du compte local. Aucun nettoyage destructif de la base existante n'a ete effectue.
+- `git diff --check` : OK.
+
+Aucun SQL n'est necessaire : la re-analyse ne change que la documentation.
+
+Etat global apres re-analyse : boucle a poursuivre. La correction capacite de
+`de4dee9` est confirmee, mais `tout est OK` n'est pas defendable tant que la
+grille Salaries ne donne pas de validations 100 % visibles et tant que les
+actions roles/equipes restent hors du flux tableur.
+
 ## Etat general
 
 Le projet dispose deja d'un socle technique solide et d'une intention produit claire. Les entites principales du MVP sont presentes dans le code : organisation, salaries, roles, projets, versions, activites, charges, jalons, rapports de publication et droits utilisateurs.
