@@ -396,6 +396,131 @@ Verification de cette iteration :
 
 Aucun SQL n'est necessaire pour cette iteration : les changements inspectes concernent le controleur projet, la vue cockpit projet et les styles. Etat global : boucle a poursuivre sauf preuve contraire. Le commit `07506d9` ameliore nettement le cockpit planning projet, mais ne ferme pas encore les ecarts MVP sur la vue projet integree, les formulaires projet, les vues Service/Departement/Societe, les validations Salaries, l'onglet Societe/placeholders et le drill-down capacite.
 
+### Iteration 3 - Re-analyse UI/UX apres 07506d9 et fb68532
+
+Cette re-analyse reprend l'etat du projet apres :
+
+- `07506d9` (`Improve project planning cockpit`)
+- `fb68532` (`Update MVP UI UX report after planning cockpit`)
+
+Elle confirme que `07506d9` a modifie le cockpit projet et que `fb68532` a documente cette evolution. La presente re-analyse n'a pas modifie de code applicatif et ne requiert aucun SQL.
+
+#### Ce que le cockpit projet corrige reellement
+
+Correction confirmee par inspection de `templates/Projects/view.php` et `src/Controller/ProjectsController.php` :
+
+- Les versions de planning sont presentees dans un vrai bloc `Planning cockpit`, sous forme de cartes avec statut, aide contextuelle, metriques activites/jalons/charges/rapports et action principale d'ouverture.
+- L'action `Ouvrir planning activites, jalons et charges` relie clairement le cockpit projet a `ProjectVersions::view`, qui porte deja la grille mensuelle de charges par role.
+- Les versions `published` et `archived` sont mieux marquees en lecture seule dans le cockpit : classe `is-readonly`, libelle `Read-only planning`, aide de statut et message `Publication and deletion disabled`.
+- La publication d'une version draft n'est plus un simple lien : elle passe par un formulaire avec champ `Publication comment`.
+- `ProjectsController::publishVersion` lit ce commentaire et le stocke dans `PublicationReports.comment` quand il est renseigne.
+- La suppression d'une version de travail est exposee par `Delete draft`, uniquement sur les versions `draft`, avec confirmation.
+- `ProjectsController::deleteDraftVersion` verifie le droit de gestion, l'appartenance de la version au projet et le statut `draft`, puis supprime la version dans une transaction avec ses jalons et activites.
+
+Conclusion : le cockpit projet corrige vraiment trois ecarts anterieurs importants : commentaire de publication, suppression de version draft et lisibilite des statuts de version. Il ameliore aussi l'acces au planning detaille. En revanche, il ne transforme pas encore l'ensemble projet/version en vue projet MVP continue : l'edition detaillee des activites, jalons et charges reste dans `templates/ProjectVersions/view.php`, avec des tables et formulaires encore separes.
+
+#### Priorites restantes reevaluees
+
+Priorite 1 - formulaire projet add/edit :
+
+- Etat : non corrige.
+- `templates/Projects/add.php` et `templates/Projects/edit.php` restent des formulaires CRUD.
+- Les champs `organization_level`, `is_program`, `has_level_skip`, `status`, `created_at` et `updated_at` restent visibles et peu guides.
+- Le parcours ne filtre pas clairement les parents possibles selon le niveau choisi, ne previent pas l'utilisateur avant un rattachement inverse et ne demande pas de confirmation explicite pour un saut de niveau.
+- Prochaine tranche recommandee : remplacer add/edit par un formulaire metier avec niveau controle, perimetre guide, parent contextualise, champs techniques masques et confirmation explicite du saut de niveau.
+
+Priorite 2 - vues Service, Departement et Societe :
+
+- Etat : non corrige.
+- `templates/Services/index.php` est encore un index CRUD avec `id`, `department_id`, `responsible_user_id`, `created_at`, `updated_at` et actions generiques.
+- `templates/Departments/index.php` est encore un index CRUD avec `id`, dates techniques et actions generiques.
+- L'onglet `Departement` mene a `Capacity::index`, utile pour les ecarts charge/capacite, mais pas a une vue departement projet complete avec projets, services, activites et jalons.
+- L'onglet `Societe` mene a `Projects::index?scope=society`, mais `ProjectsController::index` n'exploite pas `scope` et la page reste une liste projets generique.
+- Prochaine tranche recommandee : creer des vues de synthese metier par perimetre, avec projets, charges, capacites, ecarts et navigation vers projet/version/activite.
+
+Priorite 3 - onglet Societe actif :
+
+- Etat : non corrige.
+- Dans `templates/layout/default.php`, le calcul d'onglet actif classe tous les appels au controleur `Projects` dans l'onglet `projects`.
+- Le lien `Societe` utilise pourtant `Projects::index?scope=society`; comme le scope n'est pas pris en compte, l'onglet actif reste `Projets`.
+- Prochaine tranche recommandee : dedier une action/vue societe ou faire dependre `$activeTab` du parametre `scope=society`.
+
+Priorite 4 - placeholders du ruban :
+
+- Etat : non corrige.
+- Pour les onglets qui ne sont ni `employees` ni `projects`, le ruban affiche encore `Actions contextuelles` et `Premier jet design`.
+- Ces elements sont visibles, non actionnables et donnent une impression de fonctionnalite non terminee.
+- Prochaine tranche recommandee : supprimer le groupe quand aucune commande n'existe ou fournir des commandes reelles par onglet.
+
+Priorite 5 - validations salaries :
+
+- Etat : partiellement corrige par les iterations employees, non corrige par `07506d9`.
+- La grille salaries sauvegarde l'allocation de role et recalcule les totaux affiches, mais ne prouve toujours pas les validations globales MVP.
+- Manquent encore : occupation totale d'un salarie > 100 %, repartition de roles differente de 100 % par affectation equipe/mois, repartition incomplete ou superieure a 100 %, suppression de ligne role/equipe depuis la grille et recalcul global des erreurs apres modification.
+- Prochaine tranche recommandee : ajouter un diagnostic serveur par salarie/equipe/mois et afficher ces erreurs directement dans la grille.
+
+Priorite 6 - drill-down capacite :
+
+- Etat : non corrige.
+- `templates/Capacity/index.php` affiche charge, capacite et code couleur rouge/vert/bleu par equipe, role et mois.
+- Les cellules restent de simples cellules de table : aucun lien, aucun panneau detail, aucune navigation vers les projets, versions, activites ou charges responsables.
+- Prochaine tranche recommandee : rendre chaque cellule ouvrable vers un detail filtre equipe/role/mois, puis vers la version et l'activite chargee.
+
+#### Actions visibles encore non ou partiellement branchees
+
+Non branchees ou placeholders :
+
+- `Actions contextuelles` et `Premier jet design` dans le ruban hors onglets salaries/projets.
+- Onglet `Societe` : visible, mais etat actif et scope metier non branches.
+- Drill-down depuis `Capacity::index` vers les causes des ecarts.
+- Vues Service, Departement et Societe metier : les entrees existent dans la navigation, mais renvoient encore a CRUD, capacite globale ou liste projets generique.
+
+Partiellement branchees :
+
+- `Nouveau projet` et `Edit` projet : ouvrent bien add/edit, mais les formulaires restent techniques et non guides.
+- `Gerer les roles` et `Gerer les equipes` : liens vers CRUD `Roles::index` et `Teams::index`, pas des modales depuis Salaries.
+- `+ ajouter un role` et `+ ajouter a une equipe` : liens avec contexte pre-rempli, mais parcours CRUD hors grille.
+- `Supprimer` salarie : branche sur le salarie selectionne, mais pas sur les lignes role/equipe.
+- `Ouvrir planning activites, jalons et charges` : bon lien vers la fiche version, mais le flux reste fragmente entre cockpit projet et fiche version.
+- `Quick add` activite/jalon dans `ProjectVersions::view` : utile et branche, mais encore formulaire technique, pas arbre editable.
+- Grille de charges mensuelles : autosave reel et validations serveur, mais pas reliee au drill-down capacite ni integree dans une vue projet unique.
+- `Publish with report` : maintenant branche avec commentaire facultatif, mais reste dans le cockpit projet sans synthese pre-publication detaillee.
+- `Delete draft` : maintenant branche pour les versions de travail, mais uniquement depuis le cockpit projet.
+
+#### Verification executee pour cette re-analyse
+
+Inspection minimale realisee :
+
+- `docs/rapport-mvp-ui-ux.md`
+- `docs/mvp.md`
+- `docs/ecrans.md`
+- `templates/layout/default.php`
+- `templates/Projects/view.php`
+- `templates/Projects/add.php`
+- `templates/Projects/edit.php`
+- `templates/ProjectVersions/view.php`
+- `templates/Employees/index.php`
+- `templates/Capacity/index.php`
+- `templates/Services/index.php`
+- `templates/Departments/index.php`
+- `templates/Projects/index.php`
+- `src/Controller/ProjectsController.php`
+- `sql/`
+
+Verification executee apres mise a jour de ce rapport :
+
+- `/opt/homebrew/opt/php@8.3/bin/php -l src/Controller/ProjectsController.php` : OK.
+- `/opt/homebrew/opt/php@8.3/bin/php -l templates/Projects/view.php` : OK.
+- `/opt/homebrew/opt/php@8.3/bin/php -l templates/Projects/add.php` : OK.
+- `/opt/homebrew/opt/php@8.3/bin/php -l templates/Projects/edit.php` : OK.
+- `/opt/homebrew/opt/php@8.3/bin/php -l templates/ProjectVersions/view.php` : OK.
+- `/opt/homebrew/opt/php@8.3/bin/php -l templates/Employees/index.php` : OK.
+- `/opt/homebrew/opt/php@8.3/bin/php -l templates/Capacity/index.php` : OK.
+- `/opt/homebrew/opt/php@8.3/bin/php vendor/bin/phpunit tests/TestCase/Controller/CapacityControllerTest.php` : OK.
+- `git diff --check` : OK.
+
+Etat global apres re-analyse : boucle a poursuivre. Le cockpit projet a bien corrige des actions visibles importantes, mais la conformite MVP complete n'est pas prouvee : formulaire projet add/edit, vues Service/Departement/Societe, onglet Societe actif, placeholders ruban, validations salaries et drill-down capacite restent a traiter. Aucun SQL n'est attendu pour cette tranche de documentation.
+
 ## Etat general
 
 Le projet dispose deja d'un socle technique solide et d'une intention produit claire. Les entites principales du MVP sont presentes dans le code : organisation, salaries, roles, projets, versions, activites, charges, jalons, rapports de publication et droits utilisateurs.
