@@ -48,6 +48,10 @@ class EmployeesControllerTest extends TestCase
         $this->assertResponseContains('orbit-diagnostic-error');
         $this->assertResponseContains('data-occupation-input');
         $this->assertResponseContains('Occ. équipe');
+        $this->assertResponseContains('data-delete-role-assignment');
+        $this->assertResponseContains('data-delete-team-assignment');
+        $this->assertResponseContains('Supprimer le rôle');
+        $this->assertResponseContains('Supprimer l’équipe');
     }
 
     public function testUpdateRoleAllocationReturnsRecalculatedDiagnostics(): void
@@ -106,6 +110,79 @@ class EmployeesControllerTest extends TestCase
 
         $assignment = $this->getTableLocator()->get('EmployeeTeamAssignments')->get(10);
         $this->assertEquals(40.0, (float)$assignment->occupation_percent);
+    }
+
+    public function testDeleteRoleAssignmentStaysInEmployeeGridFlow(): void
+    {
+        $this->createEmployeeAllocationScenario();
+
+        $this->enableCsrfToken();
+        $this->configRequest([
+            'headers' => ['Accept' => 'application/json'],
+        ]);
+        $this->post('/employees/delete-role-assignment/10', [
+            'employee_id' => 10,
+            'employee_team_assignment_id' => 10,
+            'role_assignment_id' => 10,
+        ]);
+
+        $this->assertResponseOk();
+        $payload = json_decode((string)$this->_response->getBody(), true);
+        $this->assertTrue($payload['success']);
+        $this->assertSame('Le rôle salarié a été supprimé. La grille va être recalculée.', $payload['message']);
+        $this->assertTrue($payload['reload']);
+
+        $roleAssignments = $this->getTableLocator()->get('EmployeeRoleAssignments');
+        $this->assertFalse($roleAssignments->exists(['id' => 10]));
+        $this->assertTrue($roleAssignments->exists(['id' => 11]));
+    }
+
+    public function testDeleteRoleAssignmentRejectsMismatchedEmployee(): void
+    {
+        $this->createEmployeeAllocationScenario();
+
+        $this->enableCsrfToken();
+        $this->configRequest([
+            'headers' => ['Accept' => 'application/json'],
+        ]);
+        $this->post('/employees/delete-role-assignment/10', [
+            'employee_id' => 999,
+            'employee_team_assignment_id' => 10,
+            'role_assignment_id' => 10,
+        ]);
+
+        $this->assertResponseCode(409);
+        $payload = json_decode((string)$this->_response->getBody(), true);
+        $this->assertFalse($payload['success']);
+        $this->assertSame('La ligne demandée ne correspond pas à ce salarié et cette équipe.', $payload['message']);
+        $this->assertTrue($this->getTableLocator()->get('EmployeeRoleAssignments')->exists(['id' => 10]));
+    }
+
+    public function testDeleteTeamAssignmentAlsoDeletesLinkedRoles(): void
+    {
+        $this->createEmployeeAllocationScenario();
+
+        $this->enableCsrfToken();
+        $this->configRequest([
+            'headers' => ['Accept' => 'application/json'],
+        ]);
+        $this->post('/employees/delete-team-assignment/10', [
+            'employee_id' => 10,
+            'employee_team_assignment_id' => 10,
+        ]);
+
+        $this->assertResponseOk();
+        $payload = json_decode((string)$this->_response->getBody(), true);
+        $this->assertTrue($payload['success']);
+        $this->assertSame('L’affectation équipe et ses rôles liés ont été supprimés. La grille va être recalculée.', $payload['message']);
+        $this->assertTrue($payload['reload']);
+
+        $teamAssignments = $this->getTableLocator()->get('EmployeeTeamAssignments');
+        $roleAssignments = $this->getTableLocator()->get('EmployeeRoleAssignments');
+        $this->assertFalse($teamAssignments->exists(['id' => 10]));
+        $this->assertFalse($roleAssignments->exists(['employee_team_assignment_id' => 10]));
+        $this->assertTrue($teamAssignments->exists(['id' => 11]));
+        $this->assertTrue($roleAssignments->exists(['id' => 12]));
     }
 
     private function createEmployeeAllocationScenario(): void

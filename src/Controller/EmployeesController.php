@@ -260,6 +260,140 @@ class EmployeesController extends AppController
     }
 
     /**
+     * Delete one employee role assignment from the spreadsheet grid.
+     *
+     * @param string|null $id Employee role assignment id.
+     * @return \Cake\Http\Response
+     */
+    public function deleteRoleAssignment(?string $id = null)
+    {
+        $this->request->allowMethod(['post', 'delete']);
+        $this->autoRender = false;
+
+        if (!$this->canAdminister()) {
+            return $this->jsonResponse([
+                'success' => false,
+                'message' => __('Cette action est réservée aux administrateurs.'),
+            ], 403);
+        }
+
+        $data = $this->request->getData();
+        $employeeId = isset($data['employee_id']) ? (int)$data['employee_id'] : null;
+        $teamAssignmentId = isset($data['employee_team_assignment_id']) ? (int)$data['employee_team_assignment_id'] : null;
+        $roleAssignmentId = isset($data['role_assignment_id']) ? (int)$data['role_assignment_id'] : null;
+
+        if ((int)$id !== $roleAssignmentId) {
+            return $this->jsonResponse([
+                'success' => false,
+                'message' => __('La ligne demandée ne correspond pas au rôle salarié.'),
+            ], 409);
+        }
+
+        $roleAssignments = $this->fetchTable('EmployeeRoleAssignments');
+        try {
+            $roleAssignment = $roleAssignments->get($id, contain: ['EmployeeTeamAssignments']);
+        } catch (RecordNotFoundException $exception) {
+            return $this->jsonResponse([
+                'success' => false,
+                'message' => __('Rôle salarié introuvable.'),
+            ], 404);
+        }
+
+        $teamAssignment = $roleAssignment->employee_team_assignment;
+        if (
+            $teamAssignment === null
+            || (int)$roleAssignment->employee_team_assignment_id !== $teamAssignmentId
+            || (int)$teamAssignment->employee_id !== $employeeId
+        ) {
+            return $this->jsonResponse([
+                'success' => false,
+                'message' => __('La ligne demandée ne correspond pas à ce salarié et cette équipe.'),
+            ], 409);
+        }
+
+        if (!$roleAssignments->delete($roleAssignment)) {
+            return $this->jsonResponse([
+                'success' => false,
+                'message' => __('Le rôle salarié n’a pas pu être supprimé.'),
+            ], 422);
+        }
+
+        return $this->jsonResponse([
+            'success' => true,
+            'message' => __('Le rôle salarié a été supprimé. La grille va être recalculée.'),
+            'reload' => true,
+        ]);
+    }
+
+    /**
+     * Delete one employee team assignment and its role assignments from the grid.
+     *
+     * @param string|null $id Employee team assignment id.
+     * @return \Cake\Http\Response
+     */
+    public function deleteTeamAssignment(?string $id = null)
+    {
+        $this->request->allowMethod(['post', 'delete']);
+        $this->autoRender = false;
+
+        if (!$this->canAdminister()) {
+            return $this->jsonResponse([
+                'success' => false,
+                'message' => __('Cette action est réservée aux administrateurs.'),
+            ], 403);
+        }
+
+        $data = $this->request->getData();
+        $employeeId = isset($data['employee_id']) ? (int)$data['employee_id'] : null;
+        $teamAssignmentId = isset($data['employee_team_assignment_id']) ? (int)$data['employee_team_assignment_id'] : null;
+
+        if ((int)$id !== $teamAssignmentId) {
+            return $this->jsonResponse([
+                'success' => false,
+                'message' => __('La ligne demandée ne correspond pas à cette affectation équipe.'),
+            ], 409);
+        }
+
+        $teamAssignments = $this->fetchTable('EmployeeTeamAssignments');
+        try {
+            $teamAssignment = $teamAssignments->get($id, contain: ['EmployeeRoleAssignments']);
+        } catch (RecordNotFoundException $exception) {
+            return $this->jsonResponse([
+                'success' => false,
+                'message' => __('Affectation équipe introuvable.'),
+            ], 404);
+        }
+
+        if ((int)$teamAssignment->employee_id !== $employeeId) {
+            return $this->jsonResponse([
+                'success' => false,
+                'message' => __('La ligne demandée ne correspond pas à ce salarié.'),
+            ], 409);
+        }
+
+        $connection = $teamAssignments->getConnection();
+        $deleted = $connection->transactional(function () use ($teamAssignments, $teamAssignment): bool {
+            $roleAssignments = $this->fetchTable('EmployeeRoleAssignments');
+            $roleAssignments->deleteAll(['employee_team_assignment_id' => $teamAssignment->id]);
+
+            return (bool)$teamAssignments->delete($teamAssignment);
+        });
+
+        if (!$deleted) {
+            return $this->jsonResponse([
+                'success' => false,
+                'message' => __('L’affectation équipe n’a pas pu être supprimée.'),
+            ], 422);
+        }
+
+        return $this->jsonResponse([
+            'success' => true,
+            'message' => __('L’affectation équipe et ses rôles liés ont été supprimés. La grille va être recalculée.'),
+            'reload' => true,
+        ]);
+    }
+
+    /**
      * View method
      *
      * @param string|null $id Employee id.

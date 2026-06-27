@@ -214,6 +214,17 @@ $diagnosticMessage = static function (?array $diagnostic): ?string {
                                 ) ?>
                             <?php else: ?>
                                 <?= h($teamName) ?>
+                                <?php if ($assignment !== null && $showOccupation): ?>
+                                    <button
+                                        class="orbit-inline-danger"
+                                        type="button"
+                                        data-delete-team-assignment
+                                        data-delete-url="<?= h($this->Url->build(['controller' => 'Employees', 'action' => 'deleteTeamAssignment', $assignment->id])) ?>"
+                                        data-confirm-message="<?= h(__('Supprimer l’affectation équipe {0} de {1} ? Les rôles liés à cette affectation seront aussi supprimés.', $teamName, $employeeLabel)) ?>"
+                                        data-employee-id="<?= h((string)$employee->id) ?>"
+                                        data-employee-team-assignment-id="<?= h((string)$assignment->id) ?>"
+                                    ><?= h(__('Supprimer l’équipe')) ?></button>
+                                <?php endif; ?>
                             <?php endif; ?>
                         </td>
                         <td class="orbit-sticky-col-3 orbit-col-role">
@@ -233,6 +244,18 @@ $diagnosticMessage = static function (?array $diagnostic): ?string {
                                 ) ?>
                             <?php else: ?>
                                 <?= h($roleName) ?>
+                                <?php if ($roleAssignment !== null && $assignment !== null): ?>
+                                    <button
+                                        class="orbit-inline-danger"
+                                        type="button"
+                                        data-delete-role-assignment
+                                        data-delete-url="<?= h($this->Url->build(['controller' => 'Employees', 'action' => 'deleteRoleAssignment', $roleAssignment->id])) ?>"
+                                        data-confirm-message="<?= h(__('Supprimer le rôle {0} de {1} dans l’équipe {2} ?', $roleName, $employeeLabel, $teamName)) ?>"
+                                        data-employee-id="<?= h((string)$employee->id) ?>"
+                                        data-employee-team-assignment-id="<?= h((string)$assignment->id) ?>"
+                                        data-role-assignment-id="<?= h((string)$roleAssignment->id) ?>"
+                                    ><?= h(__('Supprimer le rôle')) ?></button>
+                                <?php endif; ?>
                             <?php endif; ?>
                         </td>
                         <?php foreach ($months as $month): ?>
@@ -747,11 +770,58 @@ $diagnosticMessage = static function (?array $diagnostic): ?string {
         }
     };
 
+    const deleteAssignment = async (button, payload) => {
+        const confirmation = button.dataset.confirmMessage || 'Supprimer cette ligne ?';
+        if (!window.confirm(confirmation)) {
+            return;
+        }
+
+        const originalText = button.textContent;
+        button.disabled = true;
+        button.textContent = 'Suppression...';
+
+        try {
+            const response = await fetch(button.dataset.deleteUrl, {
+                method: 'POST',
+                headers: {
+                    'Accept': 'application/json',
+                    'Content-Type': 'application/json',
+                    'X-CSRF-Token': csrfToken,
+                },
+                body: JSON.stringify(payload),
+            });
+            const data = await response.json();
+            if (!response.ok || !data.success) {
+                throw new Error(data.message || 'Suppression impossible');
+            }
+
+            window.alert(data.message || 'Suppression effectuée. La grille va être recalculée.');
+            window.location.reload();
+        } catch (error) {
+            button.disabled = false;
+            button.textContent = originalText;
+            window.alert(error.message || 'Suppression impossible');
+        }
+    };
+
     grid.querySelectorAll('[data-allocation-input]').forEach((input) => {
         input.addEventListener('change', () => saveAllocation(input));
     });
     grid.querySelectorAll('[data-occupation-input]').forEach((input) => {
         input.addEventListener('change', () => saveOccupation(input));
+    });
+    grid.querySelectorAll('[data-delete-role-assignment]').forEach((button) => {
+        button.addEventListener('click', () => deleteAssignment(button, {
+            employee_id: button.dataset.employeeId,
+            employee_team_assignment_id: button.dataset.employeeTeamAssignmentId,
+            role_assignment_id: button.dataset.roleAssignmentId,
+        }));
+    });
+    grid.querySelectorAll('[data-delete-team-assignment]').forEach((button) => {
+        button.addEventListener('click', () => deleteAssignment(button, {
+            employee_id: button.dataset.employeeId,
+            employee_team_assignment_id: button.dataset.employeeTeamAssignmentId,
+        }));
     });
     refreshAllocationDiagnostics();
 
