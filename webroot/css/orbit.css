@@ -786,6 +786,12 @@ textarea {
     color: #6f5200;
 }
 
+.orbit-alert-info {
+    border-color: #b9d3ef;
+    background: #edf6ff;
+    color: #24476b;
+}
+
 .orbit-readonly-field {
     display: block;
     border: 1px solid var(--orbit-border);

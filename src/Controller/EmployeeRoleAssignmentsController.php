@@ -51,13 +51,19 @@ class EmployeeRoleAssignmentsController extends AppController
         }
         $employeeRoleAssignment = $this->EmployeeRoleAssignments->newEmptyEntity();
         if ($this->request->is('post')) {
-            $employeeRoleAssignment = $this->EmployeeRoleAssignments->patchEntity($employeeRoleAssignment, $this->request->getData());
+            $data = $this->request->getData();
+            $now = date('Y-m-d H:i:s');
+            $data += [
+                'created_at' => $now,
+                'updated_at' => $now,
+            ];
+            $employeeRoleAssignment = $this->EmployeeRoleAssignments->patchEntity($employeeRoleAssignment, $data);
             if ($this->EmployeeRoleAssignments->save($employeeRoleAssignment)) {
-                $this->Flash->success(__('The employee role assignment has been saved.'));
+                $this->Flash->success(__('Le rôle du salarié a été ajouté.'));
 
-                return $this->redirect(['action' => 'index']);
+                return $this->redirect(['controller' => 'Employees', 'action' => 'index']);
             }
-            $this->Flash->error(__('The employee role assignment could not be saved. Please, try again.'));
+            $this->Flash->error(__('Le rôle du salarié n’a pas pu être enregistré. Vérifiez les champs puis réessayez.'));
         }
         if (!$this->request->is('post')) {
             foreach (['employee_team_assignment_id', 'start_month', 'end_month', 'allocation_percent'] as $field) {
@@ -67,13 +73,41 @@ class EmployeeRoleAssignmentsController extends AppController
                 }
             }
         }
-        $employeeTeamAssignments = $this->EmployeeRoleAssignments->EmployeeTeamAssignments->find('list', [
-            'limit' => 200,
-        ])->all();
-        $roles = $this->EmployeeRoleAssignments->Roles->find('list', [
-            'limit' => 200,
-        ])->all();
-        $this->set(compact('employeeRoleAssignment', 'employeeTeamAssignments', 'roles'));
+        $selectedTeamAssignment = null;
+        $selectedTeamAssignmentId = $employeeRoleAssignment->employee_team_assignment_id;
+        if ($selectedTeamAssignmentId !== null && $selectedTeamAssignmentId !== '') {
+            $selectedTeamAssignment = $this->EmployeeRoleAssignments->EmployeeTeamAssignments->find()
+                ->contain(['Employees', 'Teams'])
+                ->where(['EmployeeTeamAssignments.id' => $selectedTeamAssignmentId])
+                ->first();
+        }
+
+        $employeeTeamAssignments = $this->EmployeeRoleAssignments->EmployeeTeamAssignments->find()
+            ->contain(['Employees', 'Teams'])
+            ->orderBy(['EmployeeTeamAssignments.start_month' => 'ASC', 'EmployeeTeamAssignments.id' => 'ASC'])
+            ->limit(200)
+            ->all()
+            ->combine(
+                'id',
+                static function ($assignment): string {
+                    $employeeName = trim(($assignment->employee->first_name ?? '') . ' ' . ($assignment->employee->last_name ?? ''));
+                    if ($employeeName === '') {
+                        $employeeName = __('Salarié inconnu');
+                    }
+                    $teamName = $assignment->team->name ?? __('Équipe inconnue');
+                    $period = $assignment->start_month;
+                    if ($assignment->end_month !== null && $assignment->end_month !== '') {
+                        $period .= ' - ' . $assignment->end_month;
+                    }
+
+                    return sprintf('%s · %s · %s', $employeeName, $teamName, $period);
+                }
+            )
+            ->toArray();
+        $roles = $this->EmployeeRoleAssignments->Roles->find('list')
+            ->limit(200)
+            ->all();
+        $this->set(compact('employeeRoleAssignment', 'employeeTeamAssignments', 'roles', 'selectedTeamAssignment'));
     }
 
     /**

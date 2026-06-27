@@ -51,13 +51,19 @@ class EmployeeTeamAssignmentsController extends AppController
         }
         $employeeTeamAssignment = $this->EmployeeTeamAssignments->newEmptyEntity();
         if ($this->request->is('post')) {
-            $employeeTeamAssignment = $this->EmployeeTeamAssignments->patchEntity($employeeTeamAssignment, $this->request->getData());
+            $data = $this->request->getData();
+            $now = date('Y-m-d H:i:s');
+            $data += [
+                'created_at' => $now,
+                'updated_at' => $now,
+            ];
+            $employeeTeamAssignment = $this->EmployeeTeamAssignments->patchEntity($employeeTeamAssignment, $data);
             if ($this->EmployeeTeamAssignments->save($employeeTeamAssignment)) {
-                $this->Flash->success(__('The employee team assignment has been saved.'));
+                $this->Flash->success(__('L’affectation à l’équipe a été ajoutée.'));
 
-                return $this->redirect(['action' => 'index']);
+                return $this->redirect(['controller' => 'Employees', 'action' => 'index']);
             }
-            $this->Flash->error(__('The employee team assignment could not be saved. Please, try again.'));
+            $this->Flash->error(__('L’affectation à l’équipe n’a pas pu être enregistrée. Vérifiez les champs puis réessayez.'));
         }
         if (!$this->request->is('post')) {
             foreach (['employee_id', 'start_month', 'end_month', 'occupation_percent'] as $field) {
@@ -67,13 +73,21 @@ class EmployeeTeamAssignmentsController extends AppController
                 }
             }
         }
-        $employees = $this->EmployeeTeamAssignments->Employees->find('list', [
-            'limit' => 200,
-        ])->all();
-        $teams = $this->EmployeeTeamAssignments->Teams->find('list', [
-            'limit' => 200,
-        ])->all();
-        $this->set(compact('employeeTeamAssignment', 'employees', 'teams'));
+        $selectedEmployee = null;
+        $selectedEmployeeId = $employeeTeamAssignment->employee_id;
+        if ($selectedEmployeeId !== null && $selectedEmployeeId !== '') {
+            $selectedEmployee = $this->EmployeeTeamAssignments->Employees->find()
+                ->where(['Employees.id' => $selectedEmployeeId])
+                ->first();
+        }
+
+        $employees = $this->EmployeeTeamAssignments->Employees->find('list')
+            ->limit(200)
+            ->all();
+        $teams = $this->EmployeeTeamAssignments->Teams->find('list')
+            ->limit(200)
+            ->all();
+        $this->set(compact('employeeTeamAssignment', 'employees', 'teams', 'selectedEmployee'));
     }
 
     /**
