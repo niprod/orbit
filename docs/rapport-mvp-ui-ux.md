@@ -2015,6 +2015,191 @@ claires de suppression pour les affectations role et equipe, avec confirmation,
 retour visuel et recalcul des diagnostics/totaux, puis traiter les actions
 roles/equipes du ruban sous forme de modales ou panneaux contextuels.
 
+### Iteration 10 - re-analyse apres 296dfaa et eafaf98
+
+Cette re-analyse reprend l'etat du projet apres :
+
+- `296dfaa` (`Add inline team occupation autosave`)
+- `eafaf98` (`Update MVP UI UX report after team occupation autosave`)
+
+Elle confirme que `296dfaa` modifie bien le code applicatif Salaries, tandis
+que `eafaf98` documente cette correction. La presente re-analyse ne modifie que
+ce rapport et ne requiert aucune migration SQL.
+
+#### Correction occupation equipe inline
+
+Correction confirmee par inspection de `templates/Employees/index.php`,
+`src/Controller/EmployeesController.php` et
+`tests/TestCase/Controller/EmployeesControllerTest.php` :
+
+- La grille Salaries affiche maintenant des champs `Occ. equipe` distincts des
+  champs `Alloc. role`.
+- Les champs d'occupation equipe portent `data-occupation-input`, une URL
+  `Employees::updateTeamOccupation`, l'identifiant salarie, l'identifiant
+  affectation equipe et le mois.
+- Le JavaScript declenche `saveOccupation` au changement de cellule, appelle le
+  serveur en `PATCH`, gere le token CSRF, les etats `saving`, `saved` et
+  `error`, puis recalcule les totaux et diagnostics.
+- `updateMirroredOccupationCells` met a jour toutes les cellules de la meme
+  affectation equipe, ainsi que les capacites derivees des allocations role.
+- `EmployeesController::updateTeamOccupation` valide l'acces administrateur, la
+  valeur numerique `0-100`, le mois `YYYY-MM`, la coherence de l'URL avec
+  `employee_team_assignment_id`, la coherence avec le salarie, et la periode
+  active de l'affectation equipe.
+- La reponse JSON renvoie l'occupation sauvegardee et des diagnostics recalcules
+  pour le salarie/mois concerne.
+- Les diagnostics visuels sont recalcules cote client : occupation totale
+  superieure a 100 %, repartition role differente de 100 %, statut de ligne et
+  synthese sur le salarie.
+
+Conclusion : l'ecart "occupation equipe non editable inline" est corrige de
+maniere defendable. La vue Salaries ressemble nettement plus au tableur MVP :
+occupation equipe, allocation role, autosave, totaux et erreurs visibles sont
+maintenant dans le meme flux.
+
+#### Actions visibles re-evaluees
+
+Actions correctement branchees ou nettement ameliorees :
+
+- `Ajouter un salarie` reste accessible depuis le ruban Salaries.
+- `Supprimer` dans le ruban Salaries est branche sur la selection d'un salarie
+  dans la grille et demande une confirmation.
+- `+ ajouter un role` ouvre un formulaire metier contextualise, sans
+  `created_at` / `updated_at`, avec retour vers la grille Salaries.
+- `+ ajouter a une equipe` ouvre aussi un formulaire metier contextualise et
+  revient vers la grille Salaries apres sauvegarde.
+- Les cellules Salaries editable en place couvrent maintenant les deux valeurs
+  centrales du MVP organisation : occupation equipe et allocation role.
+- La capacite est filtrable par `department_id` et `service_id`; les cellules
+  donnent un detail ouvrable vers projet, version, activite et charge.
+- Le cockpit projet expose bien les versions de travail, publiees et archivees,
+  la publication avec commentaire et la suppression d'une version draft.
+- La fiche version expose une grille mensuelle de charges par activite feuille
+  et role, autosauvegardee pour les versions `draft` et lue seule sinon.
+
+Actions encore non conformes ou partielles :
+
+- Il n'existe toujours pas d'action de suppression de ligne role dans la grille
+  Salaries. L'utilisateur peut ajouter et modifier, mais pas retirer proprement
+  un role depuis le tableur.
+- Il n'existe pas non plus d'action de suppression de ligne equipe depuis la
+  grille. La seule suppression visible dans le ruban concerne le salarie entier,
+  ce qui est trop large pour le parcours de correction courant.
+- `Gerer les roles` et `Gerer les equipes` dans le ruban Salaries restent des
+  liens vers les index `Roles::index` et `Teams::index`. Le MVP demande des
+  interfaces modales depuis la vue Salaries ; ce point n'est pas encore traite.
+- Les formulaires d'ajout role/equipe sont guides, mais ils restent des pages
+  dediees. L'utilisateur sort donc encore du tableur, meme si le retour est
+  meilleur qu'avant.
+- Les vues Service et Departement sont des syntheses utiles, mais elles
+  exposent encore des actions CRUD anglaises (`New Service`, `New Department`,
+  `View`, `Edit`, `Delete`) et ne consolident pas encore projets, charges,
+  capacites et ecarts dans une vraie fiche metier detaillee.
+- La vue Societe reste principalement une variante de liste projets/programmes,
+  pas un cockpit societe avec capacite et ecarts consolides.
+- La fiche projet et la fiche version gardent plusieurs libelles anglais
+  visibles (`Edit`, `Archive`, `Delete`, `Project scope`, `Quick add`,
+  `Monthly role loads`, `Activities`, `Milestones`, `View`). La coherence
+  francaise n'est donc pas terminee.
+- Le bloc `Quick add` activite/jalon dans `ProjectVersions::view` reste
+  technique : `stable_key`, `fixed_date`, `activity_end`, `private/public`,
+  `sort_order` et `linked_program_milestone_id` sont exposes dans le parcours.
+- Les activites sont encore listees dans une table classique ; il manque un
+  arbre d'activites metier avec creation de sous-activite au bon endroit,
+  reordonnancement exploitable et actions proches des lignes.
+- Les jalons restent surtout geres comme donnees techniques. Les confirmations
+  autour de reutilisation d'identite stable, suppression de jalon utilise,
+  dependances cassees, cycles et alertes retard ne sont pas encore prouvees par
+  l'interface.
+
+#### Priorites restantes
+
+Priorite 1 - suppression role/equipe dans la grille Salaries :
+
+- Etat : non traite.
+- C'est maintenant le manque le plus direct du parcours Salaries. Le pilote peut
+  ajouter une equipe, ajouter un role, modifier les pourcentages et corriger les
+  diagnostics, mais il ne peut pas retirer une ligne role/equipe precise sans
+  passer par des ecrans techniques ou des suppressions trop larges.
+- Prochaine correction recommandee : ajouter des actions visibles sur les lignes
+  role et equipe, avec confirmation, endpoint serveur dedie si necessaire,
+  suppression de l'affectation role/equipe, recalcul diagnostics/totaux et etat
+  visuel dans la grille.
+
+Priorite 2 - modales ou panneaux contextuels roles/equipes :
+
+- Etat : non conforme au MVP.
+- Les actions du ruban sont branchees mais pas sous la forme attendue. Elles
+  ouvrent des index referentiels, pas une gestion contextualisee dans la vue
+  Salaries.
+- Prochaine correction recommandee : transformer au moins ces deux actions en
+  panneaux contextuels ou vues compactes sans rupture de parcours.
+
+Priorite 3 - harmonisation francaise et reduction CRUD :
+
+- Etat : partiel.
+- Les ecrans les plus critiques ont ete francises progressivement, mais
+  plusieurs zones visibles restent en anglais et exposent des actions techniques.
+- Prochaine correction recommandee : traiter d'abord les ecrans pilotes
+  exposes par le ruban : Service, Departement, Projet, Version.
+
+Priorite 4 - vue projet/version plus metier :
+
+- Etat : partiellement fonctionnel, UX encore technique.
+- La grille de charges autosauvegardee est branchee, mais l'arbre d'activites,
+  la gestion des jalons et la navigation de planification restent fragmentes.
+- Prochaine correction recommandee : rendre l'activite arborescente visible
+  dans la fiche version et rapprocher creation de sous-activite, dates et
+  charges.
+
+Priorite 5 - cockpits Service/Departement/Societe :
+
+- Etat : syntheses utiles mais incompletes.
+- Les filtres projets/capacite existent, mais les vues ne forment pas encore un
+  diagnostic consolidant charges, capacites, ecarts et objets responsables dans
+  le meme ecran.
+
+#### Verification executee pour cette re-analyse
+
+Inspection realisee :
+
+- `docs/rapport-mvp-ui-ux.md`
+- `docs/mvp.md`
+- `docs/ecrans.md`
+- `templates/Employees/index.php`
+- `src/Controller/EmployeesController.php`
+- `tests/TestCase/Controller/EmployeesControllerTest.php`
+- `templates/layout/default.php`
+- `templates/EmployeeTeamAssignments/add.php`
+- `templates/EmployeeRoleAssignments/add.php`
+- `templates/Capacity/index.php`
+- `src/Controller/CapacityController.php`
+- `templates/Services/index.php`
+- `templates/Departments/index.php`
+- `templates/Projects/view.php`
+- `templates/ProjectVersions/view.php`
+- `tests/TestCase/Controller/EmployeeTeamAssignmentsControllerTest.php`
+- `tests/TestCase/Controller/EmployeeRoleAssignmentsControllerTest.php`
+
+Verification executee apres mise a jour de ce rapport :
+
+- `/opt/homebrew/opt/php@8.3/bin/php vendor/bin/phpunit tests/TestCase/Controller/EmployeesControllerTest.php` : lance avec PHP 8.3.21, mais bloque sur la datasource locale `test` deja peuplee (`Duplicate entry '1' for key 'users.PRIMARY'` lors du chargement fixture `users`), puis un scenario d'occupation retourne `404` car l'employe attendu n'est pas charge.
+- `/opt/homebrew/opt/php@8.3/bin/php vendor/bin/phpunit tests/TestCase/Controller/EmployeeTeamAssignmentsControllerTest.php` : lance avec PHP 8.3.21, 1 test passe avant blocage, puis meme doublon fixture `users.id = 1`.
+- `/opt/homebrew/opt/php@8.3/bin/php vendor/bin/phpunit tests/TestCase/Controller/EmployeeRoleAssignmentsControllerTest.php` : lance avec PHP 8.3.21, mais bloque sur le meme doublon fixture `users.id = 1`, puis un scenario ne trouve pas la redirection attendue a cause de l'etat fixture incomplet.
+- `git diff --check` : OK.
+
+Aucun SQL n'est necessaire pour cette re-analyse.
+
+Etat global apres re-analyse : boucle a poursuivre. La correction occupation
+equipe de `296dfaa` est confirmee, mais `tout est OK` n'est pas defendable tant
+que la suppression des lignes role/equipe, les modales ou panneaux
+roles/equipes, l'harmonisation francaise des actions visibles et les vues
+metier detaillees Projet/Service/Departement/Societe restent incompletes.
+
+Prochaine correction recommandee : ajouter la suppression inline des lignes
+role/equipe dans la grille Salaries, avec confirmation, recalcul des
+diagnostics/totaux et tests ciblant le parcours utilisateur.
+
 ## Etat general
 
 Le projet dispose deja d'un socle technique solide et d'une intention produit claire. Les entites principales du MVP sont presentes dans le code : organisation, salaries, roles, projets, versions, activites, charges, jalons, rapports de publication et droits utilisateurs.
