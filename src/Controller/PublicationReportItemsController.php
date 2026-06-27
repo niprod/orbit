@@ -1,0 +1,103 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Controller;
+
+/**
+ * PublicationReportItems Controller
+ *
+ * @property \App\Model\Table\PublicationReportItemsTable $PublicationReportItems
+ */
+class PublicationReportItemsController extends AppController
+{
+    /**
+     * Index method
+     *
+     * @return \Cake\Http\Response|null|void Renders view
+     */
+    public function index()
+    {
+        $query = $this->PublicationReportItems->find()
+            ->contain(['PublicationReports']);
+        $publicationReportItems = $this->paginate($query);
+
+        $this->set(compact('publicationReportItems'));
+    }
+
+    /**
+     * View method
+     *
+     * @param string|null $id Publication Report Item id.
+     * @return \Cake\Http\Response|null|void Renders view
+     * @throws \Cake\Datasource\Exception\RecordNotFoundException When record not found.
+     */
+    public function view(?string $id = null)
+    {
+        $publicationReportItem = $this->PublicationReportItems->get($id, contain: ['PublicationReports']);
+        $this->set(compact('publicationReportItem'));
+    }
+
+    /**
+     * Add method
+     *
+     * @return \Cake\Http\Response|null|void Redirects on successful add, renders view otherwise.
+     */
+    public function add()
+    {
+        $publicationReportItem = $this->PublicationReportItems->newEmptyEntity();
+        if ($this->request->is('post')) {
+            $publicationReportItem = $this->PublicationReportItems->patchEntity($publicationReportItem, $this->request->getData());
+            if ($this->PublicationReportItems->save($publicationReportItem)) {
+                $this->Flash->success(__('The publication report item has been saved.'));
+
+                return $this->redirect(['action' => 'index']);
+            }
+            $this->Flash->error(__('The publication report item could not be saved. Please, try again.'));
+        }
+        $publicationReports = $this->PublicationReportItems->PublicationReports->find('list', limit: 200)->all();
+        $this->set(compact('publicationReportItem', 'publicationReports'));
+    }
+
+    /**
+     * Edit method
+     *
+     * @param string|null $id Publication Report Item id.
+     * @return \Cake\Http\Response|null|void Redirects on successful edit, renders view otherwise.
+     * @throws \Cake\Datasource\Exception\RecordNotFoundException When record not found.
+     */
+    public function edit(?string $id = null)
+    {
+        $publicationReportItem = $this->PublicationReportItems->get($id, contain: []);
+        if ($this->request->is(['patch', 'post', 'put'])) {
+            $publicationReportItem = $this->PublicationReportItems->patchEntity($publicationReportItem, $this->request->getData());
+            if ($this->PublicationReportItems->save($publicationReportItem)) {
+                $this->Flash->success(__('The publication report item has been saved.'));
+
+                return $this->redirect(['action' => 'index']);
+            }
+            $this->Flash->error(__('The publication report item could not be saved. Please, try again.'));
+        }
+        $publicationReports = $this->PublicationReportItems->PublicationReports->find('list', limit: 200)->all();
+        $this->set(compact('publicationReportItem', 'publicationReports'));
+    }
+
+    /**
+     * Delete method
+     *
+     * @param string|null $id Publication Report Item id.
+     * @return \Cake\Http\Response|null Redirects to index.
+     * @throws \Cake\Datasource\Exception\RecordNotFoundException When record not found.
+     */
+    public function delete(?string $id = null)
+    {
+        $this->request->allowMethod(['post', 'delete']);
+        $publicationReportItem = $this->PublicationReportItems->get($id);
+        if ($this->PublicationReportItems->delete($publicationReportItem)) {
+            $this->Flash->success(__('The publication report item has been deleted.'));
+        } else {
+            $this->Flash->error(__('The publication report item could not be deleted. Please, try again.'));
+        }
+
+        return $this->redirect(['action' => 'index']);
+    }
+}

@@ -1,0 +1,422 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Controller;
+
+use Cake\Http\Response;
+use Cake\I18n\FrozenTime;
+use Cake\ORM\Query\SelectQuery;
+use RuntimeException;
+
+/**
+ * Projects Controller
+ *
+ * @property \App\Model\Table\ProjectsTable $Projects
+ */
+class ProjectsController extends AppController
+{
+    public function index(): ?Response
+    {
+        $query = $this->Projects->find()
+            ->contain([
+                'ParentProjects',
+                'Departments',
+                'Services',
+                'Teams',
+                'ProjectVersions' => function (SelectQuery $versionQuery): SelectQuery {
+                    return $versionQuery->orderBy(['ProjectVersions.created_at' => 'DESC', 'ProjectVersions.id' => 'DESC']);
+                },
+            ])
+            ->orderBy(['Projects.updated_at' => 'DESC', 'Projects.id' => 'DESC']);
+
+        $projects = $this->paginate($query);
+        $stats = [
+            'projects' => $this->Projects->find()->count(),
+            'draft' => $this->Projects->find()->where(['status' => 'draft'])->count(),
+            'active' => $this->Projects->find()->where(['status' => 'active'])->count(),
+            'archived' => $this->Projects->find()->where(['status' => 'archived'])->count(),
+        ];
+
+        $this->set(compact('projects', 'stats'));
+
+        return null;
+    }
+
+    public function view($id = null): ?Response
+    {
+        $project = $this->Projects->get($id, contain: [
+            'ParentProjects',
+            'Departments',
+            'Services',
+            'Teams',
+            'ProjectVersions' => function (SelectQuery $query): SelectQuery {
+                return $query
+                    ->contain([
+                        'Activities' => function (SelectQuery $activityQuery): SelectQuery {
+                            return $activityQuery
+                                ->contain(['ActivityRoleLoads', 'ActivityMilestoneDependencies', 'ParentActivities'])
+                                ->orderBy(['Activities.sort_order' => 'ASC', 'Activities.id' => 'ASC']);
+                        },
+                        'Milestones',
+                        'PublicationReports',
+                    ])
+                    ->orderBy(['ProjectVersions.created_at' => 'DESC', 'ProjectVersions.id' => 'DESC']);
+            },
+            'PublicationReports' => function (SelectQuery $query): SelectQuery {
+                return $query
+                    ->contain(['PublicationReportItems'])
+                    ->orderBy(['PublicationReports.created_at' => 'DESC', 'PublicationReports.id' => 'DESC']);
+            },
+        ]);
+
+        $publishedVersion = null;
+        $draftVersions = [];
+        $archivedVersions = [];
+        foreach ($project->project_versions ?? [] as $version) {
+            if ($version->status === 'published' && $publishedVersion === null) {
+                $publishedVersion = $version;
+                continue;
+            }
+            if ($version->status === 'draft') {
+                $draftVersions[] = $version;
+                continue;
+            }
+            $archivedVersions[] = $version;
+        }
+
+        $projectVersions = $this->Projects->ProjectVersions->find('list')
+            ->where(['project_id' => $project->id])
+            ->orderBy(['created_at' => 'DESC'])
+            ->all();
+
+        $this->set(compact(
+            'project',
+            'publishedVersion',
+            'draftVersions',
+            'archivedVersions',
+            'projectVersions',
+        ));
+
+        return null;
+    }
+
+    public function add(): ?Response
+    {
+        $project = $this->Projects->newEmptyEntity();
+        if ($this->request->is('post')) {
+            $project = $this->Projects->patchEntity($project, $this->request->getData());
+            if ($this->Projects->save($project)) {
+                $this->Flash->success(__('The project has been saved.'));
+
+                return $this->redirect(['action' => 'view', $project->id]);
+            }
+            $this->Flash->error(__('The project could not be saved. Please, try again.'));
+        }
+        $parentProjects = $this->Projects->ParentProjects->find('list', limit: 200)->all();
+        $departments = $this->Projects->Departments->find('list', limit: 200)->all();
+        $services = $this->Projects->Services->find('list', limit: 200)->all();
+        $teams = $this->Projects->Teams->find('list', limit: 200)->all();
+        $this->set(compact('project', 'parentProjects', 'departments', 'services', 'teams'));
+
+        return null;
+    }
+
+    public function edit($id = null): ?Response
+    {
+        $project = $this->Projects->get($id, contain: []);
+        if ($this->request->is(['patch', 'post', 'put'])) {
+            $project = $this->Projects->patchEntity($project, $this->request->getData());
+            if ($this->Projects->save($project)) {
+                $this->Flash->success(__('The project has been saved.'));
+
+                return $this->redirect(['action' => 'view', $project->id]);
+            }
+            $this->Flash->error(__('The project could not be saved. Please, try again.'));
+        }
+        $parentProjects = $this->Projects->ParentProjects->find('list', limit: 200)->all();
+        $departments = $this->Projects->Departments->find('list', limit: 200)->all();
+        $services = $this->Projects->Services->find('list', limit: 200)->all();
+        $teams = $this->Projects->Teams->find('list', limit: 200)->all();
+        $this->set(compact('project', 'parentProjects', 'departments', 'services', 'teams'));
+
+        return null;
+    }
+
+    public function createVersion($projectId = null): Response
+    {
+        $this->request->allowMethod(['post']);
+
+        $project = $this->Projects->get($projectId);
+        $name = trim((string)$this->request->getData('name'));
+        $sourceVersionId = (int)($this->request->getData('source_version_id') ?? 0);
+        $sourceVersion = null;
+
+        if ($name === '') {
+            $name = 'Draft ' . FrozenTime::now()->format('Y-m');
+        }
+
+        if ($sourceVersionId > 0) {
+            $sourceVersion = $this->Projects->ProjectVersions->get($sourceVersionId, contain: [
+                'Activities' => ['ActivityRoleLoads', 'ActivityMilestoneDependencies'],
+                'Milestones',
+            ]);
+            if ((int)$sourceVersion->project_id !== (int)$project->id) {
+                $this->Flash->error(__('The selected source version does not belong to this project.'));
+
+                return $this->redirect(['action' => 'view', $project->id]);
+            }
+        }
+
+        $connection = $this->Projects->getConnection();
+        try {
+            $connection->transactional(function () use ($project, $name, $sourceVersion): void {
+                $version = $this->Projects->ProjectVersions->newEntity([
+                    'project_id' => $project->id,
+                    'name' => $name,
+                    'status' => 'draft',
+                    'published_at' => null,
+                ]);
+                $version = $this->Projects->ProjectVersions->saveOrFail($version);
+
+                if ($sourceVersion !== null) {
+                    $this->copyVersionSnapshot($sourceVersion, $version);
+                }
+            });
+            $this->Flash->success(__('The draft version has been created.'));
+        } catch (RuntimeException $exception) {
+            $this->Flash->error($exception->getMessage());
+        }
+
+        return $this->redirect(['action' => 'view', $project->id]);
+    }
+
+    public function publishVersion($projectId = null, $versionId = null): Response
+    {
+        $this->request->allowMethod(['post']);
+
+        $project = $this->Projects->get($projectId, contain: ['ProjectVersions']);
+        $version = $this->Projects->ProjectVersions->get($versionId, contain: [
+            'Activities' => ['ActivityRoleLoads', 'ActivityMilestoneDependencies'],
+            'Milestones',
+        ]);
+
+        if ((int)$version->project_id !== (int)$project->id) {
+            $this->Flash->error(__('The selected version does not belong to this project.'));
+
+            return $this->redirect(['action' => 'view', $project->id]);
+        }
+
+        if ($version->status !== 'draft') {
+            $this->Flash->error(__('Only a draft version can be published.'));
+
+            return $this->redirect(['action' => 'view', $project->id]);
+        }
+
+        $connection = $this->Projects->getConnection();
+        try {
+            $connection->transactional(function () use ($project, $version): void {
+                $currentPublished = $this->Projects->ProjectVersions->find()
+                    ->where(['project_id' => $project->id, 'status' => 'published'])
+                    ->all();
+
+                foreach ($currentPublished as $publishedVersion) {
+                    $publishedVersion->status = 'archived';
+                    $publishedVersion->published_at = null;
+                    $this->Projects->ProjectVersions->saveOrFail($publishedVersion);
+                }
+
+                $version->status = 'published';
+                $version->published_at = FrozenTime::now();
+                $this->Projects->ProjectVersions->saveOrFail($version);
+
+                $rootProjectId = $this->resolveRootProjectId((int)$project->id);
+                $report = $this->Projects->PublicationReports->newEntity([
+                    'root_project_id' => $rootProjectId,
+                    'project_id' => $project->id,
+                    'project_version_id' => $version->id,
+                    'title' => sprintf('Publication %s - %s', $project->code, $version->name),
+                    'summary' => sprintf(
+                        'Version publiée le %s. Elle contient %d activité(s) et %d jalon(s).',
+                        FrozenTime::now()->i18nFormat('dd/MM/yyyy HH:mm'),
+                        count($version->activities ?? []),
+                        count($version->milestones ?? []),
+                    ),
+                    'comment' => null,
+                ]);
+                $report = $this->Projects->PublicationReports->saveOrFail($report);
+
+                $items = [];
+                foreach ($version->milestones ?? [] as $milestone) {
+                    $items[] = $this->Projects->PublicationReports->PublicationReportItems->newEntity([
+                        'publication_report_id' => $report->id,
+                        'type' => 'milestone_added',
+                        'severity' => $milestone->visibility === 'public' ? 'info' : 'warning',
+                        'message' => sprintf('Jalon %s (%s)', $milestone->name, $milestone->visibility),
+                        'related_project_id' => $project->id,
+                        'related_activity_id' => $milestone->activity_id,
+                        'related_milestone_stable_key' => $milestone->stable_key,
+                    ]);
+                }
+                if ($items !== []) {
+                    $this->Projects->PublicationReports->PublicationReportItems->saveManyOrFail($items);
+                }
+            });
+            $this->Flash->success(__('The version has been published.'));
+        } catch (RuntimeException $exception) {
+            $this->Flash->error($exception->getMessage());
+        }
+
+        return $this->redirect(['action' => 'view', $project->id]);
+    }
+
+    public function archive($projectId = null): Response
+    {
+        $this->request->allowMethod(['post']);
+
+        $project = $this->Projects->get($projectId, contain: ['ProjectVersions']);
+        $connection = $this->Projects->getConnection();
+
+        try {
+            $connection->transactional(function () use ($project): void {
+                foreach ($project->project_versions ?? [] as $version) {
+                    if ($version->status !== 'published') {
+                        $this->Projects->ProjectVersions->deleteOrFail($version);
+                    }
+                }
+
+                $project->status = 'archived';
+                $this->Projects->saveOrFail($project);
+            });
+            $this->Flash->success(__('The project has been archived.'));
+        } catch (RuntimeException $exception) {
+            $this->Flash->error($exception->getMessage());
+        }
+
+        return $this->redirect(['action' => 'view', $project->id]);
+    }
+
+    public function delete($id = null): Response
+    {
+        $this->request->allowMethod(['post', 'delete']);
+        $project = $this->Projects->get($id);
+
+        $linkedProjectCount = $this->Projects->find()
+            ->where(['parent_project_id' => $project->id])
+            ->count();
+
+        if ($project->parent_project_id !== null || $linkedProjectCount > 0) {
+            $this->Flash->error(__('This project is linked to another project and cannot be deleted.'));
+
+            return $this->redirect(['action' => 'view', $project->id]);
+        }
+
+        if ($this->Projects->delete($project)) {
+            $this->Flash->success(__('The project has been deleted.'));
+        } else {
+            $this->Flash->error(__('The project could not be deleted. Please, try again.'));
+        }
+
+        return $this->redirect(['action' => 'index']);
+    }
+
+    private function copyVersionSnapshot(object $sourceVersion, object $targetVersion): void
+    {
+        $activityMap = [];
+        $remainingActivities = array_values($sourceVersion->activities ?? []);
+
+        while ($remainingActivities !== []) {
+            $progress = false;
+            foreach ($remainingActivities as $index => $sourceActivity) {
+                $parentId = $sourceActivity->parent_activity_id;
+                if ($parentId !== null && !array_key_exists((string)$parentId, $activityMap)) {
+                    continue;
+                }
+
+                $activity = $this->Projects->ProjectVersions->Activities->newEntity([
+                    'project_version_id' => $targetVersion->id,
+                    'project_id' => $targetVersion->project_id,
+                    'parent_activity_id' => $parentId !== null ? $activityMap[(string)$parentId] : null,
+                    'name' => $sourceActivity->name,
+                    'start_date' => $sourceActivity->start_date,
+                    'end_date' => $sourceActivity->end_date,
+                    'sort_order' => $sourceActivity->sort_order,
+                ]);
+                $activity = $this->Projects->ProjectVersions->Activities->saveOrFail($activity);
+                $activityMap[(string)$sourceActivity->id] = $activity->id;
+
+                foreach ($sourceActivity->activity_role_loads ?? [] as $roleLoad) {
+                    $load = $this->Projects->ProjectVersions->Activities->ActivityRoleLoads->newEntity([
+                        'activity_id' => $activity->id,
+                        'role_id' => $roleLoad->role_id,
+                        'month_key' => $roleLoad->month_key,
+                        'load_value' => $roleLoad->load_value,
+                    ]);
+                    $this->Projects->ProjectVersions->Activities->ActivityRoleLoads->saveOrFail($load);
+                }
+
+                foreach ($sourceActivity->activity_milestone_dependencies ?? [] as $dependency) {
+                    $copiedDependency = $this->Projects->ProjectVersions->Activities->ActivityMilestoneDependencies->newEntity([
+                        'activity_id' => $activity->id,
+                        'source_project_id' => $dependency->source_project_id,
+                        'milestone_stable_key' => $dependency->milestone_stable_key,
+                    ]);
+                    $this->Projects->ProjectVersions->Activities->ActivityMilestoneDependencies->saveOrFail($copiedDependency);
+                }
+
+                unset($remainingActivities[$index]);
+                $progress = true;
+            }
+
+            if (!$progress) {
+                throw new RuntimeException('Unable to copy the selected source version.');
+            }
+        }
+
+        $sourceMilestones = $sourceVersion->milestones ?? [];
+        $milestoneMap = [];
+        foreach ($sourceMilestones as $sourceMilestone) {
+            $milestone = $this->Projects->ProjectVersions->Milestones->newEntity([
+                'project_id' => $targetVersion->project_id,
+                'project_version_id' => $targetVersion->id,
+                'stable_key' => $sourceMilestone->stable_key,
+                'name' => $sourceMilestone->name,
+                'type' => $sourceMilestone->type,
+                'visibility' => $sourceMilestone->visibility,
+                'fixed_date' => $sourceMilestone->fixed_date,
+                'activity_id' => $sourceMilestone->activity_id !== null
+                    ? ($activityMap[(string)$sourceMilestone->activity_id] ?? null)
+                    : null,
+                'linked_program_milestone_id' => null,
+            ]);
+            $milestone = $this->Projects->ProjectVersions->Milestones->saveOrFail($milestone);
+            $milestoneMap[(string)$sourceMilestone->id] = $milestone->id;
+        }
+
+        foreach ($sourceMilestones as $sourceMilestone) {
+            if ($sourceMilestone->linked_program_milestone_id === null) {
+                continue;
+            }
+            $targetMilestoneId = $milestoneMap[(string)$sourceMilestone->id] ?? null;
+            $targetLinkedId = $milestoneMap[(string)$sourceMilestone->linked_program_milestone_id] ?? null;
+            if ($targetMilestoneId === null || $targetLinkedId === null) {
+                continue;
+            }
+            $targetMilestone = $this->Projects->ProjectVersions->Milestones->get($targetMilestoneId);
+            $targetMilestone->linked_program_milestone_id = $targetLinkedId;
+            $this->Projects->ProjectVersions->Milestones->saveOrFail($targetMilestone);
+        }
+    }
+
+    private function resolveRootProjectId(int $projectId): int
+    {
+        $currentProjectId = $projectId;
+
+        while (true) {
+            $project = $this->Projects->get($currentProjectId);
+            if ($project->parent_project_id === null) {
+                return (int)$project->id;
+            }
+            $currentProjectId = (int)$project->parent_project_id;
+        }
+    }
+}

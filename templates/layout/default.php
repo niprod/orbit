@@ -1,20 +1,9 @@
 <?php
 /**
- * CakePHP(tm) : Rapid Development Framework (https://cakephp.org)
- * Copyright (c) Cake Software Foundation, Inc. (https://cakefoundation.org)
- *
- * Licensed under The MIT License
- * For full copyright and license information, please see the LICENSE.txt
- * Redistributions of files must retain the above copyright notice.
- *
- * @copyright     Copyright (c) Cake Software Foundation, Inc. (https://cakefoundation.org)
- * @link          https://cakephp.org CakePHP(tm) Project
- * @since         0.10.0
- * @license       https://opensource.org/licenses/mit-license.php MIT License
  * @var \App\View\AppView $this
  */
 
-$cakeDescription = 'CakePHP: the rapid development php framework';
+$cakeDescription = 'Orbit';
 ?>
 <!DOCTYPE html>
 <html>
@@ -28,6 +17,19 @@ $cakeDescription = 'CakePHP: the rapid development php framework';
     <?= $this->Html->meta('icon') ?>
 
     <?= $this->Html->css(['normalize.min', 'milligram.min', 'fonts', 'cake']) ?>
+    <style>
+        :root { --orbit-border: #d0d5dd; --orbit-bg: #f9fafb; --orbit-text: #101828; --orbit-muted: #667085; }
+        body { color: var(--orbit-text); }
+        .main .container { max-width: 1280px; }
+        .button { border-radius: 6px; }
+        .card { border: 1px solid var(--orbit-border); border-radius: 6px; background: white; padding: 12px 14px; }
+        .card strong { display:block; font-size: 1.6rem; line-height: 1.1; }
+        .card div { color: var(--orbit-muted); margin-top: 4px; }
+        section { border-top: 1px solid var(--orbit-border); padding-top: 16px; }
+        h3, h4 { margin-bottom: 12px; }
+        table { margin-top: 0.5rem; }
+        .top-nav { border-bottom: 1px solid var(--orbit-border); }
+    </style>
 
     <?= $this->fetch('meta') ?>
     <?= $this->fetch('css') ?>
