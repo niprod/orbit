@@ -98,13 +98,13 @@
                 <?php endif; ?>
             </div>
             <div class="related">
-                <h4><?= __('Related User Team Assignments') ?></h4>
-                <?php if (!empty($team->user_team_assignments)) : ?>
+                <h4><?= __('Related Employee Team Assignments') ?></h4>
+                <?php if (!empty($team->employee_team_assignments)) : ?>
                 <div class="table-responsive">
                     <table>
                         <tr>
                             <th><?= __('Id') ?></th>
-                            <th><?= __('User Id') ?></th>
+                            <th><?= __('Employee Id') ?></th>
                             <th><?= __('Start Month') ?></th>
                             <th><?= __('End Month') ?></th>
                             <th><?= __('Occupation Percent') ?></th>
@@ -112,24 +112,24 @@
                             <th><?= __('Updated At') ?></th>
                             <th class="actions"><?= __('Actions') ?></th>
                         </tr>
-                        <?php foreach ($team->user_team_assignments as $userTeamAssignment) : ?>
+                        <?php foreach ($team->employee_team_assignments as $employeeTeamAssignment) : ?>
                         <tr>
-                            <td><?= h($userTeamAssignment->id) ?></td>
-                            <td><?= h($userTeamAssignment->user_id) ?></td>
-                            <td><?= h($userTeamAssignment->start_month) ?></td>
-                            <td><?= h($userTeamAssignment->end_month) ?></td>
-                            <td><?= h($userTeamAssignment->occupation_percent) ?></td>
-                            <td><?= h($userTeamAssignment->created_at) ?></td>
-                            <td><?= h($userTeamAssignment->updated_at) ?></td>
+                            <td><?= h($employeeTeamAssignment->id) ?></td>
+                            <td><?= h($employeeTeamAssignment->employee_id) ?></td>
+                            <td><?= h($employeeTeamAssignment->start_month) ?></td>
+                            <td><?= h($employeeTeamAssignment->end_month) ?></td>
+                            <td><?= h($employeeTeamAssignment->occupation_percent) ?></td>
+                            <td><?= h($employeeTeamAssignment->created_at) ?></td>
+                            <td><?= h($employeeTeamAssignment->updated_at) ?></td>
                             <td class="actions">
-                                <?= $this->Html->link(__('View'), ['controller' => 'UserTeamAssignments', 'action' => 'view', $userTeamAssignment->id]) ?>
-                                <?= $this->Html->link(__('Edit'), ['controller' => 'UserTeamAssignments', 'action' => 'edit', $userTeamAssignment->id]) ?>
+                                <?= $this->Html->link(__('View'), ['controller' => 'EmployeeTeamAssignments', 'action' => 'view', $employeeTeamAssignment->id]) ?>
+                                <?= $this->Html->link(__('Edit'), ['controller' => 'EmployeeTeamAssignments', 'action' => 'edit', $employeeTeamAssignment->id]) ?>
                                 <?= $this->Form->postLink(
                                     __('Delete'),
-                                    ['controller' => 'UserTeamAssignments', 'action' => 'delete', $userTeamAssignment->id],
+                                    ['controller' => 'EmployeeTeamAssignments', 'action' => 'delete', $employeeTeamAssignment->id],
                                     [
                                         'method' => 'delete',
-                                        'confirm' => __('Are you sure you want to delete # {0}?', $userTeamAssignment->id),
+                                        'confirm' => __('Are you sure you want to delete # {0}?', $employeeTeamAssignment->id),
                                     ]
                                 ) ?>
                             </td>

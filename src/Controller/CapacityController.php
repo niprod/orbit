@@ -14,16 +14,16 @@ class CapacityController extends AppController
         $teamBuckets = [];
         $monthBounds = [];
 
-        $userTeamAssignments = $this->fetchTable('UserTeamAssignments')->find()
-            ->contain(['Teams', 'UserRoleAssignments' => ['Roles']])
-            ->orderBy(['UserTeamAssignments.start_month' => 'ASC', 'UserTeamAssignments.id' => 'ASC'])
+        $employeeTeamAssignments = $this->fetchTable('EmployeeTeamAssignments')->find()
+            ->contain(['Teams', 'EmployeeRoleAssignments' => ['Roles']])
+            ->orderBy(['EmployeeTeamAssignments.start_month' => 'ASC', 'EmployeeTeamAssignments.id' => 'ASC'])
             ->all();
 
-        foreach ($userTeamAssignments as $assignment) {
+        foreach ($employeeTeamAssignments as $assignment) {
             $this->registerMonthBound($monthBounds, $assignment->start_month);
             $this->registerMonthBound($monthBounds, $assignment->end_month);
 
-            foreach ($assignment->user_role_assignments ?? [] as $roleAssignment) {
+            foreach ($assignment->employee_role_assignments ?? [] as $roleAssignment) {
                 $this->registerMonthBound($monthBounds, $roleAssignment->start_month);
                 $this->registerMonthBound($monthBounds, $roleAssignment->end_month);
             }
@@ -45,7 +45,7 @@ class CapacityController extends AppController
             $months = $this->monthsBetween($monthBounds[0], $monthBounds[count($monthBounds) - 1]);
         }
 
-        foreach ($userTeamAssignments as $assignment) {
+        foreach ($employeeTeamAssignments as $assignment) {
             $teamId = (int)$assignment->team_id;
             $teamLabel = $assignment->team ? $assignment->team->name : __('No team');
 
@@ -54,7 +54,7 @@ class CapacityController extends AppController
                     continue;
                 }
 
-                foreach ($assignment->user_role_assignments ?? [] as $roleAssignment) {
+                foreach ($assignment->employee_role_assignments ?? [] as $roleAssignment) {
                     if (!$this->monthWithinRange($month, $roleAssignment->start_month, $roleAssignment->end_month)) {
                         continue;
                     }

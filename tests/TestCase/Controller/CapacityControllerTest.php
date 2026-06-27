@@ -10,6 +10,17 @@ class CapacityControllerTest extends TestCase
 {
     use IntegrationTestTrait;
 
+    /**
+     * Fixtures
+     *
+     * @var array<string>
+     */
+    protected array $fixtures = [
+        'app.Employees',
+        'app.EmployeeTeamAssignments',
+        'app.EmployeeRoleAssignments',
+    ];
+
     public function testIndex(): void
     {
         $this->get('/capacity');

@@ -16,6 +16,7 @@ use Cake\ORM\Entity;
  *
  * @property \App\Model\Entity\Department $department
  * @property \App\Model\Entity\ActivityRoleLoad[] $activity_role_loads
+ * @property \App\Model\Entity\EmployeeRoleAssignment[] $employee_role_assignments
  * @property \App\Model\Entity\UserRoleAssignment[] $user_role_assignments
  */
 class Role extends Entity
@@ -36,6 +37,7 @@ class Role extends Entity
         'updated_at' => true,
         'department' => true,
         'activity_role_loads' => true,
+        'employee_role_assignments' => true,
         'user_role_assignments' => true,
     ];
 }

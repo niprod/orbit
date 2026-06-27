@@ -33,7 +33,7 @@ class TeamsController extends AppController
      */
     public function view(?string $id = null)
     {
-        $team = $this->Teams->get($id, contain: ['Departments', 'Services', 'Projects', 'UserTeamAssignments']);
+        $team = $this->Teams->get($id, contain: ['Departments', 'Services', 'Projects', 'EmployeeTeamAssignments']);
         $this->set(compact('team'));
     }
 

@@ -18,24 +18,10 @@ class UsersController extends AppController
     public function index()
     {
         $query = $this->Users->find()
-            ->contain([
-                'UserTeamAssignments' => [
-                    'Teams',
-                    'UserRoleAssignments' => ['Roles'],
-                ],
-            ])
             ->orderBy(['Users.last_name' => 'ASC', 'Users.first_name' => 'ASC']);
         $users = $this->paginate($query);
 
-        $months = [];
-        for ($month = 1; $month <= 12; $month++) {
-            $months[] = [
-                'key' => sprintf('2026-%02d', $month),
-                'label' => sprintf('%d-26', $month),
-            ];
-        }
-
-        $this->set(compact('users', 'months'));
+        $this->set(compact('users'));
     }
 
     /**
@@ -47,7 +33,7 @@ class UsersController extends AppController
      */
     public function view(?string $id = null)
     {
-        $user = $this->Users->get($id, contain: ['UserPermissions', 'UserTeamAssignments']);
+        $user = $this->Users->get($id, contain: ['UserPermissions']);
         $this->set(compact('user'));
     }
 

@@ -26,7 +26,6 @@ class UsersTableTest extends TestCase
     protected array $fixtures = [
         'app.Users',
         'app.UserPermissions',
-        'app.UserTeamAssignments',
     ];
 
     /**

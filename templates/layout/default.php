@@ -7,7 +7,7 @@ $cakeDescription = 'Orbit';
 $controller = (string)$this->request->getParam('controller');
 $action = (string)$this->request->getParam('action');
 $activeTab = match ($controller) {
-    'Users', 'UserTeamAssignments', 'UserRoleAssignments' => 'employees',
+    'Employees', 'EmployeeTeamAssignments', 'EmployeeRoleAssignments' => 'employees',
     'Projects', 'ProjectVersions', 'Activities', 'ActivityRoleLoads', 'Milestones' => 'projects',
     'Services' => 'service',
     'Departments', 'Teams', 'Capacity' => 'department',
@@ -62,7 +62,7 @@ $currentRole = $orbitCurrentPermission?->role ?? __('Development mode');
 
         <nav class="orbit-ribbon" aria-label="<?= h(__('Main navigation')) ?>">
             <div class="orbit-tabs">
-                <?= $this->Html->link(__('Salariés'), ['controller' => 'Users', 'action' => 'index'], ['class' => 'orbit-tab' . ($activeTab === 'employees' ? ' is-active' : '')]) ?>
+                <?= $this->Html->link(__('Salariés'), ['controller' => 'Employees', 'action' => 'index'], ['class' => 'orbit-tab' . ($activeTab === 'employees' ? ' is-active' : '')]) ?>
                 <?= $this->Html->link(__('Projets'), ['controller' => 'Projects', 'action' => 'index'], ['class' => 'orbit-tab' . ($activeTab === 'projects' ? ' is-active' : '')]) ?>
                 <?= $this->Html->link(__('Service'), ['controller' => 'Services', 'action' => 'index'], ['class' => 'orbit-tab' . ($activeTab === 'service' ? ' is-active' : '')]) ?>
                 <?= $this->Html->link(__('Département'), ['controller' => 'Capacity', 'action' => 'index'], ['class' => 'orbit-tab' . ($activeTab === 'department' ? ' is-active' : '')]) ?>
@@ -72,7 +72,7 @@ $currentRole = $orbitCurrentPermission?->role ?? __('Development mode');
             <div class="orbit-ribbon-commands">
                 <?php if ($activeTab === 'employees'): ?>
                     <div class="orbit-command-group">
-                        <?= $this->Html->link('<span class="orbit-command-icon">+</span><span>' . __('Ajouter un salarié') . '</span>', ['controller' => 'Users', 'action' => 'add'], ['class' => 'orbit-command orbit-command-primary', 'escape' => false]) ?>
+                        <?= $this->Html->link('<span class="orbit-command-icon">+</span><span>' . __('Ajouter un salarié') . '</span>', ['controller' => 'Employees', 'action' => 'add'], ['class' => 'orbit-command orbit-command-primary', 'escape' => false]) ?>
                         <button class="orbit-command orbit-command-secondary" type="button"><span class="orbit-command-icon">-</span><span><?= h(__('Supprimer')) ?></span></button>
                     </div>
                     <div class="orbit-command-group">

@@ -33,7 +33,7 @@ class RolesController extends AppController
      */
     public function view(?string $id = null)
     {
-        $role = $this->Roles->get($id, contain: ['Departments', 'ActivityRoleLoads', 'UserRoleAssignments']);
+        $role = $this->Roles->get($id, contain: ['Departments', 'ActivityRoleLoads', 'EmployeeRoleAssignments']);
         $this->set(compact('role'));
     }
 

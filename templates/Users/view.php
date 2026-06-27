@@ -55,48 +55,6 @@
                     <td><?= h($user->updated_at) ?></td>
                 </tr>
             </table>
-            <div class="related">
-                <h4><?= __('Related User Team Assignments') ?></h4>
-                <?php if (!empty($user->user_team_assignments)) : ?>
-                <div class="table-responsive">
-                    <table>
-                        <tr>
-                            <th><?= __('Id') ?></th>
-                            <th><?= __('Team Id') ?></th>
-                            <th><?= __('Start Month') ?></th>
-                            <th><?= __('End Month') ?></th>
-                            <th><?= __('Occupation Percent') ?></th>
-                            <th><?= __('Created At') ?></th>
-                            <th><?= __('Updated At') ?></th>
-                            <th class="actions"><?= __('Actions') ?></th>
-                        </tr>
-                        <?php foreach ($user->user_team_assignments as $userTeamAssignment) : ?>
-                        <tr>
-                            <td><?= h($userTeamAssignment->id) ?></td>
-                            <td><?= h($userTeamAssignment->team_id) ?></td>
-                            <td><?= h($userTeamAssignment->start_month) ?></td>
-                            <td><?= h($userTeamAssignment->end_month) ?></td>
-                            <td><?= h($userTeamAssignment->occupation_percent) ?></td>
-                            <td><?= h($userTeamAssignment->created_at) ?></td>
-                            <td><?= h($userTeamAssignment->updated_at) ?></td>
-                            <td class="actions">
-                                <?= $this->Html->link(__('View'), ['controller' => 'UserTeamAssignments', 'action' => 'view', $userTeamAssignment->id]) ?>
-                                <?= $this->Html->link(__('Edit'), ['controller' => 'UserTeamAssignments', 'action' => 'edit', $userTeamAssignment->id]) ?>
-                                <?= $this->Form->postLink(
-                                    __('Delete'),
-                                    ['controller' => 'UserTeamAssignments', 'action' => 'delete', $userTeamAssignment->id],
-                                    [
-                                        'method' => 'delete',
-                                        'confirm' => __('Are you sure you want to delete # {0}?', $userTeamAssignment->id),
-                                    ]
-                                ) ?>
-                            </td>
-                        </tr>
-                        <?php endforeach; ?>
-                    </table>
-                </div>
-                <?php endif; ?>
-            </div>
         </div>
     </div>
 </div>

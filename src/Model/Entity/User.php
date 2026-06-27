@@ -18,7 +18,6 @@ use Cake\ORM\Entity;
  * @property \Cake\I18n\DateTime $updated_at
  *
  * @property \App\Model\Entity\UserPermission $user_permission
- * @property \App\Model\Entity\UserTeamAssignment[] $user_team_assignments
  */
 class User extends Entity
 {
@@ -40,6 +39,5 @@ class User extends Entity
         'created_at' => true,
         'updated_at' => true,
         'user_permission' => true,
-        'user_team_assignments' => true,
     ];
 }

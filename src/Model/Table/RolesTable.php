@@ -12,6 +12,7 @@ use Cake\Validation\Validator;
  *
  * @property \App\Model\Table\DepartmentsTable&\Cake\ORM\Association\BelongsTo $Departments
  * @property \App\Model\Table\ActivityRoleLoadsTable&\Cake\ORM\Association\HasMany $ActivityRoleLoads
+ * @property \App\Model\Table\EmployeeRoleAssignmentsTable&\Cake\ORM\Association\HasMany $EmployeeRoleAssignments
  * @property \App\Model\Table\UserRoleAssignmentsTable&\Cake\ORM\Association\HasMany $UserRoleAssignments
  * @method \App\Model\Entity\Role newEmptyEntity()
  * @method \App\Model\Entity\Role newEntity(array $data, array $options = [])
@@ -48,6 +49,9 @@ class RolesTable extends Table
             'joinType' => 'INNER',
         ]);
         $this->hasMany('ActivityRoleLoads', [
+            'foreignKey' => 'role_id',
+        ]);
+        $this->hasMany('EmployeeRoleAssignments', [
             'foreignKey' => 'role_id',
         ]);
         $this->hasMany('UserRoleAssignments', [

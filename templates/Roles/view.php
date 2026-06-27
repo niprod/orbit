@@ -80,13 +80,13 @@
                 <?php endif; ?>
             </div>
             <div class="related">
-                <h4><?= __('Related User Role Assignments') ?></h4>
-                <?php if (!empty($role->user_role_assignments)) : ?>
+                <h4><?= __('Related Employee Role Assignments') ?></h4>
+                <?php if (!empty($role->employee_role_assignments)) : ?>
                 <div class="table-responsive">
                     <table>
                         <tr>
                             <th><?= __('Id') ?></th>
-                            <th><?= __('User Team Assignment Id') ?></th>
+                            <th><?= __('Employee Team Assignment Id') ?></th>
                             <th><?= __('Start Month') ?></th>
                             <th><?= __('End Month') ?></th>
                             <th><?= __('Allocation Percent') ?></th>
@@ -94,24 +94,24 @@
                             <th><?= __('Updated At') ?></th>
                             <th class="actions"><?= __('Actions') ?></th>
                         </tr>
-                        <?php foreach ($role->user_role_assignments as $userRoleAssignment) : ?>
+                        <?php foreach ($role->employee_role_assignments as $employeeRoleAssignment) : ?>
                         <tr>
-                            <td><?= h($userRoleAssignment->id) ?></td>
-                            <td><?= h($userRoleAssignment->user_team_assignment_id) ?></td>
-                            <td><?= h($userRoleAssignment->start_month) ?></td>
-                            <td><?= h($userRoleAssignment->end_month) ?></td>
-                            <td><?= h($userRoleAssignment->allocation_percent) ?></td>
-                            <td><?= h($userRoleAssignment->created_at) ?></td>
-                            <td><?= h($userRoleAssignment->updated_at) ?></td>
+                            <td><?= h($employeeRoleAssignment->id) ?></td>
+                            <td><?= h($employeeRoleAssignment->employee_team_assignment_id) ?></td>
+                            <td><?= h($employeeRoleAssignment->start_month) ?></td>
+                            <td><?= h($employeeRoleAssignment->end_month) ?></td>
+                            <td><?= h($employeeRoleAssignment->allocation_percent) ?></td>
+                            <td><?= h($employeeRoleAssignment->created_at) ?></td>
+                            <td><?= h($employeeRoleAssignment->updated_at) ?></td>
                             <td class="actions">
-                                <?= $this->Html->link(__('View'), ['controller' => 'UserRoleAssignments', 'action' => 'view', $userRoleAssignment->id]) ?>
-                                <?= $this->Html->link(__('Edit'), ['controller' => 'UserRoleAssignments', 'action' => 'edit', $userRoleAssignment->id]) ?>
+                                <?= $this->Html->link(__('View'), ['controller' => 'EmployeeRoleAssignments', 'action' => 'view', $employeeRoleAssignment->id]) ?>
+                                <?= $this->Html->link(__('Edit'), ['controller' => 'EmployeeRoleAssignments', 'action' => 'edit', $employeeRoleAssignment->id]) ?>
                                 <?= $this->Form->postLink(
                                     __('Delete'),
-                                    ['controller' => 'UserRoleAssignments', 'action' => 'delete', $userRoleAssignment->id],
+                                    ['controller' => 'EmployeeRoleAssignments', 'action' => 'delete', $employeeRoleAssignment->id],
                                     [
                                         'method' => 'delete',
-                                        'confirm' => __('Are you sure you want to delete # {0}?', $userRoleAssignment->id),
+                                        'confirm' => __('Are you sure you want to delete # {0}?', $employeeRoleAssignment->id),
                                     ]
                                 ) ?>
                             </td>

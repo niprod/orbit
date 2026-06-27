@@ -11,7 +11,6 @@ use Cake\Validation\Validator;
  * Users Model
  *
  * @property \App\Model\Table\UserPermissionsTable&\Cake\ORM\Association\HasOne $UserPermissions
- * @property \App\Model\Table\UserTeamAssignmentsTable&\Cake\ORM\Association\HasMany $UserTeamAssignments
  * @method \App\Model\Entity\User newEmptyEntity()
  * @method \App\Model\Entity\User newEntity(array $data, array $options = [])
  * @method array<\App\Model\Entity\User> newEntities(array $data, array $options = [])
@@ -43,9 +42,6 @@ class UsersTable extends Table
         $this->setPrimaryKey('id');
 
         $this->hasOne('UserPermissions', [
-            'foreignKey' => 'user_id',
-        ]);
-        $this->hasMany('UserTeamAssignments', [
             'foreignKey' => 'user_id',
         ]);
     }

@@ -13,6 +13,7 @@ use Cake\Validation\Validator;
  * @property \App\Model\Table\DepartmentsTable&\Cake\ORM\Association\BelongsTo $Departments
  * @property \App\Model\Table\ServicesTable&\Cake\ORM\Association\BelongsTo $Services
  * @property \App\Model\Table\ProjectsTable&\Cake\ORM\Association\HasMany $Projects
+ * @property \App\Model\Table\EmployeeTeamAssignmentsTable&\Cake\ORM\Association\HasMany $EmployeeTeamAssignments
  * @property \App\Model\Table\UserTeamAssignmentsTable&\Cake\ORM\Association\HasMany $UserTeamAssignments
  * @method \App\Model\Entity\Team newEmptyEntity()
  * @method \App\Model\Entity\Team newEntity(array $data, array $options = [])
@@ -51,6 +52,9 @@ class TeamsTable extends Table
             'foreignKey' => 'service_id',
         ]);
         $this->hasMany('Projects', [
+            'foreignKey' => 'team_id',
+        ]);
+        $this->hasMany('EmployeeTeamAssignments', [
             'foreignKey' => 'team_id',
         ]);
         $this->hasMany('UserTeamAssignments', [

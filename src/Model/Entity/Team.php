@@ -18,6 +18,7 @@ use Cake\ORM\Entity;
  * @property \App\Model\Entity\Department $department
  * @property \App\Model\Entity\Service $service
  * @property \App\Model\Entity\Project[] $projects
+ * @property \App\Model\Entity\EmployeeTeamAssignment[] $employee_team_assignments
  * @property \App\Model\Entity\UserTeamAssignment[] $user_team_assignments
  */
 class Team extends Entity
@@ -40,6 +41,7 @@ class Team extends Entity
         'department' => true,
         'service' => true,
         'projects' => true,
+        'employee_team_assignments' => true,
         'user_team_assignments' => true,
     ];
 }
