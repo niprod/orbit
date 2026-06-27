@@ -6,18 +6,38 @@
 $cakeDescription = 'Orbit';
 $controller = (string)$this->request->getParam('controller');
 $action = (string)$this->request->getParam('action');
-$activeTab = match ($controller) {
-    'Employees', 'EmployeeTeamAssignments', 'EmployeeRoleAssignments' => 'employees',
-    'Projects', 'ProjectVersions', 'Activities', 'ActivityRoleLoads', 'Milestones' => 'projects',
-    'Services' => 'service',
-    'Departments', 'Teams', 'Capacity' => 'department',
-    'UserPermissions', 'Roles' => 'administration',
-    default => 'projects',
-};
+switch ($controller) {
+    case 'Employees':
+    case 'EmployeeTeamAssignments':
+    case 'EmployeeRoleAssignments':
+        $activeTab = 'employees';
+        break;
+    case 'Projects':
+    case 'ProjectVersions':
+    case 'Activities':
+    case 'ActivityRoleLoads':
+    case 'Milestones':
+        $activeTab = 'projects';
+        break;
+    case 'Services':
+        $activeTab = 'service';
+        break;
+    case 'Departments':
+    case 'Teams':
+    case 'Capacity':
+        $activeTab = 'department';
+        break;
+    case 'UserPermissions':
+    case 'Roles':
+        $activeTab = 'administration';
+        break;
+    default:
+        $activeTab = 'projects';
+}
 $currentUserName = !empty($orbitCurrentUser)
     ? trim($orbitCurrentUser->first_name . ' ' . $orbitCurrentUser->last_name)
     : __('No user selected');
-$currentRole = $orbitCurrentPermission?->role ?? __('Development mode');
+$currentRole = $orbitCurrentPermission !== null ? $orbitCurrentPermission->role : __('Development mode');
 ?>
 <!DOCTYPE html>
 <html>
@@ -29,6 +49,7 @@ $currentRole = $orbitCurrentPermission?->role ?? __('Development mode');
         <?= $this->fetch('title') ?>
     </title>
     <?= $this->Html->meta('icon') ?>
+    <meta name="csrfToken" content="<?= h((string)$this->request->getAttribute('csrfToken')) ?>">
 
     <?= $this->Html->css(['normalize.min', 'orbit']) ?>
 
@@ -54,7 +75,7 @@ $currentRole = $orbitCurrentPermission?->role ?? __('Development mode');
                 <?php endif; ?>
                 <?= $this->Form->create(null, ['url' => ['controller' => 'Session', 'action' => 'switchUser'], 'class' => 'orbit-user-switch']) ?>
                 <?= $this->Form->hidden('return_url', ['value' => $this->request->getRequestTarget()]) ?>
-                <?= $this->Form->select('user_id', $orbitUsers ?? [], ['empty' => __('Select user'), 'value' => $orbitCurrentUser?->id, 'aria-label' => __('Current user')]) ?>
+                <?= $this->Form->select('user_id', $orbitUsers ?? [], ['empty' => __('Select user'), 'value' => $orbitCurrentUser !== null ? $orbitCurrentUser->id : null, 'aria-label' => __('Current user')]) ?>
                 <?= $this->Form->button(__('Use')) ?>
                 <?= $this->Form->end() ?>
             </div>
@@ -73,7 +94,13 @@ $currentRole = $orbitCurrentPermission?->role ?? __('Development mode');
                 <?php if ($activeTab === 'employees'): ?>
                     <div class="orbit-command-group">
                         <?= $this->Html->link('<span class="orbit-command-icon">+</span><span>' . __('Ajouter un salarié') . '</span>', ['controller' => 'Employees', 'action' => 'add'], ['class' => 'orbit-command orbit-command-primary', 'escape' => false]) ?>
-                        <button class="orbit-command orbit-command-secondary" type="button"><span class="orbit-command-icon">-</span><span><?= h(__('Supprimer')) ?></span></button>
+                        <button class="orbit-command orbit-command-secondary" type="button" data-employee-delete-button data-delete-url-template="<?= h($this->Url->build(['controller' => 'Employees', 'action' => 'delete', '__ID__'])) ?>" disabled><span class="orbit-command-icon">-</span><span><?= h(__('Supprimer')) ?></span></button>
+                        <?= $this->Form->create(null, [
+                            'url' => ['controller' => 'Employees', 'action' => 'delete', 0],
+                            'id' => 'orbit-employee-delete-form',
+                            'class' => 'orbit-hidden-form',
+                        ]) ?>
+                        <?= $this->Form->end() ?>
                     </div>
                     <div class="orbit-command-group">
                         <?= $this->Html->link('<span class="orbit-command-icon">R</span><span>' . __('Gérer les rôles') . '</span>', ['controller' => 'Roles', 'action' => 'index'], ['class' => 'orbit-command', 'escape' => false]) ?>
@@ -100,5 +127,39 @@ $currentRole = $orbitCurrentPermission?->role ?? __('Development mode');
             </section>
         </main>
     </div>
+    <?php if ($activeTab === 'employees'): ?>
+        <script>
+        (() => {
+            const deleteButton = document.querySelector('[data-employee-delete-button]');
+            const deleteForm = document.getElementById('orbit-employee-delete-form');
+            if (!deleteButton || !deleteForm) {
+                return;
+            }
+
+            let selectedEmployee = null;
+
+            window.addEventListener('orbit:employee-selected', (event) => {
+                selectedEmployee = event.detail;
+                deleteButton.disabled = !selectedEmployee?.employeeId;
+                if (selectedEmployee?.employeeName) {
+                    deleteButton.setAttribute('title', `Supprimer ${selectedEmployee.employeeName}`);
+                }
+            });
+
+            deleteButton.addEventListener('click', () => {
+                if (!selectedEmployee?.employeeId) {
+                    return;
+                }
+
+                if (!window.confirm(`Supprimer ${selectedEmployee.employeeName} ?`)) {
+                    return;
+                }
+
+                deleteForm.action = deleteButton.dataset.deleteUrlTemplate.replace('__ID__', selectedEmployee.employeeId);
+                deleteForm.submit();
+            });
+        })();
+        </script>
+    <?php endif; ?>
 </body>
 </html>

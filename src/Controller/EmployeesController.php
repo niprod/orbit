@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use Cake\Datasource\Exception\RecordNotFoundException;
+
 /**
  * Employees Controller
  *
@@ -39,6 +41,108 @@ class EmployeesController extends AppController
     }
 
     /**
+     * Update an employee role allocation from the spreadsheet grid.
+     *
+     * @param string|null $id Employee role assignment id.
+     * @return \Cake\Http\Response
+     */
+    public function updateRoleAllocation(?string $id = null)
+    {
+        $this->request->allowMethod(['patch', 'post', 'put']);
+        $this->autoRender = false;
+
+        if (!$this->canAdminister()) {
+            return $this->jsonResponse([
+                'success' => false,
+                'message' => __('This action is reserved for administrators.'),
+            ], 403);
+        }
+
+        $data = $this->request->getData();
+        $allocation = $data['allocation_percent'] ?? null;
+        $month = (string)($data['month'] ?? '');
+        $employeeId = isset($data['employee_id']) ? (int)$data['employee_id'] : null;
+        $teamAssignmentId = isset($data['employee_team_assignment_id']) ? (int)$data['employee_team_assignment_id'] : null;
+
+        if ($allocation === null || $allocation === '' || !is_numeric((string)$allocation)) {
+            return $this->jsonResponse([
+                'success' => false,
+                'message' => __('Enter a numeric allocation percent.'),
+            ], 422);
+        }
+
+        $allocation = (float)$allocation;
+        if ($allocation < 0 || $allocation > 100) {
+            return $this->jsonResponse([
+                'success' => false,
+                'message' => __('The allocation percent must be between 0 and 100.'),
+            ], 422);
+        }
+
+        if (!preg_match('/^\d{4}-\d{2}$/', $month)) {
+            return $this->jsonResponse([
+                'success' => false,
+                'message' => __('The month must use the YYYY-MM format.'),
+            ], 422);
+        }
+
+        $roleAssignments = $this->fetchTable('EmployeeRoleAssignments');
+
+        try {
+            $roleAssignment = $roleAssignments->get($id, [
+                'contain' => ['EmployeeTeamAssignments'],
+            ]);
+        } catch (RecordNotFoundException $exception) {
+            return $this->jsonResponse([
+                'success' => false,
+                'message' => __('Role assignment not found.'),
+            ], 404);
+        }
+
+        $teamAssignment = $roleAssignment->employee_team_assignment;
+        if (
+            $teamAssignment === null
+            || (int)$roleAssignment->employee_team_assignment_id !== $teamAssignmentId
+            || (int)$teamAssignment->employee_id !== $employeeId
+        ) {
+            return $this->jsonResponse([
+                'success' => false,
+                'message' => __('The edited cell does not match this role assignment.'),
+            ], 409);
+        }
+
+        if (!$this->monthIsActive($teamAssignment, $month) || !$this->monthIsActive($roleAssignment, $month)) {
+            return $this->jsonResponse([
+                'success' => false,
+                'message' => __('This assignment is not active for the selected month.'),
+            ], 422);
+        }
+
+        $roleAssignment = $roleAssignments->patchEntity($roleAssignment, [
+            'allocation_percent' => $allocation,
+        ], [
+            'fields' => ['allocation_percent'],
+        ]);
+
+        if (!$roleAssignments->save($roleAssignment)) {
+            return $this->jsonResponse([
+                'success' => false,
+                'message' => __('The allocation could not be saved.'),
+                'errors' => $roleAssignment->getErrors(),
+            ], 422);
+        }
+
+        $capacityPercent = (float)$teamAssignment->occupation_percent * (float)$roleAssignment->allocation_percent / 100.0;
+
+        return $this->jsonResponse([
+            'success' => true,
+            'message' => __('Saved.'),
+            'allocation_percent' => (float)$roleAssignment->allocation_percent,
+            'capacity_percent' => $capacityPercent,
+        ]);
+    }
+
+    /**
      * View method
      *
      * @param string|null $id Employee id.
@@ -47,7 +151,9 @@ class EmployeesController extends AppController
      */
     public function view(?string $id = null)
     {
-        $employee = $this->Employees->get($id, contain: ['EmployeeTeamAssignments']);
+        $employee = $this->Employees->get($id, [
+            'contain' => ['EmployeeTeamAssignments'],
+        ]);
         $this->set(compact('employee'));
     }
 
@@ -86,7 +192,9 @@ class EmployeesController extends AppController
         if ($response = $this->requireAdminAccess()) {
             return $response;
         }
-        $employee = $this->Employees->get($id, contain: []);
+        $employee = $this->Employees->get($id, [
+            'contain' => [],
+        ]);
         if ($this->request->is(['patch', 'post', 'put'])) {
             $employee = $this->Employees->patchEntity($employee, $this->request->getData());
             if ($this->Employees->save($employee)) {
@@ -120,5 +228,25 @@ class EmployeesController extends AppController
         }
 
         return $this->redirect(['action' => 'index']);
+    }
+
+    private function monthIsActive(object $item, string $monthKey): bool
+    {
+        $start = (string)($item->start_month ?? '');
+        $end = (string)($item->end_month ?? '');
+
+        if ($start !== '' && $monthKey < $start) {
+            return false;
+        }
+
+        return $end === '' || $monthKey <= $end;
+    }
+
+    private function jsonResponse(array $payload, int $status = 200)
+    {
+        return $this->response
+            ->withStatus($status)
+            ->withType('application/json')
+            ->withStringBody((string)json_encode($payload));
     }
 }

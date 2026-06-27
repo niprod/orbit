@@ -33,7 +33,9 @@ class EmployeeTeamAssignmentsController extends AppController
      */
     public function view(?string $id = null)
     {
-        $employeeTeamAssignment = $this->EmployeeTeamAssignments->get($id, contain: ['Employees', 'Teams', 'EmployeeRoleAssignments']);
+        $employeeTeamAssignment = $this->EmployeeTeamAssignments->get($id, [
+            'contain' => ['Employees', 'Teams', 'EmployeeRoleAssignments'],
+        ]);
         $this->set(compact('employeeTeamAssignment'));
     }
 
@@ -57,8 +59,20 @@ class EmployeeTeamAssignmentsController extends AppController
             }
             $this->Flash->error(__('The employee team assignment could not be saved. Please, try again.'));
         }
-        $employees = $this->EmployeeTeamAssignments->Employees->find('list', limit: 200)->all();
-        $teams = $this->EmployeeTeamAssignments->Teams->find('list', limit: 200)->all();
+        if (!$this->request->is('post')) {
+            foreach (['employee_id', 'start_month', 'end_month', 'occupation_percent'] as $field) {
+                $value = $this->request->getQuery($field);
+                if ($value !== null) {
+                    $employeeTeamAssignment->set($field, $value);
+                }
+            }
+        }
+        $employees = $this->EmployeeTeamAssignments->Employees->find('list', [
+            'limit' => 200,
+        ])->all();
+        $teams = $this->EmployeeTeamAssignments->Teams->find('list', [
+            'limit' => 200,
+        ])->all();
         $this->set(compact('employeeTeamAssignment', 'employees', 'teams'));
     }
 
@@ -74,7 +88,9 @@ class EmployeeTeamAssignmentsController extends AppController
         if ($response = $this->requireAdminAccess()) {
             return $response;
         }
-        $employeeTeamAssignment = $this->EmployeeTeamAssignments->get($id, contain: []);
+        $employeeTeamAssignment = $this->EmployeeTeamAssignments->get($id, [
+            'contain' => [],
+        ]);
         if ($this->request->is(['patch', 'post', 'put'])) {
             $employeeTeamAssignment = $this->EmployeeTeamAssignments->patchEntity($employeeTeamAssignment, $this->request->getData());
             if ($this->EmployeeTeamAssignments->save($employeeTeamAssignment)) {
@@ -84,8 +100,12 @@ class EmployeeTeamAssignmentsController extends AppController
             }
             $this->Flash->error(__('The employee team assignment could not be saved. Please, try again.'));
         }
-        $employees = $this->EmployeeTeamAssignments->Employees->find('list', limit: 200)->all();
-        $teams = $this->EmployeeTeamAssignments->Teams->find('list', limit: 200)->all();
+        $employees = $this->EmployeeTeamAssignments->Employees->find('list', [
+            'limit' => 200,
+        ])->all();
+        $teams = $this->EmployeeTeamAssignments->Teams->find('list', [
+            'limit' => 200,
+        ])->all();
         $this->set(compact('employeeTeamAssignment', 'employees', 'teams'));
     }
 

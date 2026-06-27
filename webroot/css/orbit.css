@@ -285,6 +285,14 @@ textarea {
     color: #ffffff;
 }
 
+.orbit-command:disabled,
+.orbit-command:disabled:hover {
+    border-color: var(--orbit-border);
+    background: var(--orbit-surface-muted);
+    color: var(--orbit-muted);
+    cursor: not-allowed;
+}
+
 .orbit-command-icon {
     width: 18px;
     height: 18px;
@@ -459,6 +467,7 @@ textarea {
 .orbit-employee-cell {
     vertical-align: top;
     background: #ffffff;
+    cursor: pointer;
 }
 
 .orbit-employee-name {
@@ -474,9 +483,31 @@ textarea {
     font-size: 12px;
 }
 
+.orbit-grid tr.is-selected td,
+.orbit-grid td.is-selected {
+    background: #e8f1ff !important;
+}
+
+.orbit-grid tr.is-selected .orbit-employee-name,
+.orbit-grid td.is-selected .orbit-employee-name {
+    color: var(--orbit-accent-dark);
+}
+
 .orbit-action-row td {
     background: #fbfdff;
     color: var(--orbit-accent);
+    font-weight: 600;
+}
+
+.orbit-action-link {
+    font-weight: 700;
+}
+
+.orbit-col-hint {
+    display: block;
+    margin-top: 2px;
+    color: var(--orbit-muted);
+    font-size: 10px;
     font-weight: 600;
 }
 
@@ -510,15 +541,41 @@ textarea {
     background: #f0fff4 !important;
 }
 
+.orbit-muted-cell {
+    color: var(--orbit-muted);
+    font-size: 11px;
+}
+
 .orbit-total-row td {
     background: #eef4ff;
     font-weight: 700;
+}
+
+.orbit-subtotal-row td {
+    background: #f7fbff;
+    font-weight: 600;
 }
 
 .orbit-total-row .orbit-sticky-col,
 .orbit-total-row .orbit-sticky-col-2,
 .orbit-total-row .orbit-sticky-col-3 {
     background: #eef4ff;
+}
+
+.orbit-subtotal-row .orbit-sticky-col,
+.orbit-subtotal-row .orbit-sticky-col-2,
+.orbit-subtotal-row .orbit-sticky-col-3 {
+    background: #f7fbff;
+}
+
+.orbit-pill-danger {
+    border-color: #f3b8bd;
+    background: var(--orbit-danger-bg);
+    color: var(--orbit-danger);
+}
+
+.orbit-hidden-form {
+    display: none;
 }
 
 .orbit-card-grid {

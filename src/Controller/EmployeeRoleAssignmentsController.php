@@ -33,7 +33,9 @@ class EmployeeRoleAssignmentsController extends AppController
      */
     public function view(?string $id = null)
     {
-        $employeeRoleAssignment = $this->EmployeeRoleAssignments->get($id, contain: ['EmployeeTeamAssignments', 'Roles']);
+        $employeeRoleAssignment = $this->EmployeeRoleAssignments->get($id, [
+            'contain' => ['EmployeeTeamAssignments', 'Roles'],
+        ]);
         $this->set(compact('employeeRoleAssignment'));
     }
 
@@ -57,8 +59,20 @@ class EmployeeRoleAssignmentsController extends AppController
             }
             $this->Flash->error(__('The employee role assignment could not be saved. Please, try again.'));
         }
-        $employeeTeamAssignments = $this->EmployeeRoleAssignments->EmployeeTeamAssignments->find('list', limit: 200)->all();
-        $roles = $this->EmployeeRoleAssignments->Roles->find('list', limit: 200)->all();
+        if (!$this->request->is('post')) {
+            foreach (['employee_team_assignment_id', 'start_month', 'end_month', 'allocation_percent'] as $field) {
+                $value = $this->request->getQuery($field);
+                if ($value !== null) {
+                    $employeeRoleAssignment->set($field, $value);
+                }
+            }
+        }
+        $employeeTeamAssignments = $this->EmployeeRoleAssignments->EmployeeTeamAssignments->find('list', [
+            'limit' => 200,
+        ])->all();
+        $roles = $this->EmployeeRoleAssignments->Roles->find('list', [
+            'limit' => 200,
+        ])->all();
         $this->set(compact('employeeRoleAssignment', 'employeeTeamAssignments', 'roles'));
     }
 
@@ -74,7 +88,9 @@ class EmployeeRoleAssignmentsController extends AppController
         if ($response = $this->requireAdminAccess()) {
             return $response;
         }
-        $employeeRoleAssignment = $this->EmployeeRoleAssignments->get($id, contain: []);
+        $employeeRoleAssignment = $this->EmployeeRoleAssignments->get($id, [
+            'contain' => [],
+        ]);
         if ($this->request->is(['patch', 'post', 'put'])) {
             $employeeRoleAssignment = $this->EmployeeRoleAssignments->patchEntity($employeeRoleAssignment, $this->request->getData());
             if ($this->EmployeeRoleAssignments->save($employeeRoleAssignment)) {
@@ -84,8 +100,12 @@ class EmployeeRoleAssignmentsController extends AppController
             }
             $this->Flash->error(__('The employee role assignment could not be saved. Please, try again.'));
         }
-        $employeeTeamAssignments = $this->EmployeeRoleAssignments->EmployeeTeamAssignments->find('list', limit: 200)->all();
-        $roles = $this->EmployeeRoleAssignments->Roles->find('list', limit: 200)->all();
+        $employeeTeamAssignments = $this->EmployeeRoleAssignments->EmployeeTeamAssignments->find('list', [
+            'limit' => 200,
+        ])->all();
+        $roles = $this->EmployeeRoleAssignments->Roles->find('list', [
+            'limit' => 200,
+        ])->all();
         $this->set(compact('employeeRoleAssignment', 'employeeTeamAssignments', 'roles'));
     }
 
