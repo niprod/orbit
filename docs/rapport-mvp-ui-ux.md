@@ -1,0 +1,682 @@
+# Rapport MVP UI/UX
+
+## Contexte
+
+Ce rapport analyse l'etat actuel de l'application Orbit par rapport au cadrage MVP documente dans `docs/mvp.md`, `docs/ecrans.md` et `docs/fonctionnel.md`.
+
+L'attention porte principalement sur :
+
+- l'interface utilisateur
+- l'experience utilisateur
+- les parcours metier
+- les actions visibles dans l'interface
+- les actions reellement branchees
+- l'accessibilite et la disposition des fonctions principales
+
+Aucun fichier applicatif n'a ete modifie pour produire ce rapport.
+
+## Journal d'iteration
+
+### Iteration 1 - commit `081d6b3`
+
+La premiere boucle de correction a ete commitee et poussee sur la branche
+`codex/mvp-ui-ux-loop` avec le commit `081d6b3` (`Fix employee grid autosave interactions`).
+
+Fichiers applicatifs modifies par cette iteration :
+
+- `src/Controller/EmployeesController.php`
+- `templates/Employees/index.php`
+- `templates/layout/default.php`
+- `webroot/css/orbit.css`
+- `src/Controller/EmployeeRoleAssignmentsController.php`
+- `src/Controller/EmployeeTeamAssignmentsController.php`
+
+Corrections constatees apres inspection :
+
+- l'autosave salaries n'est plus seulement simule : les cellules d'allocation de role appellent maintenant `Employees::updateRoleAllocation`
+- les lignes `+ ajouter un role` et `+ ajouter a une equipe` sont devenues des liens vers les formulaires d'ajout correspondants, avec des valeurs de contexte pre-remplies
+- le bouton `Supprimer` du ruban Salaries est branche sur la selection d'un salarie dans la grille et soumet le formulaire de suppression apres confirmation
+- la grille Salaries affiche maintenant des totaux global, par equipe, par role et par couple equipe/role
+- les totaux sont recalcules cote client apres modification d'une allocation
+- les erreurs de sauvegarde serveur sont remontees visuellement sur la cellule
+
+Limites a conserver dans le suivi :
+
+- l'autosave reste limite a `allocation_percent`; il ne couvre pas encore l'edition mensuelle complete attendue par le MVP
+- l'occupation equipe n'est pas editable inline dans la grille Salaries
+- les liens d'ajout role/equipe quittent encore le flux tableur vers des formulaires CRUD; les modales roles/equipes restent a faire
+- les validations de repartition a 100 % restent incompletes, notamment par salarie, par equipe et par mois
+- les vues metier projet, service, departement et societe restent ouvertes
+
+Verification de cette iteration :
+
+- `php -l src/Controller/EmployeesController.php` : OK
+- `php -l templates/Employees/index.php` : OK
+- `php -l templates/layout/default.php` : OK
+- `vendor/bin/phpunit tests/TestCase/Controller/CapacityControllerTest.php` : non concluant dans l'environnement courant, car PHPUnit requiert PHP >= 8.3 alors que le binaire actif est PHP 7.4.33
+
+## Etat general
+
+Le projet dispose deja d'un socle technique solide et d'une intention produit claire. Les entites principales du MVP sont presentes dans le code : organisation, salaries, roles, projets, versions, activites, charges, jalons, rapports de publication et droits utilisateurs.
+
+L'application n'est cependant pas encore exploitable comme MVP pilote. Elle ressemble davantage a un prototype avance : le modele de donnees et une partie des regles metier existent, mais les parcours utilisateurs restent incomplets et plusieurs actions visibles dans l'interface restent partielles ou renvoient encore vers des ecrans CRUD.
+
+Le principal ecart concerne le passage entre les vues metier attendues et les ecrans CRUD generes ou techniques. L'utilisateur commence dans un shell applicatif moderne, puis bascule souvent dans des formulaires ou listes peu contextualises.
+
+## Ce qui est deja fait
+
+### Socle applicatif
+
+L'application CakePHP est en place avec une structure claire :
+
+- controleurs pour les objets metier principaux
+- modeles et tables pour les entites du MVP
+- templates serveur
+- CSS dedie `webroot/css/orbit.css`
+- mecanisme SQL incrementiel dans `sql/`
+- documentation fonctionnelle et technique dans `docs/`
+
+Les migrations existantes sont dans `sql/1.sql` et `sql/2.sql`.
+
+### Shell applicatif
+
+Le shell Office Web / Fluent Design existe en premiere version dans `templates/layout/default.php`.
+
+Il contient :
+
+- une barre haute
+- le nom Orbit et une marque visuelle
+- l'utilisateur courant
+- un selecteur temporaire d'utilisateur
+- un bouton de changement d'utilisateur
+- un bouton de remise a zero de l'utilisateur courant
+- un ruban d'onglets
+- des actions contextuelles selon l'onglet actif
+
+Les onglets principaux sont presents :
+
+- Salaries
+- Projets
+- Service
+- Departement
+- Societe
+- Administration
+
+Ce point est globalement aligne avec le MVP, meme si plusieurs onglets ne menent pas encore a de vraies vues metier.
+
+### Vue salaries
+
+La vue `templates/Employees/index.php` est la partie la plus proche du MVP attendu.
+
+Elle contient maintenant :
+
+- une grille type tableur
+- des colonnes fixes `Nom du salarie`, `Equipe`, `Role`
+- des colonnes mensuelles compactes de type `1-26`, `2-26`, etc.
+- un regroupement visuel par salarie
+- des lignes par couple equipe / role
+- des lignes d'action cliquables `+ ajouter un role`
+- une ligne d'action cliquable `+ ajouter a une equipe`
+- des cellules d'allocation de role editables
+- des etats de cellule `saving`, `saved`, `error`
+- un fond rouge pale pour certaines erreurs
+- une ligne de total global
+- des sous-totaux par equipe, role et couple equipe/role
+- une selection de salarie permettant d'utiliser la suppression du ruban
+
+Visuellement, cette vue montre la bonne direction produit. Elle n'est pas encore complete : l'edition reste centree sur l'allocation de role, pas sur toute la saisie mensuelle salaries attendue.
+
+### Projets et versions
+
+La gestion projet possede deja une base fonctionnelle.
+
+Sont presents :
+
+- liste des projets
+- creation de projet
+- edition de projet
+- suppression de projet non lie
+- archivage de projet
+- statuts projet
+- rattachement organisationnel
+- rattachement a un projet parent
+- creation de version de planning draft
+- creation d'une version vide
+- creation d'une version par copie depuis une version source
+- publication d'une version
+- archivage automatique de l'ancienne version publiee
+- creation automatique d'un rapport de publication
+- conservation et affichage des rapports de publication
+
+La logique principale est dans `src/Controller/ProjectsController.php`.
+
+### Version projet
+
+La vue `templates/ProjectVersions/view.php` permet deja :
+
+- de voir le statut d'une version
+- de voir les activites rattachees
+- de voir les jalons rattaches
+- de voir les rapports de publication
+- de creer rapidement une activite sur une version draft
+- de creer rapidement un jalon sur une version draft
+
+Cette vue constitue un bon point d'entree technique pour construire la future vue projet metier.
+
+### Capacite
+
+La vue `templates/Capacity/index.php` affiche deja une comparaison charge / capacite par equipe, role et mois.
+
+Elle respecte partiellement les couleurs MVP :
+
+- rouge si la charge depasse la capacite
+- vert si la charge egale la capacite
+- bleu si la charge est inferieure a la capacite
+
+Le calcul est cote serveur dans `src/Controller/CapacityController.php`.
+
+### Regles metier cote modele
+
+Plusieurs contraintes importantes existent deja cote serveur :
+
+- les charges de role ne peuvent etre saisies que sur des activites feuilles
+- les charges ne peuvent etre modifiees que dans une version draft
+- les activites ne peuvent etre modifiees que dans une version draft du projet correspondant
+- les jalons ne peuvent etre modifies que dans une version draft du projet correspondant
+- les jalons lies a une activite doivent appartenir a la meme version
+- les affectations equipe et role ont des bornes mensuelles au format `YYYY-MM`
+- les pourcentages d'occupation et de repartition sont limites entre 0 et 100 par ligne
+- les droits projet appliquent une logique simple de lecture et de gestion par perimetre
+
+Ces regles sont positives, mais elles ne sont pas encore toujours exposees clairement dans l'interface.
+
+## Ce qui manque pour le MVP
+
+### Autosave salaries partiellement branche
+
+La vue Salaries envoie maintenant une requete serveur lors de la modification d'une cellule d'allocation de role.
+
+Le point d'entree ajoute est `Employees::updateRoleAllocation`. Il valide :
+
+- le droit administrateur
+- la valeur numerique entre 0 et 100
+- le mois au format `YYYY-MM`
+- la coherence entre salarie, affectation equipe et affectation role
+- l'activite de l'affectation sur le mois edite
+
+La cellule affiche maintenant les etats `saving`, `saved` et `error` a partir du retour serveur.
+
+Limite importante : cet autosave ne sauvegarde que `allocation_percent` sur l'affectation de role. Il ne couvre pas encore l'edition mensuelle complete : occupation d'equipe, periodes, repartitions par mois, ou saisie plus fine attendue dans le MVP.
+
+### Lignes d'action salaries partiellement interactives
+
+Les lignes suivantes sont maintenant branchees sous forme de liens :
+
+- `+ ajouter un role`
+- `+ ajouter a une equipe`
+
+Elles ouvrent les formulaires d'ajout `EmployeeRoleAssignments` et `EmployeeTeamAssignments` avec une partie du contexte pre-remplie.
+
+Limite : ce n'est pas encore le parcours cible. L'utilisateur quitte toujours la grille tableur pour passer par des formulaires CRUD, alors que le MVP demande une interaction fluide, idealement modale ou inline.
+
+### Suppression salarie depuis le ruban corrigee, avec limites
+
+Le ruban affiche un bouton `Supprimer` dans l'onglet Salaries.
+
+La correction ajoute :
+
+- la selection d'un salarie dans la grille
+- l'activation du bouton `Supprimer` apres selection
+- une confirmation ciblee
+- la soumission du formulaire de suppression existant
+
+Limite : la suppression reste une action destructive classique sur le salarie. Le rapport n'a pas verifie ici les impacts fonctionnels sur les affectations ou historiques associes.
+
+### Gestion roles/equipes hors parcours
+
+Les actions `Gerer les roles` et `Gerer les equipes` renvoient vers des index CRUD separes.
+
+Le MVP demande plutot des interfaces modales accessibles depuis la vue Salaries.
+
+En l'etat, ces actions sortent l'utilisateur du contexte tableur et cassent le flux de travail.
+
+### Totaux salaries partiellement corriges
+
+La vue Salaries affiche maintenant :
+
+- total global
+- total par equipe
+- total par role
+- total par couple equipe / role
+
+Ces totaux sont recalcules cote client apres modification d'une allocation.
+
+Limite : les totaux affichent la capacite calculee `occupation equipe x allocation role`. Ils ne remplacent pas encore toutes les validations metier attendues autour des repartitions a 100 % et de l'occupation mensuelle.
+
+### Validation visuelle salaries incomplete
+
+L'interface ne signale pas encore correctement :
+
+- occupation totale d'un salarie superieure a 100 % sur un mois
+- repartition des roles differente de 100 % pour une affectation d'equipe
+- repartition incomplete
+- repartition superieure a 100 %
+- erreurs serveur hors sauvegarde d'allocation de role
+- recalcul des erreurs apres modification de cellule
+
+Avant l'iteration 1, l'erreur visible etait surtout liee a une allocation nulle ou a une valeur non numerique cote client.
+
+Depuis l'iteration 1, les erreurs serveur d'enregistrement d'une allocation sont egalement affichees sur la cellule. Les controles globaux de coherence restent toutefois incomplets.
+
+### Vue projet metier incomplete
+
+Le MVP attend une vue projet qui permette de travailler sur un projet precis avec son arbre d'activites, ses jalons et ses charges.
+
+Aujourd'hui, la vue projet affiche surtout :
+
+- informations generales
+- versions
+- rapports
+- actions de creation/publish de version
+
+La vue version affiche les activites et jalons, mais sous forme de tables separees.
+
+Il manque :
+
+- l'arbre d'activites visible directement
+- l'edition rapide des charges mensuelles par role
+- l'integration charges / activites / jalons dans un meme espace de travail
+- une navigation claire entre projet, version, activite et sous-activite
+- une lecture claire des versions publiees et archivees en lecture seule
+- une vraie vue de planning projet orientee metier
+
+### Saisie des charges trop technique
+
+Les charges existent via `ActivityRoleLoads`, mais la saisie n'est pas proposee dans une grille metier.
+
+L'utilisateur doit passer par des ecrans CRUD techniques.
+
+Le MVP demande une saisie mensuelle par role, lisible et rapide, idealement proche du tableur salaries.
+
+### Formulaires CRUD trop bruts
+
+Plusieurs formulaires exposent des champs techniques ou peu guides.
+
+Exemple sur la creation projet :
+
+- `created_at`
+- `updated_at`
+- `is_program`
+- `has_level_skip`
+- `status`
+- `organization_level` en champ libre ou peu contraint visuellement
+
+Pour un utilisateur pilote, ces champs devraient etre :
+
+- masques s'ils sont techniques
+- deduits si possible
+- presentes sous forme de choix metier
+- accompagnes de validations ou confirmations explicites
+
+### Rattachement projet insuffisamment guide
+
+Le MVP demande :
+
+- niveau fixe a la creation
+- parent unique
+- interdiction des rattachements inverses
+- sauts de niveau autorises uniquement avec validation explicite
+- stockage du saut de niveau par booleen
+
+Le modele contient un champ `has_level_skip`, mais l'interface ne guide pas vraiment le choix.
+
+Il manque :
+
+- filtrage dynamique des parents possibles
+- prevention visible des rattachements inverses
+- detection du saut de niveau
+- confirmation explicite avant enregistrement
+- formulation metier comprehensible
+
+### Vues Service, Departement et Societe insuffisantes
+
+Les onglets existent, mais ne correspondent pas encore aux vues MVP attendues.
+
+Etat actuel :
+
+- `Service` mene a l'index CRUD des services
+- `Departement` mene a la vue capacite
+- `Societe` mene vers les projets avec un parametre `scope=society`
+
+Il manque de vraies vues de synthese :
+
+- projets du service
+- projets du departement
+- projets societe/programmes
+- charges et capacites agregees
+- acces aux details projet ou activite
+- signalement immediat des ecarts
+
+### Onglet Societe non actif
+
+L'onglet Societe pointe vers `Projects::index` avec `?scope=society`, mais l'onglet actif est calcule uniquement depuis le controleur.
+
+Comme le controleur reste `Projects`, l'onglet actif devient `Projets`, pas `Societe`.
+
+Cela rend la navigation confuse.
+
+### Administration partielle
+
+L'onglet Administration pointe vers les permissions utilisateur.
+
+Les droits existent partiellement, mais l'administration reste sous forme CRUD :
+
+- permissions
+- roles
+- utilisateurs
+- autres referentiels
+
+Il manque une vue d'administration orientee MVP avec des entrees claires et des actions guidees.
+
+## Problemes UI/UX principaux
+
+### Promesses visuelles non tenues
+
+Le probleme UX le plus critique est l'existence d'actions ou d'etats qui semblent fonctionnels mais ne le sont pas.
+
+Exemples :
+
+- actions Salaries corrigees mais encore partielles : autosave limite a l'allocation, ajouts via CRUD, suppression dependante d'une selection
+- placeholders `Actions contextuelles` et `Premier jet design`
+
+Pour un MVP pilote, il vaut mieux masquer ou simplifier une action que l'afficher sans comportement reel.
+
+### Melange entre interface metier et CRUD technique
+
+L'application alterne entre :
+
+- shell moderne
+- grille salaries orientee metier
+- tables CRUD CakePHP
+- formulaires techniques
+
+Cette incoherence est tres visible.
+
+Elle nuit a la comprehension du produit et ralentit fortement les parcours.
+
+### Parcours projet trop fragmente
+
+Le parcours cible est :
+
+1. creer un projet
+2. choisir son niveau
+3. definir son parent
+4. creer les activites
+5. repartir les charges par role et par mois
+6. creer les jalons
+
+Le parcours actuel est plutot :
+
+1. creer un projet via formulaire CRUD
+2. ouvrir le projet
+3. creer une version draft
+4. ouvrir la version
+5. creer une activite via quick add
+6. ouvrir l'activite
+7. passer par les CRUD de charges pour saisir les charges
+
+Ce parcours demande trop de comprehension technique.
+
+### Libelles mixtes francais / anglais
+
+L'interface melange :
+
+- `Salaries`
+- `Projets`
+- `Projects`
+- `New Project`
+- `Capacity`
+- `Draft`
+- `Active`
+- `Submit`
+
+Le MVP devrait etre homogene en francais, surtout pour un groupe pilote.
+
+### Disposition pas toujours orientee usage
+
+Certaines vues utilisent des cartes statistiques ou des tables classiques qui donnent une lecture globale, mais ne permettent pas d'agir rapidement.
+
+Pour Orbit, la valeur principale est dans :
+
+- la lecture mensuelle
+- les ecarts charge/capacite
+- l'edition inline
+- l'arbre d'activites
+- les actions contextuelles proches des donnees
+
+Les vues doivent donc privilegier les grilles metier et les actions inline plutot que les listes CRUD generiques.
+
+## Evaluation par zone fonctionnelle
+
+### Organisation
+
+Etat : partiellement fait.
+
+Fait :
+
+- departements
+- services
+- equipes
+- utilisateurs/salaries
+- roles
+- affectations equipe
+- affectations role
+- droits applicatifs simples
+
+Manque :
+
+- vue Salaries pleinement editable sur tous les champs attendus
+- autosave limite a l'allocation de role, pas encore a l'edition mensuelle complete
+- modales roles/equipes
+- validations de repartition et occupation a 100 %
+- parcours fluide pour ajouter equipe et role sans sortir de la grille
+
+Risque MVP : encore eleve, meme si l'iteration 1 a reduit les ecarts les plus visibles de la grille Salaries.
+
+### Projets
+
+Etat : base fonctionnelle presente, UX incomplete.
+
+Fait :
+
+- creation projet
+- statut projet
+- parent projet
+- rattachement organisationnel
+- versions draft/published/archived
+- publication
+- rapport de publication
+- archivage projet
+- suppression limitee
+
+Manque :
+
+- formulaire projet metier
+- validation explicite des sauts de niveau
+- prevention UI des rattachements inverses
+- vue projet integree
+- affichage metier des projets dans vues service/departement/societe
+- commentaire de publication
+- suppression de version draft exposee clairement
+
+Risque MVP : moyen a eleve.
+
+### Activites
+
+Etat : modele present, interface insuffisante.
+
+Fait :
+
+- activites
+- sous-activites via parent
+- ordre d'affichage
+- dates debut/fin
+- contrainte de version draft
+- contrainte de parent dans la meme version
+
+Manque :
+
+- arbre d'activites
+- reordonnancement utilisable
+- creation de sous-activite depuis l'arbre
+- edition inline
+- affichage clair des activites feuilles
+- prevention UI lorsqu'une activite chargee devient parente
+
+Risque MVP : eleve, car la vue projet repose dessus.
+
+### Charges et capacite
+
+Etat : calcul present, saisie insuffisante.
+
+Fait :
+
+- charge mensuelle par role
+- capacite mensuelle calculee
+- comparaison charge/capacite
+- couleurs rouge/vert/bleu
+- contrainte charge uniquement sur activite feuille
+- contrainte charge seulement sur version draft
+
+Manque :
+
+- saisie charge dans une grille metier
+- limitation UI aux mois couverts par l'activite
+- affichage des charges hors periode en erreur
+- recalcul interactif apres modification
+- lien clair depuis cellule capacite vers projet/activite en cause
+
+Risque MVP : eleve.
+
+### Jalons
+
+Etat : socle partiel.
+
+Fait :
+
+- jalon date fixe
+- jalon lie a date de fin d'activite
+- visibilite public/prive
+- lien vers jalon programme
+- stable key
+
+Manque :
+
+- confirmation de reutilisation d'identite stable
+- confirmation de suppression d'un jalon utilise
+- affichage en erreur des dependances cassees
+- prevention des cycles
+- limitation visible a un jalon dependant par activite
+- alertes retard / dependance
+- UX claire de dependance entre projets
+
+Risque MVP : moyen, car jalons en priorite 2.
+
+### Vues
+
+Etat : shell fait, vues metier incompletes.
+
+Fait :
+
+- shell global
+- onglets principaux
+- ruban d'actions
+- vue Salaries prototypee
+- vue Projets
+- vue Capacite
+- vue Administration basique
+
+Manque :
+
+- accueil utile
+- vraie vue projet
+- vraie vue service
+- vraie vue departement
+- vraie vue societe
+- ruban contextuel complet
+- actions masquees selon droits
+- parcours metier coherent
+
+Risque MVP : eleve.
+
+## Priorites recommandees
+
+### Priorite 1 : terminer Salaries comme vue metier fiable
+
+Actions recommandees :
+
+1. Etendre l'autosave au-dela de `allocation_percent` pour couvrir l'occupation equipe et les champs mensuels attendus.
+2. Ajouter les validations de coherence a 100 % par salarie, equipe, role et mois.
+3. Retourner depuis le serveur un etat de cellule plus complet que le simple succes/echec d'allocation.
+4. Recalculer et signaler les ecarts de repartition apres chaque modification.
+5. Remplacer les liens d'ajout role/equipe par des modales ou controles inline.
+6. Verifier et clarifier les impacts de suppression salarie sur les affectations existantes.
+
+Cette priorite transforme la meilleure vue actuelle en fonctionnalite MVP fiable plutot qu'en grille partiellement branchee.
+
+### Priorite 2 : construire la vraie vue projet
+
+Actions recommandees :
+
+1. Afficher l'arbre d'activites dans la vue projet ou version.
+2. Permettre la creation de sous-activite depuis l'arbre.
+3. Ajouter une grille de charges par role et mois.
+4. Brancher l'edition inline des charges.
+5. Afficher les jalons dans le meme contexte.
+6. Distinguer clairement version draft, published et archived.
+7. Rendre les versions published/archived visiblement non editables.
+
+### Priorite 3 : remplacer les formulaires CRUD critiques
+
+Actions recommandees :
+
+1. Refaire le formulaire de creation projet en formulaire metier.
+2. Masquer les champs techniques.
+3. Remplacer les champs libres par des choix controles.
+4. Guider niveau, perimetre et parent.
+5. Ajouter la confirmation explicite de saut de niveau.
+6. Harmoniser les libelles en francais.
+
+### Priorite 4 : clarifier les vues Service, Departement, Societe
+
+Actions recommandees :
+
+1. Creer une vraie vue Service.
+2. Creer une vraie vue Departement.
+3. Creer une vraie vue Societe.
+4. Afficher projets, charges, capacites et ecarts.
+5. Permettre d'ouvrir le detail projet/activite depuis ces vues.
+6. Corriger l'onglet actif Societe.
+
+### Priorite 5 : nettoyer les actions non branchees
+
+Actions recommandees :
+
+1. Supprimer ou masquer les placeholders.
+2. Qualifier explicitement les actions partielles, par exemple autosave limite aux allocations.
+3. Transformer les actions visibles restantes en vrais liens, boutons ou controles.
+4. Desactiver explicitement les actions non disponibles avec raison visible.
+
+## Conclusion
+
+Orbit dispose d'une base technique serieuse et d'une direction produit coherente. Le projet a deja depasse le simple squelette applicatif : les entites MVP, une partie des regles metier, le shell visuel et plusieurs vues existent.
+
+Le principal probleme n'est pas l'absence totale de fonctionnalites, mais leur exposition utilisateur. Beaucoup de capacites existent cote modele ou controleur, mais ne sont pas encore amenees dans des parcours metier simples.
+
+Pour atteindre un MVP exploitable par un groupe pilote, il faut concentrer l'effort sur trois chantiers :
+
+1. terminer la vue Salaries : autosave complet, validations 100 %, modales roles/equipes et impacts de suppression clarifies
+2. creer une vue projet metier avec arbre d'activites et charges mensuelles
+3. remplacer les CRUD visibles par des parcours guides
+
+En l'etat, l'application est une bonne base de prototype avance. L'iteration 1 a corrige plusieurs ecarts critiques de la grille Salaries, mais le rapport ne conclut pas que le MVP est pret : la boucle continue, avec en priorite les validations Salaries restantes, la vraie vue projet et les vues service/departement/societe.
