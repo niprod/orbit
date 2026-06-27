@@ -1,22 +1,17 @@
 <?php
 declare(strict_types=1);
 
-/**
- * CakePHP(tm) : Rapid Development Framework (https://cakephp.org)
- * Copyright (c) Cake Software Foundation, Inc. (https://cakefoundation.org)
- *
- * Licensed under The MIT License
- * For full copyright and license information, please see the LICENSE.txt
- * Redistributions of files must retain the above copyright notice.
- *
- * @copyright Copyright (c) Cake Software Foundation, Inc. (https://cakefoundation.org)
- * @link      https://cakephp.org CakePHP(tm) Project
- * @since     0.2.9
- * @license   https://opensource.org/licenses/mit-license.php MIT License
- */
 namespace App\Controller;
 
+use App\Model\Entity\Project;
+use App\Model\Entity\ProjectVersion;
+use App\Model\Entity\User;
+use App\Model\Entity\UserPermission;
 use Cake\Controller\Controller;
+use Cake\Datasource\EntityInterface;
+use Cake\Event\EventInterface;
+use Cake\Http\Response;
+use Cake\ORM\Query\SelectQuery;
 
 /**
  * Application Controller
@@ -28,6 +23,12 @@ use Cake\Controller\Controller;
  */
 class AppController extends Controller
 {
+    public const CURRENT_USER_SESSION_KEY = 'Orbit.currentUserId';
+
+    private ?User $currentUserCache = null;
+
+    private ?UserPermission $currentPermissionCache = null;
+
     /**
      * Initialization hook method.
      *
@@ -48,5 +49,295 @@ class AppController extends Controller
          * see https://book.cakephp.org/5/en/controllers/components/form-protection.html
          */
         //$this->loadComponent('FormProtection');
+    }
+
+    public function beforeRender(EventInterface $event): void
+    {
+        parent::beforeRender($event);
+
+        $users = [];
+        foreach ($this->fetchTable('Users')->find()->orderBy(['first_name' => 'ASC', 'last_name' => 'ASC'])->all() as $user) {
+            $users[$user->id] = trim($user->first_name . ' ' . $user->last_name) . ' <' . $user->email . '>';
+        }
+
+        $this->set([
+            'orbitUsers' => $users,
+            'orbitCurrentUser' => $this->currentUser(),
+            'orbitCurrentPermission' => $this->currentPermission(),
+        ]);
+
+    }
+
+    protected function currentUserId(): ?int
+    {
+        $value = $this->request->getSession()->read(self::CURRENT_USER_SESSION_KEY);
+
+        return $value === null ? null : (int)$value;
+    }
+
+    protected function currentUser(): ?User
+    {
+        if ($this->currentUserCache !== null) {
+            return $this->currentUserCache;
+        }
+
+        $userId = $this->currentUserId();
+        if ($userId === null) {
+            return null;
+        }
+
+        $this->currentUserCache = $this->fetchTable('Users')->find()
+            ->where(['Users.id' => $userId])
+            ->first();
+
+        return $this->currentUserCache;
+    }
+
+    protected function currentPermission(): ?UserPermission
+    {
+        if ($this->currentPermissionCache !== null) {
+            return $this->currentPermissionCache;
+        }
+
+        $currentUser = $this->currentUser();
+        if ($currentUser === null) {
+            return null;
+        }
+
+        $this->currentPermissionCache = $this->fetchTable('UserPermissions')->find()
+            ->where(['UserPermissions.user_id' => $currentUser->id])
+            ->contain(['Departments', 'Services' => ['Departments']])
+            ->first();
+
+        return $this->currentPermissionCache;
+    }
+
+    protected function canViewProject(EntityInterface|array|Project $project): bool
+    {
+        return $this->canAccessProject($project, false);
+    }
+
+    protected function canManageProject(EntityInterface|array|Project $project): bool
+    {
+        return $this->canAccessProject($project, true);
+    }
+
+    protected function canViewProjectVersion(ProjectVersion $projectVersion): bool
+    {
+        $project = $projectVersion->project ?? $this->fetchTable('Projects')->get(
+            $projectVersion->project_id,
+            contain: ['Teams' => ['Departments', 'Services' => ['Departments']], 'Departments', 'Services']
+        );
+
+        return $this->canViewProject($project);
+    }
+
+    protected function projectAccessDeniedResponse(EntityInterface|array|Project $project, ?string $message = null): ?Response
+    {
+        if ($this->canViewProject($project)) {
+            return null;
+        }
+
+        $this->Flash->error($message ?? __('You do not have access to this project.'));
+
+        return $this->redirect(['controller' => 'Projects', 'action' => 'index']);
+    }
+
+    protected function projectManageDeniedResponse(EntityInterface|array|Project $project, ?string $message = null): ?Response
+    {
+        if ($this->canManageProject($project)) {
+            return null;
+        }
+
+        $this->Flash->error($message ?? __('You do not have permission to manage this project.'));
+
+        return $this->redirect(['controller' => 'Projects', 'action' => 'index']);
+    }
+
+    protected function accessibleProjectsQuery(SelectQuery $query): SelectQuery
+    {
+        $permission = $this->currentPermission();
+        if ($permission === null || $permission->role === 'admin' || $permission->manager_visibility === 'global' || $permission->scope_level === 'society') {
+            return $query;
+        }
+
+        $teamTable = $this->fetchTable('Teams');
+        $serviceTable = $this->fetchTable('Services');
+
+        if ($permission->scope_level === 'department' && $permission->department_id !== null) {
+            $servicesInDepartment = $serviceTable->find()
+                ->select(['id'])
+                ->where(['department_id' => $permission->department_id]);
+
+            $teamsInDepartment = $teamTable->find()
+                ->select(['id'])
+                ->where([
+                    'OR' => [
+                        ['department_id' => $permission->department_id],
+                        ['service_id IN' => $servicesInDepartment],
+                    ],
+                ]);
+
+            $conditions = [
+                'OR' => [
+                    ['Projects.department_id' => $permission->department_id],
+                    ['Projects.service_id IN' => $servicesInDepartment],
+                    ['Projects.team_id IN' => $teamsInDepartment],
+                ],
+            ];
+
+            if ($permission->manager_visibility === 'include_parent') {
+                $conditions['OR'][] = ['Projects.organization_level' => 'society'];
+            }
+
+            return $query->where($conditions);
+        }
+
+        if ($permission->scope_level === 'service' && $permission->service_id !== null) {
+            $teamsInService = $teamTable->find()
+                ->select(['id'])
+                ->where(['service_id' => $permission->service_id]);
+
+            $conditions = [
+                'OR' => [
+                    ['Projects.service_id' => $permission->service_id],
+                    ['Projects.team_id IN' => $teamsInService],
+                ],
+            ];
+
+            if ($permission->manager_visibility === 'include_parent' && $permission->service !== null && $permission->service->department_id !== null) {
+                $conditions['OR'][] = ['Projects.department_id' => $permission->service->department_id];
+            }
+
+            return $query->where($conditions);
+        }
+
+        return $query->where(['Projects.id IS' => null]);
+    }
+
+    private function canAccessProject(EntityInterface|array|Project $project, bool $manage): bool
+    {
+        $permission = $this->currentPermission();
+        if ($permission === null || $permission->role === 'admin' || $permission->manager_visibility === 'global') {
+            return true;
+        }
+
+        $projectPath = $this->projectScopePath($project);
+        $permissionPath = $this->permissionScopePath($permission);
+
+        if ($projectPath === [] || $permissionPath === []) {
+            return false;
+        }
+
+        if ($manage) {
+            return $this->pathStartsWith($projectPath, $permissionPath);
+        }
+
+        if ($this->pathStartsWith($projectPath, $permissionPath)) {
+            return true;
+        }
+
+        if ($permission->manager_visibility === 'include_parent') {
+            return $this->pathStartsWith($permissionPath, $projectPath);
+        }
+
+        return false;
+    }
+
+    private function projectScopePath(EntityInterface|array|Project $project): array
+    {
+        $data = $project instanceof EntityInterface ? $project->toArray() : $project;
+        $level = $data['organization_level'] ?? null;
+
+        if ($level === 'society') {
+            return [['level' => 'society', 'id' => null]];
+        }
+
+        if ($level === 'department' && !empty($data['department_id'])) {
+            return [
+                ['level' => 'society', 'id' => null],
+                ['level' => 'department', 'id' => (int)$data['department_id']],
+            ];
+        }
+
+        if ($level === 'service' && !empty($data['department_id']) && !empty($data['service_id'])) {
+            return [
+                ['level' => 'society', 'id' => null],
+                ['level' => 'department', 'id' => (int)$data['department_id']],
+                ['level' => 'service', 'id' => (int)$data['service_id']],
+            ];
+        }
+
+        if ($level === 'team' && !empty($data['team_id'])) {
+            $team = $data['team'] ?? $this->fetchTable('Teams')->get(
+                (int)$data['team_id'],
+                contain: ['Departments', 'Services' => ['Departments']]
+            );
+
+            if ($team->service_id !== null && $team->service !== null) {
+                $departmentId = $team->service->department_id !== null ? (int)$team->service->department_id : null;
+                if ($departmentId !== null) {
+                    return [
+                        ['level' => 'society', 'id' => null],
+                        ['level' => 'department', 'id' => $departmentId],
+                        ['level' => 'service', 'id' => (int)$team->service_id],
+                        ['level' => 'team', 'id' => (int)$team->id],
+                    ];
+                }
+            }
+
+            if ($team->department_id !== null) {
+                return [
+                    ['level' => 'society', 'id' => null],
+                    ['level' => 'department', 'id' => (int)$team->department_id],
+                    ['level' => 'team', 'id' => (int)$team->id],
+                ];
+            }
+        }
+
+        return [];
+    }
+
+    private function permissionScopePath(UserPermission $permission): array
+    {
+        if ($permission->scope_level === 'society') {
+            return [['level' => 'society', 'id' => null]];
+        }
+
+        if ($permission->scope_level === 'department' && $permission->department_id !== null) {
+            return [
+                ['level' => 'society', 'id' => null],
+                ['level' => 'department', 'id' => (int)$permission->department_id],
+            ];
+        }
+
+        if ($permission->scope_level === 'service' && $permission->service_id !== null && $permission->service !== null && $permission->service->department_id !== null) {
+            return [
+                ['level' => 'society', 'id' => null],
+                ['level' => 'department', 'id' => (int)$permission->service->department_id],
+                ['level' => 'service', 'id' => (int)$permission->service_id],
+            ];
+        }
+
+        return [];
+    }
+
+    private function pathStartsWith(array $targetPath, array $prefixPath): bool
+    {
+        if (count($prefixPath) > count($targetPath)) {
+            return false;
+        }
+
+        foreach ($prefixPath as $index => $segment) {
+            if (($targetPath[$index]['level'] ?? null) !== $segment['level']) {
+                return false;
+            }
+
+            if (($segment['id'] ?? null) !== null && ($targetPath[$index]['id'] ?? null) !== $segment['id']) {
+                return false;
+            }
+        }
+
+        return true;
     }
 }

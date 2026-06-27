@@ -17,7 +17,8 @@ class ProjectsController extends AppController
 {
     public function index(): ?Response
     {
-        $query = $this->Projects->find()
+        $visibleProjects = $this->accessibleProjectsQuery($this->Projects->find());
+        $query = $visibleProjects
             ->contain([
                 'ParentProjects',
                 'Departments',
@@ -31,10 +32,10 @@ class ProjectsController extends AppController
 
         $projects = $this->paginate($query);
         $stats = [
-            'projects' => $this->Projects->find()->count(),
-            'draft' => $this->Projects->find()->where(['status' => 'draft'])->count(),
-            'active' => $this->Projects->find()->where(['status' => 'active'])->count(),
-            'archived' => $this->Projects->find()->where(['status' => 'archived'])->count(),
+            'projects' => (clone $visibleProjects)->count(),
+            'draft' => (clone $visibleProjects)->where(['Projects.status' => 'draft'])->count(),
+            'active' => (clone $visibleProjects)->where(['Projects.status' => 'active'])->count(),
+            'archived' => (clone $visibleProjects)->where(['Projects.status' => 'archived'])->count(),
         ];
 
         $this->set(compact('projects', 'stats'));
@@ -48,7 +49,7 @@ class ProjectsController extends AppController
             'ParentProjects',
             'Departments',
             'Services',
-            'Teams',
+            'Teams' => ['Departments', 'Services' => ['Departments']],
             'ProjectVersions' => function (SelectQuery $query): SelectQuery {
                 return $query
                     ->contain([
@@ -68,6 +69,10 @@ class ProjectsController extends AppController
                     ->orderBy(['PublicationReports.created_at' => 'DESC', 'PublicationReports.id' => 'DESC']);
             },
         ]);
+
+        if ($response = $this->projectAccessDeniedResponse($project)) {
+            return $response;
+        }
 
         $publishedVersion = null;
         $draftVersions = [];
@@ -105,6 +110,11 @@ class ProjectsController extends AppController
         $project = $this->Projects->newEmptyEntity();
         if ($this->request->is('post')) {
             $project = $this->Projects->patchEntity($project, $this->request->getData());
+            if (!$this->canManageProject($project)) {
+                $this->Flash->error(__('You do not have permission to manage this project.'));
+
+                return $this->redirect(['action' => 'index']);
+            }
             if ($this->Projects->save($project)) {
                 $this->Flash->success(__('The project has been saved.'));
 
@@ -126,6 +136,11 @@ class ProjectsController extends AppController
         $project = $this->Projects->get($id, contain: []);
         if ($this->request->is(['patch', 'post', 'put'])) {
             $project = $this->Projects->patchEntity($project, $this->request->getData());
+            if (!$this->canManageProject($project)) {
+                $this->Flash->error(__('You do not have permission to manage this project.'));
+
+                return $this->redirect(['action' => 'index']);
+            }
             if ($this->Projects->save($project)) {
                 $this->Flash->success(__('The project has been saved.'));
 
@@ -147,6 +162,9 @@ class ProjectsController extends AppController
         $this->request->allowMethod(['post']);
 
         $project = $this->Projects->get($projectId);
+        if ($response = $this->projectManageDeniedResponse($project)) {
+            return $response;
+        }
         $name = trim((string)$this->request->getData('name'));
         $sourceVersionId = (int)($this->request->getData('source_version_id') ?? 0);
         $sourceVersion = null;
@@ -195,6 +213,9 @@ class ProjectsController extends AppController
         $this->request->allowMethod(['post']);
 
         $project = $this->Projects->get($projectId, contain: ['ProjectVersions']);
+        if ($response = $this->projectManageDeniedResponse($project)) {
+            return $response;
+        }
         $version = $this->Projects->ProjectVersions->get($versionId, contain: [
             'Activities' => ['ActivityRoleLoads', 'ActivityMilestoneDependencies'],
             'Milestones',
@@ -274,6 +295,9 @@ class ProjectsController extends AppController
         $this->request->allowMethod(['post']);
 
         $project = $this->Projects->get($projectId, contain: ['ProjectVersions']);
+        if ($response = $this->projectManageDeniedResponse($project)) {
+            return $response;
+        }
         $connection = $this->Projects->getConnection();
 
         try {
@@ -299,6 +323,9 @@ class ProjectsController extends AppController
     {
         $this->request->allowMethod(['post', 'delete']);
         $project = $this->Projects->get($id);
+        if ($response = $this->projectManageDeniedResponse($project)) {
+            return $response;
+        }
 
         $linkedProjectCount = $this->Projects->find()
             ->where(['parent_project_id' => $project->id])

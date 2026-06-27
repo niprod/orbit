@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use Cake\ORM\Query\SelectQuery;
+
 /**
  * Milestones Controller
  *
@@ -17,7 +19,9 @@ class MilestonesController extends AppController
      */
     public function index()
     {
-        $query = $this->Milestones->find()
+        $query = $this->accessibleProjectsQuery($this->Milestones->find()->matching('Projects', function (SelectQuery $query): SelectQuery {
+            return $this->accessibleProjectsQuery($query);
+        }))
             ->contain(['Projects', 'ProjectVersions', 'Activities', 'LinkedProgramMilestones']);
         $milestones = $this->paginate($query);
 
@@ -33,7 +37,10 @@ class MilestonesController extends AppController
      */
     public function view(?string $id = null)
     {
-        $milestone = $this->Milestones->get($id, contain: ['Projects', 'ProjectVersions', 'Activities', 'LinkedProgramMilestones']);
+        $milestone = $this->Milestones->get($id, contain: ['Projects', 'ProjectVersions' => ['Projects'], 'Activities', 'LinkedProgramMilestones']);
+        if ($response = $this->projectAccessDeniedResponse($milestone->project_version->project ?? $milestone->project)) {
+            return $response;
+        }
         $this->set(compact('milestone'));
     }
 
@@ -48,6 +55,12 @@ class MilestonesController extends AppController
         $redirectVersionId = (int)($this->request->getData('project_version_id') ?? 0);
         if ($this->request->is('post')) {
             $milestone = $this->Milestones->patchEntity($milestone, $this->request->getData());
+            if ($redirectVersionId > 0) {
+                $version = $this->Milestones->ProjectVersions->get($redirectVersionId, contain: ['Projects']);
+                if ($response = $this->projectManageDeniedResponse($version->project)) {
+                    return $response;
+                }
+            }
             if ($this->Milestones->save($milestone)) {
                 $this->Flash->success(__('The milestone has been saved.'));
 
@@ -75,10 +88,19 @@ class MilestonesController extends AppController
      */
     public function edit(?string $id = null)
     {
-        $milestone = $this->Milestones->get($id, contain: []);
+        $milestone = $this->Milestones->get($id, contain: ['ProjectVersions' => ['Projects']]);
+        if ($response = $this->projectManageDeniedResponse($milestone->project_version->project)) {
+            return $response;
+        }
         $redirectVersionId = (int)($this->request->getData('project_version_id') ?? $milestone->project_version_id);
         if ($this->request->is(['patch', 'post', 'put'])) {
             $milestone = $this->Milestones->patchEntity($milestone, $this->request->getData());
+            if ($redirectVersionId > 0) {
+                $version = $this->Milestones->ProjectVersions->get($redirectVersionId, contain: ['Projects']);
+                if ($response = $this->projectManageDeniedResponse($version->project)) {
+                    return $response;
+                }
+            }
             if ($this->Milestones->save($milestone)) {
                 $this->Flash->success(__('The milestone has been saved.'));
 
@@ -107,7 +129,10 @@ class MilestonesController extends AppController
     public function delete(?string $id = null)
     {
         $this->request->allowMethod(['post', 'delete']);
-        $milestone = $this->Milestones->get($id);
+        $milestone = $this->Milestones->get($id, contain: ['ProjectVersions' => ['Projects']]);
+        if ($response = $this->projectManageDeniedResponse($milestone->project_version->project)) {
+            return $response;
+        }
         if ($this->Milestones->delete($milestone)) {
             $this->Flash->success(__('The milestone has been deleted.'));
         } else {

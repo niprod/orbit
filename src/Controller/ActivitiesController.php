@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use Cake\ORM\Query\SelectQuery;
+
 /**
  * Activities Controller
  *
@@ -17,7 +19,9 @@ class ActivitiesController extends AppController
      */
     public function index()
     {
-        $query = $this->Activities->find()
+        $query = $this->accessibleProjectsQuery($this->Activities->find()->matching('Projects', function (SelectQuery $query): SelectQuery {
+            return $this->accessibleProjectsQuery($query);
+        }))
             ->contain(['ProjectVersions', 'Projects', 'ParentActivities']);
         $activities = $this->paginate($query);
 
@@ -33,7 +37,10 @@ class ActivitiesController extends AppController
      */
     public function view(?string $id = null)
     {
-        $activity = $this->Activities->get($id, contain: ['ProjectVersions', 'Projects', 'ParentActivities', 'ActivityMilestoneDependencies', 'ActivityRoleLoads', 'Milestones']);
+        $activity = $this->Activities->get($id, contain: ['ProjectVersions' => ['Projects'], 'Projects', 'ParentActivities', 'ActivityMilestoneDependencies', 'ActivityRoleLoads', 'Milestones']);
+        if ($response = $this->projectAccessDeniedResponse($activity->project_version->project ?? $activity->project)) {
+            return $response;
+        }
         $this->set(compact('activity'));
     }
 
@@ -48,6 +55,12 @@ class ActivitiesController extends AppController
         $redirectVersionId = (int)($this->request->getData('project_version_id') ?? 0);
         if ($this->request->is('post')) {
             $activity = $this->Activities->patchEntity($activity, $this->request->getData());
+            if ($redirectVersionId > 0) {
+                $version = $this->Activities->ProjectVersions->get($redirectVersionId, contain: ['Projects']);
+                if ($response = $this->projectManageDeniedResponse($version->project)) {
+                    return $response;
+                }
+            }
             if ($this->Activities->save($activity)) {
                 $this->Flash->success(__('The activity has been saved.'));
 
@@ -74,10 +87,19 @@ class ActivitiesController extends AppController
      */
     public function edit(?string $id = null)
     {
-        $activity = $this->Activities->get($id, contain: []);
+        $activity = $this->Activities->get($id, contain: ['ProjectVersions' => ['Projects']]);
+        if ($response = $this->projectManageDeniedResponse($activity->project_version->project)) {
+            return $response;
+        }
         $redirectVersionId = (int)($this->request->getData('project_version_id') ?? $activity->project_version_id);
         if ($this->request->is(['patch', 'post', 'put'])) {
             $activity = $this->Activities->patchEntity($activity, $this->request->getData());
+            if ($redirectVersionId > 0) {
+                $version = $this->Activities->ProjectVersions->get($redirectVersionId, contain: ['Projects']);
+                if ($response = $this->projectManageDeniedResponse($version->project)) {
+                    return $response;
+                }
+            }
             if ($this->Activities->save($activity)) {
                 $this->Flash->success(__('The activity has been saved.'));
 
@@ -105,7 +127,10 @@ class ActivitiesController extends AppController
     public function delete(?string $id = null)
     {
         $this->request->allowMethod(['post', 'delete']);
-        $activity = $this->Activities->get($id);
+        $activity = $this->Activities->get($id, contain: ['ProjectVersions' => ['Projects']]);
+        if ($response = $this->projectManageDeniedResponse($activity->project_version->project)) {
+            return $response;
+        }
         if ($this->Activities->delete($activity)) {
             $this->Flash->success(__('The activity has been deleted.'));
         } else {

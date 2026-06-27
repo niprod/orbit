@@ -38,11 +38,24 @@ $cakeDescription = 'Orbit';
 <body>
     <nav class="top-nav">
         <div class="top-nav-title">
-            <a href="<?= $this->Url->build('/') ?>"><span>Cake</span>PHP</a>
+            <a href="<?= $this->Url->build('/') ?>"><span>Orbit</span></a>
         </div>
         <div class="top-nav-links">
-            <a target="_blank" rel="noopener" href="https://book.cakephp.org/5/">Documentation</a>
-            <a target="_blank" rel="noopener" href="https://api.cakephp.org/">API</a>
+            <?= $this->Html->link(__('Projects'), ['controller' => 'Projects', 'action' => 'index']) ?>
+            <?= $this->Html->link(__('Capacity'), ['controller' => 'Capacity', 'action' => 'index']) ?>
+        </div>
+        <div class="top-nav-links" style="display:flex; align-items:center; gap:8px;">
+            <?php if (!empty($orbitCurrentUser)): ?>
+                <span style="color: var(--orbit-muted); font-size: .9rem;">
+                    <?= h(trim($orbitCurrentUser->first_name . ' ' . $orbitCurrentUser->last_name)) ?>
+                </span>
+                <?= $this->Form->postLink(__('Clear'), ['controller' => 'Session', 'action' => 'clearUser'], ['class' => 'button button-outline']) ?>
+            <?php endif; ?>
+            <?= $this->Form->create(null, ['url' => ['controller' => 'Session', 'action' => 'switchUser'], 'style' => 'display:flex; align-items:center; gap:8px; margin:0;']) ?>
+            <?= $this->Form->hidden('return_url', ['value' => $this->request->getRequestTarget()]) ?>
+            <?= $this->Form->select('user_id', $orbitUsers ?? [], ['empty' => __('Select user'), 'value' => $orbitCurrentUser?->id]) ?>
+            <?= $this->Form->button(__('Use')) ?>
+            <?= $this->Form->end() ?>
         </div>
     </nav>
     <main class="main">

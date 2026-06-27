@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use Cake\ORM\Query\SelectQuery;
+
 /**
  * PublicationReports Controller
  *
@@ -17,7 +19,9 @@ class PublicationReportsController extends AppController
      */
     public function index()
     {
-        $query = $this->PublicationReports->find()
+        $query = $this->accessibleProjectsQuery($this->PublicationReports->find()->matching('Projects', function (SelectQuery $query): SelectQuery {
+            return $this->accessibleProjectsQuery($query);
+        }))
             ->contain(['RootProjects', 'Projects', 'ProjectVersions']);
         $publicationReports = $this->paginate($query);
 
@@ -33,7 +37,10 @@ class PublicationReportsController extends AppController
      */
     public function view(?string $id = null)
     {
-        $publicationReport = $this->PublicationReports->get($id, contain: ['RootProjects', 'Projects', 'ProjectVersions', 'PublicationReportItems']);
+        $publicationReport = $this->PublicationReports->get($id, contain: ['RootProjects', 'Projects', 'ProjectVersions' => ['Projects'], 'PublicationReportItems']);
+        if ($response = $this->projectAccessDeniedResponse($publicationReport->project)) {
+            return $response;
+        }
         $this->set(compact('publicationReport'));
     }
 
@@ -44,20 +51,9 @@ class PublicationReportsController extends AppController
      */
     public function add()
     {
-        $publicationReport = $this->PublicationReports->newEmptyEntity();
-        if ($this->request->is('post')) {
-            $publicationReport = $this->PublicationReports->patchEntity($publicationReport, $this->request->getData());
-            if ($this->PublicationReports->save($publicationReport)) {
-                $this->Flash->success(__('The publication report has been saved.'));
+        $this->Flash->error(__('Publication reports are generated automatically.'));
 
-                return $this->redirect(['action' => 'index']);
-            }
-            $this->Flash->error(__('The publication report could not be saved. Please, try again.'));
-        }
-        $rootProjects = $this->PublicationReports->RootProjects->find('list', limit: 200)->all();
-        $projects = $this->PublicationReports->Projects->find('list', limit: 200)->all();
-        $projectVersions = $this->PublicationReports->ProjectVersions->find('list', limit: 200)->all();
-        $this->set(compact('publicationReport', 'rootProjects', 'projects', 'projectVersions'));
+        return $this->redirect(['controller' => 'Projects', 'action' => 'index']);
     }
 
     /**
@@ -69,20 +65,9 @@ class PublicationReportsController extends AppController
      */
     public function edit(?string $id = null)
     {
-        $publicationReport = $this->PublicationReports->get($id, contain: []);
-        if ($this->request->is(['patch', 'post', 'put'])) {
-            $publicationReport = $this->PublicationReports->patchEntity($publicationReport, $this->request->getData());
-            if ($this->PublicationReports->save($publicationReport)) {
-                $this->Flash->success(__('The publication report has been saved.'));
+        $this->Flash->error(__('Publication reports are read-only.'));
 
-                return $this->redirect(['action' => 'index']);
-            }
-            $this->Flash->error(__('The publication report could not be saved. Please, try again.'));
-        }
-        $rootProjects = $this->PublicationReports->RootProjects->find('list', limit: 200)->all();
-        $projects = $this->PublicationReports->Projects->find('list', limit: 200)->all();
-        $projectVersions = $this->PublicationReports->ProjectVersions->find('list', limit: 200)->all();
-        $this->set(compact('publicationReport', 'rootProjects', 'projects', 'projectVersions'));
+        return $this->redirect(['controller' => 'Projects', 'action' => 'index']);
     }
 
     /**
@@ -95,13 +80,8 @@ class PublicationReportsController extends AppController
     public function delete(?string $id = null)
     {
         $this->request->allowMethod(['post', 'delete']);
-        $publicationReport = $this->PublicationReports->get($id);
-        if ($this->PublicationReports->delete($publicationReport)) {
-            $this->Flash->success(__('The publication report has been deleted.'));
-        } else {
-            $this->Flash->error(__('The publication report could not be deleted. Please, try again.'));
-        }
+        $this->Flash->error(__('Publication reports are read-only.'));
 
-        return $this->redirect(['action' => 'index']);
+        return $this->redirect(['controller' => 'Projects', 'action' => 'index']);
     }
 }

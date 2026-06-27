@@ -19,7 +19,9 @@ class ProjectVersionsController extends AppController
      */
     public function index()
     {
-        $query = $this->ProjectVersions->find()
+        $query = $this->accessibleProjectsQuery($this->ProjectVersions->find()->matching('Projects', function (SelectQuery $query): SelectQuery {
+            return $this->accessibleProjectsQuery($query);
+        }))
             ->contain(['Projects', 'Activities', 'Milestones'])
             ->orderBy(['ProjectVersions.created_at' => 'DESC', 'ProjectVersions.id' => 'DESC']);
         $projectVersions = $this->paginate($query);
@@ -51,6 +53,9 @@ class ProjectVersionsController extends AppController
                     ->orderBy(['PublicationReports.created_at' => 'DESC', 'PublicationReports.id' => 'DESC']);
             },
         ]);
+        if ($response = $this->projectAccessDeniedResponse($projectVersion->project)) {
+            return $response;
+        }
         $activityOptions = [];
         $milestoneOptions = [];
         foreach ($projectVersion->activities ?? [] as $activity) {
@@ -70,18 +75,9 @@ class ProjectVersionsController extends AppController
      */
     public function add()
     {
-        $projectVersion = $this->ProjectVersions->newEmptyEntity();
-        if ($this->request->is('post')) {
-            $projectVersion = $this->ProjectVersions->patchEntity($projectVersion, $this->request->getData());
-            if ($this->ProjectVersions->save($projectVersion)) {
-                $this->Flash->success(__('The project version has been saved.'));
+        $this->Flash->error(__('Project versions are managed from the project cockpit.'));
 
-                return $this->redirect(['action' => 'index']);
-            }
-            $this->Flash->error(__('The project version could not be saved. Please, try again.'));
-        }
-        $projects = $this->ProjectVersions->Projects->find('list', limit: 200)->all();
-        $this->set(compact('projectVersion', 'projects'));
+        return $this->redirect(['controller' => 'Projects', 'action' => 'index']);
     }
 
     /**
@@ -93,18 +89,9 @@ class ProjectVersionsController extends AppController
      */
     public function edit(?string $id = null)
     {
-        $projectVersion = $this->ProjectVersions->get($id, contain: []);
-        if ($this->request->is(['patch', 'post', 'put'])) {
-            $projectVersion = $this->ProjectVersions->patchEntity($projectVersion, $this->request->getData());
-            if ($this->ProjectVersions->save($projectVersion)) {
-                $this->Flash->success(__('The project version has been saved.'));
+        $this->Flash->error(__('Project versions are managed from the project cockpit.'));
 
-                return $this->redirect(['action' => 'index']);
-            }
-            $this->Flash->error(__('The project version could not be saved. Please, try again.'));
-        }
-        $projects = $this->ProjectVersions->Projects->find('list', limit: 200)->all();
-        $this->set(compact('projectVersion', 'projects'));
+        return $this->redirect(['controller' => 'Projects', 'action' => 'index']);
     }
 
     /**
@@ -117,13 +104,8 @@ class ProjectVersionsController extends AppController
     public function delete(?string $id = null)
     {
         $this->request->allowMethod(['post', 'delete']);
-        $projectVersion = $this->ProjectVersions->get($id);
-        if ($this->ProjectVersions->delete($projectVersion)) {
-            $this->Flash->success(__('The project version has been deleted.'));
-        } else {
-            $this->Flash->error(__('The project version could not be deleted. Please, try again.'));
-        }
+        $this->Flash->error(__('Project versions are managed from the project cockpit.'));
 
-        return $this->redirect(['action' => 'index']);
+        return $this->redirect(['controller' => 'Projects', 'action' => 'index']);
     }
 }
