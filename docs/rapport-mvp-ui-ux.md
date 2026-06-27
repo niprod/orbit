@@ -53,7 +53,93 @@ Verification de cette iteration :
 - `php -l src/Controller/EmployeesController.php` : OK
 - `php -l templates/Employees/index.php` : OK
 - `php -l templates/layout/default.php` : OK
-- `vendor/bin/phpunit tests/TestCase/Controller/CapacityControllerTest.php` : non concluant dans l'environnement courant, car PHPUnit requiert PHP >= 8.3 alors que le binaire actif est PHP 7.4.33
+- `/opt/homebrew/opt/php@8.3/bin/php vendor/bin/phpunit tests/TestCase/Controller/CapacityControllerTest.php` : OK, PHP 8.3.21, 1 test, 3 assertions
+
+### Iteration 1 - Re-analyse UI/UX apres `081d6b3` et `cadfbc1`
+
+Cette re-analyse reprend l'etat du projet apres :
+
+- `081d6b3` (`Fix employee grid autosave interactions`)
+- `cadfbc1` (`Update MVP UI UX report after employee grid fixes`)
+
+Elle confirme que `cadfbc1` a principalement documente l'etat apres correction, sans modifier le code applicatif. La re-analyse n'a pas modifie de code applicatif et ne requiert aucun SQL.
+
+#### Corrections maintenant confirmees
+
+Les corrections suivantes sont prouvees par inspection des fichiers applicatifs :
+
+- `templates/Employees/index.php` expose bien une grille salaries plus proche du tableur MVP : lignes par affectation equipe/role, lignes `+ ajouter un role`, ligne `+ ajouter a une equipe`, totaux global/equipe/role/equipe-role, et selection de salarie.
+- `src/Controller/EmployeesController.php` contient maintenant `updateRoleAllocation`, appele en `PATCH/POST/PUT`, avec controle admin, validation numerique 0-100, controle du mois `YYYY-MM`, verification de coherence entre salarie, affectation equipe et affectation role, puis sauvegarde de `allocation_percent`.
+- Le JavaScript de `templates/Employees/index.php` envoie bien la modification de cellule vers le serveur, affiche les etats `saving`, `saved`, `error`, remonte le message serveur et recalcule les totaux visibles.
+- `templates/layout/default.php` branche le bouton `Supprimer` de l'onglet Salaries sur la selection d'un salarie et soumet le formulaire de suppression apres confirmation.
+- `src/Controller/EmployeeRoleAssignmentsController.php` et `src/Controller/EmployeeTeamAssignmentsController.php` pre-remplissent certains champs depuis la query string lors des ajouts lances depuis la grille salaries.
+- Les vues projet disposent bien d'une base utile : liste projets, fiche projet, creation de versions draft, copie depuis une version source, publication, archivage d'une ancienne version publiee et rapports de publication.
+- `templates/Capacity/index.php` affiche bien une matrice mensuelle charge/capacite par equipe et role, avec les couleurs MVP rouge/vert/bleu.
+
+#### Actions encore visibles mais non ou partiellement branchees
+
+Priorite haute :
+
+- `Gerer les roles` et `Gerer les equipes` dans `templates/layout/default.php` sont des liens vers les index CRUD `Roles::index` et `Teams::index`. Le MVP demande des interfaces modales depuis la vue Salaries. L'action est donc visible mais branchee vers un parcours non conforme.
+- `+ ajouter un role` dans `templates/Employees/index.php` ouvre `EmployeeRoleAssignments::add`. Le contexte est partiellement pre-rempli, mais l'utilisateur quitte la grille et arrive sur un formulaire CRUD avec champs techniques (`created_at`, `updated_at`). Action partiellement branchee.
+- `+ ajouter a une equipe` dans `templates/Employees/index.php` ouvre `EmployeeTeamAssignments::add`. Meme limite : pre-remplissage partiel, mais parcours CRUD et champs techniques visibles.
+- Les cellules mensuelles de la grille Salaries donnent une impression de tableur complet, mais seul `allocation_percent` est sauvegarde. L'occupation equipe, les periodes et la suppression de ligne role/equipe ne sont pas editables inline.
+- La suppression de salarie depuis le ruban est branchee, mais uniquement au niveau du salarie selectionne. Il n'y a pas de suppression de ligne role/equipe depuis la grille, alors que `docs/ecrans.md` le demande.
+- `Nouveau projet` est branche vers `Projects::add`, mais `templates/Projects/add.php` reste un formulaire CRUD technique exposant `organization_level`, `is_program`, `has_level_skip`, `status`, `created_at`, `updated_at`. L'action existe mais ne guide pas le parcours MVP.
+- `Publish` dans `templates/Projects/view.php` publie bien une version draft, mais aucun champ de commentaire de publication facultatif n'est expose alors que le MVP le prevoit.
+- La suppression de version de travail est prevue par le MVP, mais elle n'est pas exposee clairement dans `templates/Projects/view.php`. `ProjectVersionsController::delete` renvoie vers le cockpit avec un message d'erreur, donc l'action n'est pas utilisable depuis l'UI projet.
+- Les charges par role existent via `ActivityRoleLoads`, mais la creation/edition reste dans des ecrans CRUD. Il n'y a pas de grille mensuelle de charges dans `templates/ProjectVersions/view.php` ou `templates/Activities/view.php`.
+- `Capacite` dans le ruban Projets mene a la vue departement `Capacity::index`. La vue affiche les ecarts, mais les cellules ne permettent pas d'ouvrir le projet, l'activite ou la charge en cause.
+
+Priorite moyenne :
+
+- L'onglet `Societe` de `templates/layout/default.php` pointe vers `Projects::index?scope=society`, mais le calcul d'onglet actif repose sur le controleur. Comme le controleur reste `Projects`, l'onglet actif devient `Projets`, pas `Societe`.
+- Les onglets `Service`, `Departement` et `Societe` ne menent pas encore aux vues metier de synthese decrites dans `docs/ecrans.md`. `Service` pointe vers le CRUD services, `Departement` vers capacite, `Societe` vers la liste projets.
+- Pour les onglets sans commandes specifiques, le ruban affiche encore les placeholders `Actions contextuelles` et `Premier jet design`. Ce sont des elements visibles non actionnables.
+- `Activities::index`, `Activities::view`, `ActivityRoleLoads::add`, `EmployeeRoleAssignments::add` et `EmployeeTeamAssignments::add` exposent encore des champs ou libelles techniques et des actions CRUD generiques.
+
+#### Ecarts persistants classes par priorite
+
+Priorite 1 - bloque MVP pilote :
+
+- Vue projet metier absente. `templates/Projects/view.php` et `templates/ProjectVersions/view.php` listent versions, activites, jalons et rapports dans des tables separees, mais n'offrent pas l'espace de travail attendu : arbre d'activites, charges mensuelles par role, jalons et edition rapide dans un meme contexte.
+- Saisie des charges non conforme. `ActivityRoleLoads` existe et les contraintes serveur sont utiles, mais la saisie mensuelle par role reste un CRUD, sans grille, sans limitation UI aux mois de l'activite, sans recalcul interactif, et sans signalement immediat des charges hors periode.
+- Grille Salaries encore partielle. L'autosave est reel mais limite a `allocation_percent`; l'occupation equipe et les validations d'ensemble ne sont pas encore editables/visibles comme un vrai tableur mensuel.
+- Validations visuelles salaries insuffisantes. La vue ne prouve pas encore les alertes de somme d'occupation > 100 %, repartition de roles incomplete ou superieure a 100 % par affectation equipe/mois, ni le recalcul global des erreurs apres modification.
+- Parcours projet trop fragmente. Le parcours actuel passe par projet, version, quick add activite/jalon, fiche activite, puis CRUD charges. Le parcours cible demande de creer activites, sous-activites, charges et jalons depuis une vue projet continue.
+
+Priorite 2 - forte friction utilisateur :
+
+- Formulaire projet trop CRUD. `templates/Projects/add.php` n'est pas un formulaire metier : niveau, parent, perimetre, programme, saut de niveau et statut ne sont pas guides. Les champs techniques restent visibles.
+- Rattachement projet insuffisamment guide. Le code stocke `has_level_skip`, mais l'UI ne filtre pas clairement les parents possibles, ne signale pas les rattachements inverses avant saisie et ne demande pas une confirmation explicite de saut de niveau.
+- Vues Service/Departement/Societe incompletes. Elles ne fournissent pas encore la lecture metier des projets, charges, capacites et ecarts par perimetre, avec navigation directe vers les details.
+- Administration trop CRUD. L'onglet Administration pointe vers les permissions, mais il manque une vue d'administration MVP avec entrees lisibles pour utilisateurs, roles applicatifs, perimetres et droits.
+- Libelles mixtes francais/anglais persistants : `Projects`, `New Project`, `Draft`, `Active`, `Archived`, `Capacity`, `Submit`, `Quick add`, etc.
+
+Priorite 3 - finition et coherence :
+
+- Les cartes statistiques de `templates/Projects/index.php`, `templates/Projects/view.php` et `templates/ProjectVersions/view.php` donnent une synthese utile, mais restent separees des actions metier principales.
+- Les versions `published` et `archived` sont visibles, mais leur lecture seule n'est pas assez marquee dans l'interface.
+- La vue capacite affiche les couleurs attendues, mais ne donne pas encore de drill-down vers les causes de surcharge ou sous-charge.
+- L'accueil utile decrit dans `docs/ecrans.md` n'est pas encore identifie comme une vraie porte d'entree produit.
+
+#### Parcours encore trop CRUD ou fragmentes
+
+- Gestion salaries : grille tableur -> ajout role/equipe en formulaire CRUD -> retour index CRUD apres sauvegarde. Le contexte de la grille est perdu.
+- Creation projet : formulaire CRUD technique -> fiche projet -> creation version -> fiche version. Le niveau, le parent et le perimetre ne sont pas accompagnes.
+- Planification projet : fiche version -> quick add activite -> table activites -> fiche activite -> CRUD charges. L'utilisateur doit comprendre la structure technique au lieu de travailler dans l'arbre projet.
+- Controle capacite : vue capacite lisible -> aucune action directe depuis une cellule pour ouvrir les projets/activites responsables.
+- Administration : onglet unique -> CRUD permissions et referentiels, sans regroupement par tache utilisateur.
+
+#### Verification executee pour cette re-analyse
+
+- `test -x /opt/homebrew/opt/php@8.3/bin/php && /opt/homebrew/opt/php@8.3/bin/php -v || php -v` : PHP 8.3.21 disponible.
+- `/opt/homebrew/opt/php@8.3/bin/php -l src/Controller/EmployeesController.php` : OK.
+- `/opt/homebrew/opt/php@8.3/bin/php -l templates/Employees/index.php` : OK.
+- `/opt/homebrew/opt/php@8.3/bin/php -l templates/layout/default.php` : OK.
+- `/opt/homebrew/opt/php@8.3/bin/php vendor/bin/phpunit tests/TestCase/Controller/CapacityControllerTest.php` : OK, 1 test, 3 assertions.
+
+Etat global apres re-analyse : boucle a poursuivre. Les corrections de `081d6b3` sont confirmees et utiles, mais le MVP reste incomplet cote UI/UX : les vues projet, charges, service/departement/societe et les formulaires metier critiques ne sont pas encore au niveau attendu.
 
 ## Etat general
 
