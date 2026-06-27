@@ -1450,6 +1450,178 @@ role/equipe reste absente, et que les vues metier detaillees
 Service/Departement/Societe avec consolidations et libelles finalises restent
 ouvertes.
 
+### Iteration 8 - re-analyse apres e66e6aa et 72190fb
+
+Cette re-analyse reprend l'etat de la branche `codex/mvp-ui-ux-loop` apres :
+
+- `e66e6aa` (`Add employee allocation diagnostics`)
+- `72190fb` (`Update MVP UI UX report after employee diagnostics`)
+
+Elle confirme que `72190fb` a documente la correction Salaries sans modifier
+le code applicatif. La presente re-analyse ne modifie que ce rapport et ne
+necessite aucun SQL.
+
+#### Correction diagnostics Salaries confirmee
+
+La correction de `e66e6aa` est confirmee par inspection de
+`src/Controller/EmployeesController.php`, `templates/Employees/index.php` et
+`tests/TestCase/Controller/EmployeesControllerTest.php`.
+
+Fait et branche :
+
+- `EmployeesController::index` construit des diagnostics serveur avec
+  `buildEmployeeDiagnostics` et les transmet a la vue Salaries.
+- Les diagnostics couvrent l'occupation totale d'un salarie par mois et la
+  repartition des roles d'une affectation equipe/mois.
+- Les periodes actives des affectations equipe et role sont prises en compte.
+- La grille affiche les diagnostics dans les cellules mensuelles, dans la
+  synthese du salarie et dans la colonne `Etat`.
+- Les cellules concernees prennent la classe `orbit-diagnostic-error`, donc
+  l'erreur est visible sans ouvrir un ecran technique.
+- `Employees::updateRoleAllocation` renvoie les diagnostics recalcules apres
+  autosave, et le JavaScript de la grille recalcule ensuite totaux, notes de
+  cellule, statuts de ligne et synthese salarie.
+- Les tests couvrent l'affichage initial des diagnostics et le retour JSON de
+  diagnostics apres `PATCH /employees/update-role-allocation`.
+
+Conclusion : l'ecart "validations Salaries invisibles" est fortement reduit.
+Pour un pilote, l'utilisateur voit maintenant les deux erreurs les plus
+importantes du tableur Salaries : occupation totale superieure a 100 % et
+repartition des roles differente de 100 %.
+
+#### Actions et parcours encore insuffisants
+
+Le MVP n'est toutefois pas encore defendable comme complet.
+
+Salaries :
+
+- `+ ajouter un role` ouvre toujours `EmployeeRoleAssignments::add`.
+  Le contexte est pre-rempli, mais l'utilisateur quitte le tableur pour un
+  formulaire CRUD en anglais avec `created_at`, `updated_at` et `Submit`.
+- `+ ajouter a une equipe` ouvre toujours `EmployeeTeamAssignments::add`,
+  avec la meme rupture de parcours et les memes champs techniques visibles.
+- `Gerer les roles` et `Gerer les equipes` restent des liens vers les index
+  `Roles::index` et `Teams::index`, pas des modales ou panneaux contextuels
+  comme demande dans `docs/ecrans.md`.
+- L'occupation equipe (`occupation_percent`) est diagnostiquee mais pas
+  editable inline. L'utilisateur peut voir une occupation > 100 %, mais ne peut
+  pas la corriger depuis la cellule qui porte le probleme.
+- La suppression de ligne role/equipe n'est pas exposee dans la grille. Le
+  ruban permet de supprimer un salarie selectionne, mais pas de retirer un role
+  ou une affectation equipe depuis le tableur.
+
+Capacite :
+
+- `CapacityController::index` applique maintenant les filtres `department_id`
+  et `service_id`.
+- `templates/Capacity/index.php` affiche le perimetre actif et propose un
+  drill-down par cellule vers projet, version, activite et charge.
+- `Services/index.php` et `Departments/index.php` exposent des liens vers la
+  capacite filtree.
+- La vue reste toutefois une matrice technique equipe/role/mois. Elle ne
+  remplace pas encore une vue Service ou Departement complete avec synthese,
+  priorisation des ecarts et actions de correction dans un meme parcours.
+
+Projet et planning :
+
+- `Projects/view.php` donne un cockpit de versions plus lisible : version de
+  travail, publication avec commentaire, suppression de draft, et etats
+  published/archived marques comme lecture seule.
+- `ProjectVersions/view.php` contient une grille de charges mensuelles avec
+  autosave et lecture seule sur les versions non modifiables.
+- Le parcours reste encore fragmente : cockpit projet, fiche version, quick
+  add activite/jalon, tables activites/jalons, puis liens vers fiches detail.
+  L'arbre d'activites n'est pas encore l'espace de travail principal.
+- Les libelles visibles restent mixtes : `Edit`, `Archive`, `Delete`,
+  `Project scope`, `Quick add`, `Monthly role loads`, `View`, `New Service`,
+  `New Department`, `Draft`, `Active`, `Archived`, etc.
+
+Service, Departement, Societe :
+
+- Les index Service et Departement sont plus metier qu'au depart, avec
+  compteurs, responsables et liens vers projets/capacite.
+- Ils restent des index enrichis, pas des cockpits de diagnostic regroupant
+  projets, capacite, charges, ecarts et causes dans le meme flux.
+- Les compteurs restent simples et ne prouvent pas encore une consolidation
+  complete sur toute la hierarchie.
+- La vue Societe progresse via `Projects::index?scope=society`, mais elle
+  garde une table projet classique et des libelles anglais.
+
+#### Priorites restantes reevaluees
+
+Priorite 1 - garder l'utilisateur dans la grille Salaries :
+
+- Remplacer les formulaires `EmployeeRoleAssignments::add` et
+  `EmployeeTeamAssignments::add` par des formulaires metier contextualises au
+  minimum, ou idealement par des panneaux/modales depuis la grille.
+- Masquer `created_at` et `updated_at`, franciser les libelles, revenir vers
+  `Employees::index` apres creation, et conserver le contexte salarie/equipe.
+- C'est la prochaine correction la plus utile, car elle ferme une rupture UX
+  visible dans le parcours pilote Salaries.
+
+Priorite 2 - corriger directement les diagnostics Salaries :
+
+- Ajouter l'edition inline de `occupation_percent` avec autosave serveur.
+- Recalculer les diagnostics apres cette sauvegarde, comme pour
+  `allocation_percent`.
+
+Priorite 3 - suppression de lignes role/equipe :
+
+- Ajouter des actions visibles de suppression role/equipe dans le tableur,
+  avec confirmation et recalcul des diagnostics.
+
+Priorite 4 - cockpit Service ou Departement :
+
+- Construire une vraie vue detaillee de diagnostic par perimetre, en reutilisant
+  les filtres capacite et le drill-down deja branches.
+
+Priorite 5 - harmonisation UI :
+
+- Franciser les libelles visibles restants et remplacer les actions CRUD
+  generiques par des verbes metier dans les parcours MVP.
+
+#### Verification executee pour cette re-analyse
+
+Inspection realisee :
+
+- `docs/rapport-mvp-ui-ux.md`
+- `docs/mvp.md`
+- `docs/ecrans.md`
+- `templates/Employees/index.php`
+- `src/Controller/EmployeesController.php`
+- `tests/TestCase/Controller/EmployeesControllerTest.php`
+- `templates/EmployeeTeamAssignments/add.php`
+- `templates/EmployeeRoleAssignments/add.php`
+- `templates/layout/default.php`
+- `templates/Capacity/index.php`
+- `src/Controller/CapacityController.php`
+- `templates/Services/index.php`
+- `templates/Departments/index.php`
+- `templates/Projects/index.php`
+- `templates/Projects/view.php`
+- `templates/ProjectVersions/view.php`
+
+Verification executee apres mise a jour de ce rapport :
+
+- `/opt/homebrew/opt/php@8.3/bin/php vendor/bin/phpunit tests/TestCase/Controller/EmployeesControllerTest.php` : lance PHP 8.3.21, mais la verification locale echoue car la datasource `test` contient deja des lignes de fixtures avec cles primaires existantes (`users.id = 1`). Le test ne prouve donc pas un vert dans cet environnement sans nettoyage de la base de test.
+- `/opt/homebrew/opt/php@8.3/bin/php vendor/bin/phpunit tests/TestCase/Controller/CapacityControllerTest.php` : meme blocage de datasource `test` deja peuplee, avec doublon de cle primaire sur `users.id = 1`.
+- `git diff --check` : OK.
+
+Aucun SQL n'est necessaire : la re-analyse ne modifie que la documentation et
+les changements inspectes reutilisent la structure existante.
+
+Etat global apres re-analyse : boucle a poursuivre. Les diagnostics Salaries
+de `e66e6aa` sont confirmes, mais `tout est OK` n'est pas defendable tant que
+les actions roles/equipes sortent encore du flux tableur, que l'occupation
+equipe n'est pas editable inline, que la suppression de lignes role/equipe
+reste absente et que les vues Service/Departement/Societe ne sont pas encore
+des cockpits de diagnostic complets.
+
+Prochaine correction recommandee : traiter le flux role/equipe Salaries en
+priorite, au minimum en remplaçant les formulaires d'ajout par des formulaires
+metier contextualises qui masquent les champs techniques, francisent les
+libelles et reviennent directement a la grille Salaries apres sauvegarde.
+
 ## Etat general
 
 Le projet dispose deja d'un socle technique solide et d'une intention produit claire. Les entites principales du MVP sont presentes dans le code : organisation, salaries, roles, projets, versions, activites, charges, jalons, rapports de publication et droits utilisateurs.
