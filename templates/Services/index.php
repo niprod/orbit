@@ -54,6 +54,7 @@
                     <td><?= $this->Number->format($projectCounts[$serviceId] ?? 0) ?></td>
                     <td class="actions">
                         <?= $this->Html->link(__('Vue service'), ['action' => 'view', $service->id]) ?>
+                        <?= $this->Html->link(__('Capacité'), ['controller' => 'Capacity', 'action' => 'index', '?' => ['service_id' => $service->id]]) ?>
                         <?= $this->Html->link(__('Projets'), ['controller' => 'Projects', 'action' => 'index', '?' => ['service_id' => $service->id]]) ?>
                         <?= $this->Html->link(__('Edit'), ['action' => 'edit', $service->id]) ?>
                         <?= $this->Form->postLink(
