@@ -596,6 +596,16 @@ textarea {
     color: var(--orbit-danger);
 }
 
+.orbit-danger-action,
+.orbit-danger-action:hover {
+    border-color: var(--orbit-danger);
+    color: var(--orbit-danger);
+}
+
+.orbit-danger-action:hover {
+    background: var(--orbit-danger-bg);
+}
+
 .orbit-hidden-form {
     display: none;
 }
@@ -616,6 +626,165 @@ textarea {
     margin: 0;
     color: var(--orbit-muted);
     font-size: 12px;
+}
+
+.orbit-version-cockpit {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    gap: 12px;
+}
+
+.orbit-version-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 250px;
+    gap: 14px;
+    min-width: 0;
+    border: 1px solid var(--orbit-border);
+    border-left: 4px solid var(--orbit-accent);
+    border-radius: 6px;
+    background: #ffffff;
+    padding: 14px;
+    box-shadow: var(--orbit-shadow);
+}
+
+.orbit-version-card.is-readonly {
+    border-left-color: var(--orbit-border-strong);
+    background: #fbfcfe;
+}
+
+.orbit-version-card-archived {
+    opacity: 0.92;
+}
+
+.orbit-version-card-title {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 8px;
+}
+
+.orbit-version-card-title h5 {
+    margin: 0;
+    font-size: 16px;
+    line-height: 1.25;
+}
+
+.orbit-version-card-main p {
+    margin: 0 0 12px;
+    color: var(--orbit-muted);
+    line-height: 1.35;
+}
+
+.orbit-version-status-draft {
+    border-color: #bfdbfe;
+    background: var(--orbit-info-bg);
+    color: var(--orbit-accent-dark);
+}
+
+.orbit-version-status-published {
+    border-color: #bbf7d0;
+    background: var(--orbit-success-bg);
+    color: #166534;
+}
+
+.orbit-version-status-archived {
+    border-color: var(--orbit-border-strong);
+    background: var(--orbit-surface-muted);
+    color: var(--orbit-muted);
+}
+
+.orbit-version-metrics {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+    margin: 0 0 12px;
+}
+
+.orbit-version-metrics div {
+    min-width: 0;
+    border: 1px solid var(--orbit-border);
+    border-radius: 6px;
+    background: var(--orbit-surface-muted);
+    padding: 8px;
+}
+
+.orbit-version-metrics dt {
+    margin: 0 0 4px;
+    color: var(--orbit-muted);
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.orbit-version-metrics dd {
+    margin: 0;
+    color: var(--orbit-text);
+    font-size: 18px;
+    font-weight: 700;
+}
+
+.orbit-version-meta {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    color: var(--orbit-muted);
+    font-size: 12px;
+}
+
+.orbit-readonly-label {
+    display: inline-flex;
+    align-items: center;
+    min-height: 24px;
+    border: 1px solid var(--orbit-border);
+    border-radius: 4px;
+    background: var(--orbit-surface-muted);
+    color: var(--orbit-muted);
+    padding: 3px 8px;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.orbit-version-card-actions {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+}
+
+.orbit-version-card-actions .button,
+.orbit-version-card-actions button {
+    width: 100%;
+    text-align: center;
+}
+
+.orbit-version-publish-form {
+    display: grid;
+    gap: 8px;
+    margin: 0;
+}
+
+.orbit-version-publish-form textarea {
+    width: 100%;
+    min-height: 58px;
+    resize: vertical;
+}
+
+.orbit-version-publish-form label {
+    margin-bottom: 3px;
+    color: var(--orbit-muted);
+    font-size: 12px;
+    font-weight: 700;
+}
+
+@media (max-width: 900px) {
+    .orbit-version-card {
+        grid-template-columns: 1fr;
+    }
+
+    .orbit-version-metrics {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
 }
 
 .orbit-version-load-grid-shell {

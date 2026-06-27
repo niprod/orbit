@@ -79,7 +79,30 @@ class ProjectsController extends AppController
         $publishedVersion = null;
         $draftVersions = [];
         $archivedVersions = [];
+        $versionMetrics = [];
         foreach ($project->project_versions ?? [] as $version) {
+            $activityCount = count($version->activities ?? []);
+            $leafActivityCount = 0;
+            $loadCount = 0;
+            $parentActivityIds = [];
+            foreach ($version->activities ?? [] as $activity) {
+                if ($activity->parent_activity_id !== null) {
+                    $parentActivityIds[(int)$activity->parent_activity_id] = true;
+                }
+                $loadCount += count($activity->activity_role_loads ?? []);
+            }
+            foreach ($version->activities ?? [] as $activity) {
+                if (!isset($parentActivityIds[(int)$activity->id])) {
+                    $leafActivityCount++;
+                }
+            }
+            $versionMetrics[(int)$version->id] = [
+                'activities' => $activityCount,
+                'leaf_activities' => $leafActivityCount,
+                'milestones' => count($version->milestones ?? []),
+                'loads' => $loadCount,
+                'reports' => count($version->publication_reports ?? []),
+            ];
             if ($version->status === 'published' && $publishedVersion === null) {
                 $publishedVersion = $version;
                 continue;
@@ -103,6 +126,7 @@ class ProjectsController extends AppController
             'archivedVersions',
             'projectVersions',
             'canManageProject',
+            'versionMetrics',
         ));
 
         return null;
@@ -236,9 +260,11 @@ class ProjectsController extends AppController
             return $this->redirect(['action' => 'view', $project->id]);
         }
 
+        $comment = trim((string)$this->request->getData('comment'));
+
         $connection = $this->Projects->getConnection();
         try {
-            $connection->transactional(function () use ($project, $version): void {
+            $connection->transactional(function () use ($project, $version, $comment): void {
                 $currentPublished = $this->Projects->ProjectVersions->find()
                     ->where(['project_id' => $project->id, 'status' => 'published'])
                     ->all();
@@ -265,7 +291,7 @@ class ProjectsController extends AppController
                         count($version->activities ?? []),
                         count($version->milestones ?? []),
                     ),
-                    'comment' => null,
+                    'comment' => $comment !== '' ? $comment : null,
                 ]);
                 $report = $this->Projects->PublicationReports->saveOrFail($report);
 
@@ -286,6 +312,64 @@ class ProjectsController extends AppController
                 }
             });
             $this->Flash->success(__('The version has been published.'));
+        } catch (RuntimeException $exception) {
+            $this->Flash->error($exception->getMessage());
+        }
+
+        return $this->redirect(['action' => 'view', $project->id]);
+    }
+
+    public function deleteDraftVersion($projectId = null, $versionId = null): Response
+    {
+        $this->request->allowMethod(['post', 'delete']);
+
+        $project = $this->Projects->get($projectId);
+        if ($response = $this->projectManageDeniedResponse($project)) {
+            return $response;
+        }
+
+        $version = $this->Projects->ProjectVersions->get($versionId);
+        if ((int)$version->project_id !== (int)$project->id) {
+            $this->Flash->error(__('The selected version does not belong to this project.'));
+
+            return $this->redirect(['action' => 'view', $project->id]);
+        }
+
+        if ($version->status !== 'draft') {
+            $this->Flash->error(__('Only a draft version can be deleted from the project cockpit.'));
+
+            return $this->redirect(['action' => 'view', $project->id]);
+        }
+
+        $connection = $this->Projects->getConnection();
+        try {
+            $connection->transactional(function () use ($version): void {
+                $activities = $this->Projects->ProjectVersions->Activities;
+                $milestones = $this->Projects->ProjectVersions->Milestones;
+                $milestoneIds = $milestones->find()
+                    ->select(['id'])
+                    ->where(['project_version_id' => $version->id])
+                    ->all()
+                    ->extract('id')
+                    ->toList();
+
+                if ($milestoneIds !== []) {
+                    $milestones->updateAll(
+                        ['linked_program_milestone_id' => null],
+                        ['linked_program_milestone_id IN' => $milestoneIds]
+                    );
+                }
+                $milestones->deleteAll(['project_version_id' => $version->id]);
+
+                $activities->updateAll(
+                    ['parent_activity_id' => null],
+                    ['project_version_id' => $version->id]
+                );
+                $activities->deleteAll(['project_version_id' => $version->id]);
+
+                $this->Projects->ProjectVersions->deleteOrFail($version);
+            });
+            $this->Flash->success(__('The draft version has been deleted.'));
         } catch (RuntimeException $exception) {
             $this->Flash->error($exception->getMessage());
         }

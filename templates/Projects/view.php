@@ -7,14 +7,30 @@
  * @var array<int, \App\Model\Entity\ProjectVersion> $archivedVersions
  * @var \Cake\Collection\CollectionInterface $projectVersions
  * @var bool $canManageProject
+ * @var array<int, array<string, int>> $versionMetrics
  */
+$versionStatusLabels = [
+    'draft' => __('Travail'),
+    'published' => __('Publiée'),
+    'archived' => __('Archivée'),
+];
+$versionStatusHints = [
+    'draft' => __('Version de travail modifiable : activités, jalons et charges peuvent être préparés avant publication.'),
+    'published' => __('Version publiée en lecture seule : elle sert de planning public pour le projet.'),
+    'archived' => __('Version archivée en lecture seule : conservée pour historique.'),
+];
+$projectStatusLabels = [
+    'draft' => __('Brouillon'),
+    'active' => __('Actif'),
+    'archived' => __('Archivé'),
+];
 ?>
 <div class="projects view content">
     <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:16px; margin-bottom:18px;">
         <div>
             <h3 style="margin-bottom:4px;"><?= h($project->name) ?></h3>
             <p style="margin:0; color:#667085;">
-                <?= h($project->code) ?> · <?= h($project->organization_level) ?> · <?= h($project->status) ?>
+                <?= h($project->code) ?> · <?= h($project->organization_level) ?> · <?= h($projectStatusLabels[$project->status] ?? $project->status) ?>
             </p>
         </div>
         <?php if ($canManageProject): ?>
@@ -35,7 +51,7 @@
     </div>
 
     <div style="display:grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap:12px; margin-bottom:20px;">
-        <div class="card"><strong><?= h($project->status) ?></strong><div><?= __('Project status') ?></div></div>
+        <div class="card"><strong><?= h($projectStatusLabels[$project->status] ?? $project->status) ?></strong><div><?= __('Project status') ?></div></div>
         <div class="card"><strong><?= $publishedVersion ? h($publishedVersion->name) : __('None') ?></strong><div><?= __('Published version') ?></div></div>
         <div class="card"><strong><?= count($draftVersions) ?></strong><div><?= __('Draft versions') ?></div></div>
         <div class="card"><strong><?= count($archivedVersions) ?></strong><div><?= __('Archived versions') ?></div></div>
@@ -75,42 +91,111 @@
     </section>
 
     <section style="margin-bottom:24px;">
-        <h4><?= __('Versions') ?></h4>
-        <div class="table-responsive">
-            <table>
-                <thead>
-                    <tr>
-                        <th><?= __('Name') ?></th>
-                        <th><?= __('Status') ?></th>
-                        <th><?= __('Published at') ?></th>
-                        <th><?= __('Activities') ?></th>
-                        <th><?= __('Milestones') ?></th>
-                        <th class="actions"><?= __('Actions') ?></th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <?php foreach ($project->project_versions ?? [] as $version): ?>
-                    <tr>
-                        <td><?= h($version->name) ?></td>
-                        <td><?= h($version->status) ?></td>
-                        <td><?= $version->published_at ? h($version->published_at->format('d/m/Y H:i')) : __('-') ?></td>
-                        <td><?= h((string)count($version->activities ?? [])) ?></td>
-                        <td><?= h((string)count($version->milestones ?? [])) ?></td>
-                        <td class="actions">
-                            <?= $this->Html->link(__('View'), ['controller' => 'ProjectVersions', 'action' => 'view', $version->id]) ?>
-                            <?php if ($canManageProject && $version->status === 'draft'): ?>
-                                <?= $this->Form->postLink(
-                                    __('Publish'),
-                                    ['action' => 'publishVersion', $project->id, $version->id],
-                                    ['confirm' => __('Publish version {0}?', $version->name)]
-                                ) ?>
-                            <?php endif; ?>
-                        </td>
-                    </tr>
-                    <?php endforeach; ?>
-                </tbody>
-            </table>
+        <div class="orbit-section-heading">
+            <div>
+                <h4><?= __('Planning cockpit') ?></h4>
+                <p><?= __('Ouvrez une version pour travailler dans le même espace sur les activités, jalons et charges mensuelles.') ?></p>
+            </div>
+            <span class="orbit-pill"><?= __('Archived versions visible') ?></span>
         </div>
+        <?php if (($project->project_versions ?? []) === []): ?>
+            <p><?= __('No planning version yet.') ?></p>
+        <?php else: ?>
+            <div class="orbit-version-cockpit">
+                <?php foreach ($project->project_versions ?? [] as $version): ?>
+                    <?php
+                    $metrics = $versionMetrics[(int)$version->id] ?? [
+                        'activities' => 0,
+                        'leaf_activities' => 0,
+                        'milestones' => 0,
+                        'loads' => 0,
+                        'reports' => 0,
+                    ];
+                    $status = (string)$version->status;
+                    $isDraft = $status === 'draft';
+                    $isPublished = $status === 'published';
+                    $isArchived = $status === 'archived';
+                    $cardClasses = ['orbit-version-card', 'orbit-version-card-' . $status];
+                    if (!$isDraft) {
+                        $cardClasses[] = 'is-readonly';
+                    }
+                    ?>
+                    <article class="<?= h(implode(' ', $cardClasses)) ?>">
+                        <div class="orbit-version-card-main">
+                            <div class="orbit-version-card-title">
+                                <h5><?= h($version->name) ?></h5>
+                                <span class="orbit-pill orbit-version-status orbit-version-status-<?= h($status) ?>">
+                                    <?= h($versionStatusLabels[$status] ?? $status) ?>
+                                </span>
+                            </div>
+                            <p><?= h($versionStatusHints[$status] ?? '') ?></p>
+                            <dl class="orbit-version-metrics">
+                                <div>
+                                    <dt><?= __('Activities') ?></dt>
+                                    <dd><?= h((string)$metrics['activities']) ?></dd>
+                                </div>
+                                <div>
+                                    <dt><?= __('Leaf activities') ?></dt>
+                                    <dd><?= h((string)$metrics['leaf_activities']) ?></dd>
+                                </div>
+                                <div>
+                                    <dt><?= __('Milestones') ?></dt>
+                                    <dd><?= h((string)$metrics['milestones']) ?></dd>
+                                </div>
+                                <div>
+                                    <dt><?= __('Loads') ?></dt>
+                                    <dd><?= h((string)$metrics['loads']) ?></dd>
+                                </div>
+                            </dl>
+                            <div class="orbit-version-meta">
+                                <?php if ($version->published_at): ?>
+                                    <span><?= __('Published at') ?> <?= h($version->published_at->format('d/m/Y H:i')) ?></span>
+                                <?php endif; ?>
+                                <?php if ($metrics['reports'] > 0): ?>
+                                    <span><?= __('Reports') ?>: <?= h((string)$metrics['reports']) ?></span>
+                                <?php endif; ?>
+                                <?php if ($isPublished || $isArchived): ?>
+                                    <span class="orbit-readonly-label"><?= __('Read-only planning') ?></span>
+                                <?php endif; ?>
+                            </div>
+                        </div>
+                        <div class="orbit-version-card-actions">
+                            <?= $this->Html->link(
+                                __('Ouvrir planning activités, jalons et charges'),
+                                ['controller' => 'ProjectVersions', 'action' => 'view', $version->id],
+                                ['class' => 'button']
+                            ) ?>
+                            <?php if ($canManageProject && $isDraft): ?>
+                                <?= $this->Form->create(null, [
+                                    'url' => ['action' => 'publishVersion', $project->id, $version->id],
+                                    'class' => 'orbit-version-publish-form',
+                                    'onsubmit' => 'return confirm(' . json_encode(__('Publish version {0}? The current published version will be archived.', $version->name)) . ')',
+                                ]) ?>
+                                <?= $this->Form->control('comment', [
+                                    'label' => __('Publication comment'),
+                                    'type' => 'textarea',
+                                    'rows' => 2,
+                                    'required' => false,
+                                    'placeholder' => __('Optional comment stored in the publication report'),
+                                ]) ?>
+                                <?= $this->Form->button(__('Publish with report')) ?>
+                                <?= $this->Form->end() ?>
+                                <?= $this->Form->postLink(
+                                    __('Delete draft'),
+                                    ['action' => 'deleteDraftVersion', $project->id, $version->id],
+                                    [
+                                        'class' => 'button button-outline orbit-danger-action',
+                                        'confirm' => __('Delete draft version {0} and all its activities, milestones and loads?', $version->name),
+                                    ]
+                                ) ?>
+                            <?php elseif ($isPublished || $isArchived): ?>
+                                <span class="orbit-readonly-label"><?= __('Publication and deletion disabled') ?></span>
+                            <?php endif; ?>
+                        </div>
+                    </article>
+                <?php endforeach; ?>
+            </div>
+        <?php endif; ?>
     </section>
 
     <section style="margin-bottom:24px;">
