@@ -349,6 +349,53 @@ Verification executee apres mise a jour de ce rapport :
 
 Etat global apres re-analyse : boucle a poursuivre. La grille de charges apporte une preuve concrete de progression, mais `tout est OK` n'est pas defendable : vue projet complete, formulaire projet, Service/Departement/Societe, validation salaries, placeholders ruban, onglet Societe, drill-down capacite, suppression de version draft et commentaire de publication restent a traiter. Aucun SQL n'est attendu pour cette tranche de documentation.
 
+### Iteration 3 - commit `07506d9`
+
+La troisieme boucle de correction a ete commitee sur la branche
+`codex/mvp-ui-ux-loop` avec le commit `07506d9` (`Improve project planning cockpit`).
+
+Fichiers applicatifs modifies par cette iteration :
+
+- `src/Controller/ProjectsController.php`
+- `templates/Projects/view.php`
+- `webroot/css/orbit.css`
+
+Corrections constatees apres inspection :
+
+- Le cockpit projet est plus metier : les versions ne sont plus seulement listees dans une table, elles sont presentees comme des cartes de planning avec statut, indicateurs et actions principales.
+- L'acces au planning activites, jalons et charges est plus direct depuis `templates/Projects/view.php` via l'action `Ouvrir planning activites, jalons et charges`, qui renvoie vers la fiche version enrichie par l'iteration 2.
+- Le formulaire de publication d'une version draft expose maintenant un champ `Publication comment`; `ProjectsController::publishVersion` enregistre ce commentaire dans le rapport de publication quand il est renseigne.
+- La suppression d'une version de travail est maintenant exposee dans le cockpit projet via `Delete draft`, limitee aux versions `draft` et confirmee avant suppression.
+- `ProjectsController::deleteDraftVersion` supprime transactionnellement les jalons, detache les liens de jalons concernes, detache les activites parentes de la version, supprime les activites puis la version draft.
+- Les versions `published` et `archived` signalent mieux leur lecture seule : libelles de statut, texte d'aide, classe `is-readonly`, label `Read-only planning` et message `Publication and deletion disabled`.
+- Les styles ajoutes dans `webroot/css/orbit.css` rendent ce cockpit plus lisible : cartes de version, metriques, statuts, actions, zone de publication et action dangereuse de suppression.
+
+Ecarts mis a jour :
+
+- L'ecart "commentaire de publication non expose" est corrige.
+- L'ecart "suppression de version draft non exposee" est corrige cote cockpit projet.
+- L'ecart "lecture seule published/archived insuffisamment marquee" est partiellement corrige : le cockpit projet le signale clairement, mais la coherence doit rester verifiee dans les autres vues.
+- L'ecart "vue projet trop CRUD" est partiellement corrige : le cockpit projet presente mieux les versions et leurs actions metier, mais l'edition detaillee reste dans la fiche version.
+
+Limites a conserver dans le suivi :
+
+- L'edition detaillee des activites, jalons et charges reste dans `templates/ProjectVersions/view.php`; le cockpit projet facilite l'acces mais ne remplace pas encore une vue projet complete et continue.
+- Le formulaire projet `add/edit` reste trop CRUD : niveau, parent, perimetre, programme, saut de niveau et statut ne sont pas encore guides comme un parcours metier.
+- Les vues Service, Departement et Societe restent ouvertes : elles ne fournissent pas encore les syntheses metier attendues avec projets, charges, capacites, ecarts et drill-down.
+- Les validations Salaries restent incompletes, notamment les controles globaux d'occupation et de repartition par salarie, equipe, role et mois.
+- L'onglet Societe et les placeholders du ruban restent a verifier/corriger : le scope societe n'est pas encore prouve comme parcours metier complet.
+- La vue capacite n'offre toujours pas de drill-down direct vers les projets, activites ou charges responsables.
+
+Verification de cette iteration :
+
+- `/opt/homebrew/opt/php@8.3/bin/php -l src/Controller/ProjectsController.php` : OK.
+- `/opt/homebrew/opt/php@8.3/bin/php -l templates/Projects/view.php` : OK.
+- `/opt/homebrew/opt/php@8.3/bin/php -l templates/ProjectVersions/view.php` : OK.
+- `/opt/homebrew/opt/php@8.3/bin/php vendor/bin/phpunit tests/TestCase/Controller/CapacityControllerTest.php` : OK.
+- `git diff --check` : OK.
+
+Aucun SQL n'est necessaire pour cette iteration : les changements inspectes concernent le controleur projet, la vue cockpit projet et les styles. Etat global : boucle a poursuivre sauf preuve contraire. Le commit `07506d9` ameliore nettement le cockpit planning projet, mais ne ferme pas encore les ecarts MVP sur la vue projet integree, les formulaires projet, les vues Service/Departement/Societe, les validations Salaries, l'onglet Societe/placeholders et le drill-down capacite.
+
 ## Etat general
 
 Le projet dispose deja d'un socle technique solide et d'une intention produit claire. Les entites principales du MVP sont presentes dans le code : organisation, salaries, roles, projets, versions, activites, charges, jalons, rapports de publication et droits utilisateurs.
@@ -582,7 +629,7 @@ Il manque :
 - l'arbre d'activites visible directement
 - l'integration complete charges / activites / jalons dans un meme espace de travail projet
 - une navigation claire entre projet, version, activite et sous-activite
-- une lecture claire des versions publiees et archivees en lecture seule
+- une lecture claire et coherente des versions publiees et archivees en lecture seule dans toutes les vues, meme si le cockpit projet le signale maintenant mieux
 - une vraie vue de planning projet orientee metier
 
 ### Saisie des charges partiellement corrigee
