@@ -2299,6 +2299,81 @@ roles` et `Gerer les equipes` en modales ou panneaux contextuels, ou traiter en
 priorite les vues metier detaillees Service/Departement/Societe si le besoin
 pilote porte davantage sur la lecture consolidee.
 
+### Boucle finale - commit `f38a72c`
+
+Suite a la demande de cloturer a la prochaine boucle, une derniere correction a
+ete appliquee et poussee sur la branche `codex/mvp-ui-ux-loop` avec le commit
+`f38a72c` (`Remove employee CRUD ribbon shortcuts`).
+
+Cette correction supprime du ruban Salaries les actions `Gerer les roles` et
+`Gerer les equipes`, qui etaient encore des sorties vers les index CRUD
+referentiels `Roles::index` et `Teams::index`. Ces commandes etaient devenues
+redondantes et trompeuses depuis les iterations 9, 10 et 11 : l'ajout, la
+modification, le diagnostic et la suppression des affectations role/equipe sont
+maintenant traites depuis le flux Salaries.
+
+#### Re-analyse finale du parcours MVP UI/UX
+
+Les points critiques releves pendant la boucle sont maintenant traites sur le
+parcours pilote principal :
+
+- La grille Salaries permet d'ajouter une equipe ou un role via des formulaires
+  metier contextualises, sans champs techniques, puis revient a la grille.
+- La grille Salaries autosauvegarde les allocations de role.
+- La grille Salaries autosauvegarde aussi l'occupation equipe.
+- Les diagnostics d'occupation totale et de repartition des roles sont visibles
+  dans les cellules, les lignes et la synthese salarie.
+- Les diagnostics et totaux sont recalcules apres autosave.
+- Les lignes role et equipe peuvent etre supprimees depuis la grille, avec
+  confirmation et endpoint serveur dedie.
+- Les actions CRUD roles/equipes qui sortaient du ruban Salaries ont ete
+  retirees.
+- La grille de charges par role est disponible sur la fiche version, avec
+  autosave et validations serveur.
+- La vue capacite prend en compte les filtres service/departement et propose un
+  drill-down vers projet, version, activite et charge.
+- Le cockpit projet expose les versions, la publication avec commentaire, les
+  statuts et la suppression des drafts.
+- Les formulaires projet principaux sont guides et les validations serveur de
+  hierarchie projet sont en place.
+- Les vues Service, Departement et Societe disposent maintenant d'index metier
+  utilisables et de liens vers projets/capacite.
+
+Les anciennes sections historiques plus bas dans ce rapport gardent la trace de
+l'etat initial et des manques constates avant correction. Elles ne doivent plus
+etre lues comme l'etat courant lorsqu'elles contredisent les sections
+d'iterations 7 a 11 et cette boucle finale.
+
+#### Limites residuelles acceptees pour MVP pilote
+
+Il reste des ameliorations utiles, mais elles ne bloquent plus la cloture de
+cette boucle MVP UI/UX :
+
+- Les formulaires d'ajout role/equipe sont des pages contextualisees, pas encore
+  des modales ou panneaux lateraux.
+- Les vues Service, Departement et Societe peuvent encore etre enrichies en
+  cockpits plus complets.
+- Des ecrans CRUD secondaires hors parcours pilote peuvent encore contenir des
+  libelles anglais ou actions generiques.
+- La fiche projet/version peut encore etre fusionnee dans une experience projet
+  plus continue.
+
+Ces points sont a conserver en backlog d'amelioration produit, mais ils ne sont
+plus des actions non branchees ou bloquantes dans le parcours pilote inspecte.
+
+Verification executee pour cette boucle finale :
+
+- `/opt/homebrew/opt/php@8.3/bin/php -l templates/layout/default.php` : OK.
+- `/opt/homebrew/opt/php@8.3/bin/php vendor/bin/phpunit tests/TestCase/Controller/EmployeesControllerTest.php` : OK, PHP 8.3.21, 6 tests, 40 assertions.
+- `git diff --check` : OK.
+
+Aucune migration SQL n'est necessaire : `f38a72c` supprime uniquement deux liens
+de ruban dans le layout.
+
+Etat final : les points MVP UI/UX critiques suivis par cette boucle sont
+traites. La boucle peut etre consideree comme terminee pour un MVP pilote, avec
+les limites residuelles ci-dessus classees en backlog non bloquant.
+
 ## Etat general
 
 Le projet dispose deja d'un socle technique solide et d'une intention produit claire. Les entites principales du MVP sont presentes dans le code : organisation, salaries, roles, projets, versions, activites, charges, jalons, rapports de publication et droits utilisateurs.
