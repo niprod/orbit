@@ -188,6 +188,167 @@ Verification de cette iteration :
 
 Aucun SQL n'est necessaire pour cette iteration de documentation. Etat global : boucle a poursuivre. Le commit `9d323c1` corrige un ecart important sur la saisie des charges, mais le MVP UI/UX n'est pas encore complet.
 
+### Iteration 2 - Re-analyse UI/UX apres 9d323c1 et 68f2b2a
+
+Cette re-analyse reprend l'etat du projet apres :
+
+- `9d323c1` (`Add project version load grid autosave`)
+- `68f2b2a` (`Update MVP UI UX report after load grid`)
+
+Elle confirme que `68f2b2a` a mis a jour la documentation apres la grille de charges, sans modifier le code applicatif. La presente re-analyse n'a pas modifie de code applicatif et ne requiert aucun SQL.
+
+#### Ce que la grille de charges corrige vraiment
+
+La correction de `9d323c1` est confirmee par inspection de `templates/ProjectVersions/view.php`, `src/Controller/ProjectVersionsController.php` et `src/Controller/ActivityRoleLoadsController.php`.
+
+Fait et branche :
+
+- `templates/ProjectVersions/view.php` affiche une grille `Monthly role loads` sur la fiche version.
+- La grille est construite par activite feuille, role et mois.
+- Les cellules sont editables uniquement quand la version est `draft` et quand l'utilisateur peut gerer le projet.
+- Les versions publiees, archivees ou non gerables affichent les charges en lecture seule.
+- Les mois hors periode d'activite ne sont pas editables dans l'interface.
+- Les charges existantes hors periode restent visibles et sont marquees en erreur.
+- L'edition de cellule appelle `ActivityRoleLoads::autosave` en `PATCH`.
+- `ActivityRoleLoads::autosave` valide l'activite, le role, le mois `YYYY-MM`, la valeur positive, le droit de gestion projet, le statut `draft`, l'activite feuille et la couverture du mois par les dates de l'activite.
+- La sauvegarde cree ou met a jour la charge mensuelle pour le couple activite/role/mois.
+- La cellule affiche les etats `saving`, `saved` et `error` avec un message de statut.
+
+Ce point corrige donc un ecart majeur du rapport precedent : la saisie des charges par role n'est plus seulement disponible via les CRUD `ActivityRoleLoads`. Elle dispose maintenant d'un vrai debut de tableur metier avec autosave serveur.
+
+#### Ce qui reste partiel apres la grille de charges
+
+La correction reste partielle pour le MVP :
+
+- La grille est dans la fiche version, pas dans une vraie vue projet integree.
+- Les activites restent aussi listees en table classique ; l'arbre d'activites metier n'est pas encore visible comme espace de travail principal.
+- La creation d'activite et de jalon reste dans un bloc `Quick add`, utile mais encore technique.
+- Les charges sont saisies sur les activites feuilles, mais il n'y a pas de navigation directe entre une cellule de charge, la cellule de capacite correspondante et les projets ou activites responsables.
+- Le filtrage des roles repose seulement sur `project.department_id` quand il existe. Il ne garantit pas encore le bon choix par service, equipe, perimetre ou contexte projet.
+- La modification d'une charge ne recalcule pas visiblement la capacite dans la meme page.
+- La grille ne transforme pas encore la fiche version en vue projet complete : versions, activites, jalons, publication et capacite restent fragmentes.
+
+Conclusion sur ce point : correction importante, mais pas suffisante pour dire que la vue projet MVP est terminee.
+
+#### Priorites reevaluees
+
+Priorite 1 - vue projet complete :
+
+- Etat : partiellement corrige.
+- La grille de charges donne enfin une saisie inline utile, mais la vue projet reste separee entre `Projects::view` et `ProjectVersions::view`.
+- Il manque toujours un espace projet continu avec arbre d'activites, jalons, charges mensuelles, et lecture claire des versions draft/published/archived.
+- Prochaine action recommandee : transformer la fiche version en vrai cockpit projet/version avec arbre d'activites et grille de charges dans le meme flux.
+
+Priorite 2 - formulaire projet :
+
+- Etat : non corrige.
+- `templates/Projects/add.php` reste un formulaire CRUD avec `organization_level`, `is_program`, `has_level_skip`, `status`, `created_at` et `updated_at`.
+- Le niveau, le parent, le perimetre, le programme et le saut de niveau ne sont pas guides.
+- Prochaine action recommandee : remplacer ce formulaire par un formulaire metier avec choix controles, champs techniques masques et confirmation explicite du saut de niveau.
+
+Priorite 3 - Service / Departement / Societe :
+
+- Etat : non corrige.
+- `Service` pointe vers `Services::index`, donc un CRUD referentiel.
+- `Departement` pointe vers `Capacity::index`, utile pour la capacite mais pas encore une vue departement complete.
+- `Societe` pointe vers `Projects::index?scope=society`, mais `ProjectsController::index` ne lit pas ce parametre et l'onglet actif reste `Projets`.
+- Prochaine action recommandee : creer de vraies vues de synthese par perimetre avec projets, charges, capacites, ecarts et liens de drill-down.
+
+Priorite 4 - validation salaries :
+
+- Etat : partiellement corrige par les iterations precedentes, non corrige par `9d323c1`.
+- `templates/Employees/index.php` sauvegarde l'allocation de role et recalcule les totaux affiches.
+- Les validations visuelles restent incompletes pour occupation totale > 100 %, repartition de roles differente de 100 % par affectation equipe/mois, repartition incomplete ou superieure a 100 %, et recalcul global des erreurs apres modification.
+- Prochaine action recommandee : ajouter un retour serveur de coherence par salarie/equipe/role/mois et afficher ces erreurs dans la grille.
+
+Priorite 5 - placeholders du ruban :
+
+- Etat : non corrige.
+- `templates/layout/default.php` affiche encore `Actions contextuelles` et `Premier jet design` pour les onglets sans commandes specifiques.
+- Ces elements sont visibles mais non actionnables.
+- Prochaine action recommandee : remplacer les placeholders par des commandes reelles ou masquer le groupe quand aucune action n'est disponible.
+
+Priorite 6 - onglet Societe :
+
+- Etat : non corrige.
+- L'onglet `Societe` ne peut pas devenir actif car `Projects` est classe dans l'onglet `projects`.
+- Le parametre `scope=society` n'est pas exploite dans `ProjectsController::index`.
+- Prochaine action recommandee : distinguer le scope dans le layout ou creer un controleur/action dediee a la vue societe.
+
+Priorite 7 - drill-down capacite :
+
+- Etat : non corrige.
+- `templates/Capacity/index.php` affiche bien charge, capacite et couleur par equipe/role/mois.
+- Les cellules ne sont pas des liens et ne portent pas les donnees necessaires pour ouvrir les projets, activites ou charges responsables.
+- Prochaine action recommandee : rendre chaque ecart ouvrable vers un detail filtre par equipe/role/mois puis vers projet/version/activite.
+
+Priorite 8 - suppression version draft :
+
+- Etat : non corrige.
+- Le MVP demande la suppression directe d'une version de travail, meme si elle contient des donnees de planning.
+- `ProjectVersionsController::delete` refuse le parcours en renvoyant vers le cockpit avec le message `Project versions are managed from the project cockpit.`
+- `templates/Projects/view.php` n'expose aucune action de suppression de version draft.
+- Prochaine action recommandee : ajouter une action explicite sur les versions `draft`, avec confirmation claire et suppression transactionnelle des donnees associees.
+
+Priorite 9 - commentaire publication :
+
+- Etat : non corrige.
+- `ProjectsController::publishVersion` cree un rapport de publication avec `comment => null`.
+- `templates/Projects/view.php` propose seulement un lien `Publish` sans champ de commentaire facultatif.
+- Prochaine action recommandee : remplacer le postLink de publication par un petit formulaire ou une modale avec commentaire facultatif.
+
+#### Actions visibles encore non ou partiellement branchees
+
+Non branchees ou placeholders :
+
+- `Actions contextuelles` et `Premier jet design` dans le ruban hors onglets salaries/projets.
+- Onglet `Societe` : visible, mais l'etat actif et le scope metier ne sont pas branches.
+- Suppression de version draft : attendue par le MVP, mais non exposee.
+- Commentaire de publication : attendu par le MVP, mais non expose.
+- Drill-down depuis `Capacity::index` : attendu dans le parcours de controle, mais non branche.
+
+Partiellement branchees :
+
+- `Gerer les roles` et `Gerer les equipes` : liens vers CRUD `Roles::index` et `Teams::index`, pas des modales metier depuis la grille salaries.
+- `+ ajouter un role` et `+ ajouter a une equipe` : liens vers formulaires CRUD avec contexte pre-rempli, pas edition inline ou modale.
+- `Supprimer` salarie : branche sur la selection de salarie, mais ne couvre pas la suppression de ligne role/equipe demandee dans la grille.
+- `Nouveau projet` : branche vers `Projects::add`, mais le formulaire reste CRUD et expose des champs techniques.
+- `Publish` : publie bien une version draft, archive l'ancienne version publiee et cree un rapport, mais sans commentaire facultatif.
+- `Capacite` dans le ruban projets : ouvre la vue capacite globale, mais sans contexte projet ni retour vers les causes.
+- `Quick add` activite/jalon : cree des objets utiles depuis la fiche version draft, mais reste un formulaire technique et non un arbre editable.
+- Grille de charges : autosave reel et validation serveur, mais pas encore reliee au drill-down capacite ni a une vue projet complete.
+
+#### Verification executee pour cette re-analyse
+
+Inspection minimale realisee :
+
+- `docs/rapport-mvp-ui-ux.md`
+- `docs/mvp.md`
+- `docs/ecrans.md`
+- `templates/layout/default.php`
+- `templates/Employees/index.php`
+- `templates/Projects/index.php`
+- `templates/Projects/view.php`
+- `templates/Projects/add.php`
+- `templates/ProjectVersions/view.php`
+- `templates/Capacity/index.php`
+- `src/Controller/ProjectVersionsController.php`
+- `src/Controller/ActivityRoleLoadsController.php`
+- `src/Controller/ProjectsController.php`
+- `sql/`
+
+Verification executee apres mise a jour de ce rapport :
+
+- `/opt/homebrew/opt/php@8.3/bin/php -l src/Controller/ProjectVersionsController.php` : OK.
+- `/opt/homebrew/opt/php@8.3/bin/php -l src/Controller/ActivityRoleLoadsController.php` : OK.
+- `/opt/homebrew/opt/php@8.3/bin/php -l src/Controller/ProjectsController.php` : OK.
+- `/opt/homebrew/opt/php@8.3/bin/php -l templates/ProjectVersions/view.php` : OK.
+- `/opt/homebrew/opt/php@8.3/bin/php -l templates/Capacity/index.php` : OK.
+- `/opt/homebrew/opt/php@8.3/bin/php vendor/bin/phpunit tests/TestCase/Controller/CapacityControllerTest.php` : OK, PHP 8.3.21, 1 test, 3 assertions.
+- `git diff --check` : OK.
+
+Etat global apres re-analyse : boucle a poursuivre. La grille de charges apporte une preuve concrete de progression, mais `tout est OK` n'est pas defendable : vue projet complete, formulaire projet, Service/Departement/Societe, validation salaries, placeholders ruban, onglet Societe, drill-down capacite, suppression de version draft et commentaire de publication restent a traiter. Aucun SQL n'est attendu pour cette tranche de documentation.
+
 ## Etat general
 
 Le projet dispose deja d'un socle technique solide et d'une intention produit claire. Les entites principales du MVP sont presentes dans le code : organisation, salaries, roles, projets, versions, activites, charges, jalons, rapports de publication et droits utilisateurs.
