@@ -857,6 +857,62 @@ Verification executee apres mise a jour de ce rapport :
 
 Aucun SQL n'est attendu : la re-analyse ne modifie que la documentation, et les changements inspectes utilisent la structure existante. Etat global apres re-analyse : boucle a poursuivre. Les validations serveur projet sont maintenant nettement plus solides, mais la conformite MVP complete n'est pas prouvee tant que les vues Service/Departement/Societe, l'onglet Societe actif, les placeholders du ruban, les validations Salaries et le drill-down capacite restent ouverts.
 
+### Iteration 6 - commit `9d778c1`
+
+La sixieme boucle de correction a ete commitee sur la branche
+`codex/mvp-ui-ux-loop` avec le commit `9d778c1` (`Build business overview indexes`).
+
+Fichiers applicatifs modifies par cette iteration :
+
+- `src/Controller/DepartmentsController.php`
+- `src/Controller/ProjectsController.php`
+- `src/Controller/ServicesController.php`
+- `templates/Departments/index.php`
+- `templates/Projects/index.php`
+- `templates/Services/index.php`
+- `templates/layout/default.php`
+
+Corrections constatees apres inspection :
+
+- L'onglet `Societe` est maintenant active quand l'utilisateur ouvre `Projects::index?scope=society` : `templates/layout/default.php` tient compte du parametre `scope=society` avant de classer la page dans l'onglet `Projets`.
+- Les placeholders visibles du ruban (`Actions contextuelles`, `Premier jet design`) ont ete supprimes/remplaces par des commandes reelles selon l'onglet : actions salaries, projets, service, departement, societe ou administration.
+- `ProjectsController::index` exploite maintenant `scope=society` et filtre les projets au niveau `society`.
+- `templates/Projects/index.php` affiche une vue `Societe` minimale quand le scope societe est actif, avec titre et description dedies, compteurs adaptes et colonnes de lecture plus orientees programme/projet global.
+- `ServicesController::index` prepare des compteurs par service pour les equipes et les projets rattaches.
+- `templates/Services/index.php` n'est plus un index CRUD brut : il affiche service, departement, responsable, compteurs equipes/projets et actions `Vue service` / `Projets`.
+- `DepartmentsController::index` prepare des compteurs par departement pour services, equipes, projets et roles.
+- `templates/Departments/index.php` n'est plus un index CRUD brut : il affiche departement, code, compteurs metier et actions directes vers `Capacite` et `Projets`.
+
+Ecarts mis a jour :
+
+- L'ecart "onglet Societe actif" est corrige.
+- L'ecart "placeholders du ruban" est corrige pour les onglets inspectes : le ruban ne montre plus les textes de premier jet non actionnables.
+- L'ecart "vue Societe inexistante" est partiellement corrige : il existe maintenant une vue minimale via `Projects::index?scope=society`, mais elle reste une liste de projets/programmes globaux, pas encore une synthese societe complete avec capacite, charges et ecarts.
+- L'ecart "vues Service/Departement encore CRUD" est partiellement corrige : les index affichent maintenant des compteurs et des actions metier utiles, mais les vues detaillees restent a verifier/ameliorer et la lecture capacite n'est pas encore integree.
+
+Limites a conserver dans le suivi :
+
+- Les compteurs departement restent des compteurs directs : projets avec `department_id`, equipes du departement, services du departement et roles du departement. Ils ne prouvent pas encore une consolidation recursive des projets/services/equipes sous-jacents.
+- `CapacityController::index` ne filtre pas encore les donnees par `department_id` ou `service_id`, meme si les liens depuis Departement transmettent `department_id`.
+- Le drill-down capacite reste ouvert : les cellules de capacite n'ouvrent toujours pas le detail des projets, versions, activites ou charges responsables.
+- Les validations Salaries restent ouvertes : occupation totale, repartition de roles, erreurs globales et suppression de lignes role/equipe depuis la grille ne sont pas encore fermees.
+- Les vues Service/Departement/Societe progressent, mais ne remplacent pas encore les syntheses MVP completes avec projets, charges, capacites, ecarts et navigation de diagnostic.
+
+Verification executee pour cette iteration :
+
+- `/opt/homebrew/opt/php@8.3/bin/php -l src/Controller/DepartmentsController.php` : OK.
+- `/opt/homebrew/opt/php@8.3/bin/php -l src/Controller/ProjectsController.php` : OK.
+- `/opt/homebrew/opt/php@8.3/bin/php -l src/Controller/ServicesController.php` : OK.
+- `/opt/homebrew/opt/php@8.3/bin/php -l templates/Departments/index.php` : OK.
+- `/opt/homebrew/opt/php@8.3/bin/php -l templates/Projects/index.php` : OK.
+- `/opt/homebrew/opt/php@8.3/bin/php -l templates/Services/index.php` : OK.
+- `/opt/homebrew/opt/php@8.3/bin/php -l templates/layout/default.php` : OK.
+- `/opt/homebrew/opt/php@8.3/bin/php vendor/bin/phpunit tests/TestCase/Model/Table/ProjectsTableTest.php` : OK.
+- `/opt/homebrew/opt/php@8.3/bin/php vendor/bin/phpunit tests/TestCase/Controller/CapacityControllerTest.php` : OK.
+- `git diff --check` : OK.
+
+Aucun SQL n'est necessaire pour cette iteration : les changements inspectes exploitent la structure existante et cette mise a jour ne modifie que la documentation. Etat global : boucle a poursuivre. La prochaine priorite recommandee est de rendre `CapacityController::index` sensible aux filtres `department_id` et `service_id`, puis d'ajouter un drill-down capacite vers les projets, versions, activites et charges responsables.
+
 ## Etat general
 
 Le projet dispose deja d'un socle technique solide et d'une intention produit claire. Les entites principales du MVP sont presentes dans le code : organisation, salaries, roles, projets, versions, activites, charges, jalons, rapports de publication et droits utilisateurs.
