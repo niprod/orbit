@@ -2,42 +2,66 @@
 /**
  * @var \App\View\AppView $this
  * @var iterable<\App\Model\Entity\Service> $services
+ * @var array<int, int> $teamCounts
+ * @var array<int, int> $projectCounts
  */
 ?>
 <div class="services index content">
-    <?= $this->Html->link(__('New Service'), ['action' => 'add'], ['class' => 'button float-right']) ?>
-    <h3><?= __('Services') ?></h3>
-    <div class="table-responsive">
-        <table>
+    <div class="orbit-page-header">
+        <div class="orbit-page-title">
+            <h3><?= __('Services') ?></h3>
+            <p><?= __('Synthèse des services, responsables, équipes et projets associés.') ?></p>
+        </div>
+        <?= $this->Html->link(__('New Service'), ['action' => 'add'], ['class' => 'button']) ?>
+    </div>
+
+    <div class="orbit-grid-shell">
+        <table class="orbit-grid">
             <thead>
                 <tr>
-                    <th><?= $this->Paginator->sort('id') ?></th>
-                    <th><?= $this->Paginator->sort('department_id') ?></th>
-                    <th><?= $this->Paginator->sort('name') ?></th>
-                    <th><?= $this->Paginator->sort('responsible_user_id') ?></th>
-                    <th><?= $this->Paginator->sort('created_at') ?></th>
-                    <th><?= $this->Paginator->sort('updated_at') ?></th>
+                    <th><?= $this->Paginator->sort('name', __('Service')) ?></th>
+                    <th><?= $this->Paginator->sort('department_id', __('Département')) ?></th>
+                    <th><?= $this->Paginator->sort('responsible_user_id', __('Responsable')) ?></th>
+                    <th><?= __('Équipes') ?></th>
+                    <th><?= __('Projets service') ?></th>
                     <th class="actions"><?= __('Actions') ?></th>
                 </tr>
             </thead>
             <tbody>
                 <?php foreach ($services as $service): ?>
+                <?php
+                $serviceId = (int)$service->id;
+                $responsibleName = '';
+                if ($service->hasValue('responsible_user')) {
+                    $responsibleName = trim($service->responsible_user->first_name . ' ' . $service->responsible_user->last_name);
+                }
+                ?>
                 <tr>
-                    <td><?= $this->Number->format($service->id) ?></td>
-                    <td><?= $service->hasValue('department') ? $this->Html->link($service->department->name, ['controller' => 'Departments', 'action' => 'view', $service->department->id]) : '' ?></td>
-                    <td><?= h($service->name) ?></td>
-                    <td><?= $service->hasValue('responsible_user') ? $this->Html->link($service->responsible_user->first_name, ['controller' => 'Users', 'action' => 'view', $service->responsible_user->id]) : '' ?></td>
-                    <td><?= h($service->created_at) ?></td>
-                    <td><?= h($service->updated_at) ?></td>
+                    <td>
+                        <strong><?= $this->Html->link($service->name, ['action' => 'view', $service->id]) ?></strong>
+                    </td>
+                    <td>
+                        <?= $service->hasValue('department')
+                            ? $this->Html->link($service->department->name, ['controller' => 'Departments', 'action' => 'view', $service->department->id])
+                            : __('Non renseigné') ?>
+                    </td>
+                    <td>
+                        <?= $responsibleName !== ''
+                            ? $this->Html->link($responsibleName, ['controller' => 'Users', 'action' => 'view', $service->responsible_user->id])
+                            : __('Non assigné') ?>
+                    </td>
+                    <td><?= $this->Number->format($teamCounts[$serviceId] ?? 0) ?></td>
+                    <td><?= $this->Number->format($projectCounts[$serviceId] ?? 0) ?></td>
                     <td class="actions">
-                        <?= $this->Html->link(__('View'), ['action' => 'view', $service->id]) ?>
+                        <?= $this->Html->link(__('Vue service'), ['action' => 'view', $service->id]) ?>
+                        <?= $this->Html->link(__('Projets'), ['controller' => 'Projects', 'action' => 'index', '?' => ['service_id' => $service->id]]) ?>
                         <?= $this->Html->link(__('Edit'), ['action' => 'edit', $service->id]) ?>
                         <?= $this->Form->postLink(
                             __('Delete'),
                             ['action' => 'delete', $service->id],
                             [
                                 'method' => 'delete',
-                                'confirm' => __('Are you sure you want to delete # {0}?', $service->id),
+                                'confirm' => __('Are you sure you want to delete {0}?', $service->name),
                             ]
                         ) ?>
                     </td>
@@ -46,6 +70,7 @@
             </tbody>
         </table>
     </div>
+
     <div class="paginator">
         <ul class="pagination">
             <?= $this->Paginator->first('<< ' . __('first')) ?>

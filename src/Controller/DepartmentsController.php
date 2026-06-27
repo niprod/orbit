@@ -19,8 +19,70 @@ class DepartmentsController extends AppController
     {
         $query = $this->Departments->find();
         $departments = $this->paginate($query);
+        $departmentIds = [];
+        foreach ($departments as $department) {
+            $departmentIds[] = (int)$department->id;
+        }
 
-        $this->set(compact('departments'));
+        $serviceCounts = [];
+        $teamCounts = [];
+        $projectCounts = [];
+        $roleCounts = [];
+        if ($departmentIds !== []) {
+            $servicesQuery = $this->Departments->Services->find();
+            $serviceRows = $servicesQuery
+                ->select([
+                    'department_id',
+                    'service_count' => $servicesQuery->func()->count('*'),
+                ])
+                ->where(['department_id IN' => $departmentIds])
+                ->groupBy(['department_id'])
+                ->all();
+            foreach ($serviceRows as $row) {
+                $serviceCounts[(int)$row->department_id] = (int)$row->service_count;
+            }
+
+            $teamsQuery = $this->Departments->Teams->find();
+            $teamRows = $teamsQuery
+                ->select([
+                    'department_id',
+                    'team_count' => $teamsQuery->func()->count('*'),
+                ])
+                ->where(['department_id IN' => $departmentIds])
+                ->groupBy(['department_id'])
+                ->all();
+            foreach ($teamRows as $row) {
+                $teamCounts[(int)$row->department_id] = (int)$row->team_count;
+            }
+
+            $projectsQuery = $this->Departments->Projects->find();
+            $projectRows = $projectsQuery
+                ->select([
+                    'department_id',
+                    'project_count' => $projectsQuery->func()->count('*'),
+                ])
+                ->where(['department_id IN' => $departmentIds])
+                ->groupBy(['department_id'])
+                ->all();
+            foreach ($projectRows as $row) {
+                $projectCounts[(int)$row->department_id] = (int)$row->project_count;
+            }
+
+            $rolesQuery = $this->Departments->Roles->find();
+            $roleRows = $rolesQuery
+                ->select([
+                    'department_id',
+                    'role_count' => $rolesQuery->func()->count('*'),
+                ])
+                ->where(['department_id IN' => $departmentIds])
+                ->groupBy(['department_id'])
+                ->all();
+            foreach ($roleRows as $row) {
+                $roleCounts[(int)$row->department_id] = (int)$row->role_count;
+            }
+        }
+
+        $this->set(compact('departments', 'serviceCounts', 'teamCounts', 'projectCounts', 'roleCounts'));
     }
 
     /**

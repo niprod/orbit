@@ -6,6 +6,7 @@
 $cakeDescription = 'Orbit';
 $controller = (string)$this->request->getParam('controller');
 $action = (string)$this->request->getParam('action');
+$scope = (string)$this->request->getQuery('scope', '');
 switch ($controller) {
     case 'Employees':
     case 'EmployeeTeamAssignments':
@@ -17,7 +18,9 @@ switch ($controller) {
     case 'Activities':
     case 'ActivityRoleLoads':
     case 'Milestones':
-        $activeTab = 'projects';
+        $activeTab = $controller === 'Projects' && $action === 'index' && $scope === 'society'
+            ? 'society'
+            : 'projects';
         break;
     case 'Services':
         $activeTab = 'service';
@@ -111,10 +114,25 @@ $currentRole = $orbitCurrentPermission !== null ? $orbitCurrentPermission->role 
                         <?= $this->Html->link('<span class="orbit-command-icon">+</span><span>' . __('Nouveau projet') . '</span>', ['controller' => 'Projects', 'action' => 'add'], ['class' => 'orbit-command orbit-command-primary', 'escape' => false]) ?>
                         <?= $this->Html->link('<span class="orbit-command-icon">C</span><span>' . __('Capacité') . '</span>', ['controller' => 'Capacity', 'action' => 'index'], ['class' => 'orbit-command', 'escape' => false]) ?>
                     </div>
+                <?php elseif ($activeTab === 'service'): ?>
+                    <div class="orbit-command-group">
+                        <?= $this->Html->link('<span class="orbit-command-icon">+</span><span>' . __('Nouveau projet') . '</span>', ['controller' => 'Projects', 'action' => 'add'], ['class' => 'orbit-command orbit-command-primary', 'escape' => false]) ?>
+                        <?= $this->Html->link('<span class="orbit-command-icon">P</span><span>' . __('Projets') . '</span>', ['controller' => 'Projects', 'action' => 'index'], ['class' => 'orbit-command', 'escape' => false]) ?>
+                    </div>
+                <?php elseif ($activeTab === 'department'): ?>
+                    <div class="orbit-command-group">
+                        <?= $this->Html->link('<span class="orbit-command-icon">C</span><span>' . __('Capacité') . '</span>', ['controller' => 'Capacity', 'action' => 'index'], ['class' => 'orbit-command orbit-command-primary', 'escape' => false]) ?>
+                        <?= $this->Html->link('<span class="orbit-command-icon">P</span><span>' . __('Projets') . '</span>', ['controller' => 'Projects', 'action' => 'index'], ['class' => 'orbit-command', 'escape' => false]) ?>
+                    </div>
+                <?php elseif ($activeTab === 'society'): ?>
+                    <div class="orbit-command-group">
+                        <?= $this->Html->link('<span class="orbit-command-icon">+</span><span>' . __('Nouveau projet') . '</span>', ['controller' => 'Projects', 'action' => 'add'], ['class' => 'orbit-command orbit-command-primary', 'escape' => false]) ?>
+                        <?= $this->Html->link('<span class="orbit-command-icon">C</span><span>' . __('Capacité') . '</span>', ['controller' => 'Capacity', 'action' => 'index'], ['class' => 'orbit-command', 'escape' => false]) ?>
+                        <?= $this->Html->link('<span class="orbit-command-icon">P</span><span>' . __('Projets') . '</span>', ['controller' => 'Projects', 'action' => 'index'], ['class' => 'orbit-command', 'escape' => false]) ?>
+                    </div>
                 <?php else: ?>
                     <div class="orbit-command-group">
-                        <span class="orbit-pill"><?= h(__('Actions contextuelles')) ?></span>
-                        <span class="orbit-pill"><?= h(__('Premier jet design')) ?></span>
+                        <?= $this->Html->link('<span class="orbit-command-icon">P</span><span>' . __('Projets') . '</span>', ['controller' => 'Projects', 'action' => 'index'], ['class' => 'orbit-command', 'escape' => false]) ?>
                     </div>
                 <?php endif; ?>
             </div>

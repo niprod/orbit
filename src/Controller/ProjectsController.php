@@ -17,8 +17,21 @@ class ProjectsController extends AppController
 {
     public function index(): ?Response
     {
+        $scope = (string)$this->request->getQuery('scope', '');
+        $departmentId = $this->request->getQuery('department_id');
+        $serviceId = $this->request->getQuery('service_id');
+        $isSocietyScope = $scope === 'society';
+
         $visibleProjects = $this->accessibleProjectsQuery($this->Projects->find());
-        $query = $visibleProjects
+        if ($isSocietyScope) {
+            $visibleProjects->where(['Projects.organization_level' => 'society']);
+        } elseif ($departmentId !== null && $departmentId !== '') {
+            $visibleProjects->where(['Projects.department_id' => $departmentId]);
+        } elseif ($serviceId !== null && $serviceId !== '') {
+            $visibleProjects->where(['Projects.service_id' => $serviceId]);
+        }
+
+        $query = (clone $visibleProjects)
             ->contain([
                 'ParentProjects',
                 'Departments',
@@ -33,12 +46,13 @@ class ProjectsController extends AppController
         $projects = $this->paginate($query);
         $stats = [
             'projects' => (clone $visibleProjects)->count(),
+            'programs' => (clone $visibleProjects)->where(['Projects.is_program' => true])->count(),
             'draft' => (clone $visibleProjects)->where(['Projects.status' => 'draft'])->count(),
             'active' => (clone $visibleProjects)->where(['Projects.status' => 'active'])->count(),
             'archived' => (clone $visibleProjects)->where(['Projects.status' => 'archived'])->count(),
         ];
 
-        $this->set(compact('projects', 'stats'));
+        $this->set(compact('projects', 'stats', 'isSocietyScope'));
 
         return null;
     }

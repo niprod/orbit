@@ -20,8 +20,42 @@ class ServicesController extends AppController
         $query = $this->Services->find()
             ->contain(['Departments', 'ResponsibleUsers']);
         $services = $this->paginate($query);
+        $serviceIds = [];
+        foreach ($services as $service) {
+            $serviceIds[] = (int)$service->id;
+        }
 
-        $this->set(compact('services'));
+        $teamCounts = [];
+        $projectCounts = [];
+        if ($serviceIds !== []) {
+            $teamsQuery = $this->Services->Teams->find();
+            $teamRows = $teamsQuery
+                ->select([
+                    'service_id',
+                    'team_count' => $teamsQuery->func()->count('*'),
+                ])
+                ->where(['service_id IN' => $serviceIds])
+                ->groupBy(['service_id'])
+                ->all();
+            foreach ($teamRows as $row) {
+                $teamCounts[(int)$row->service_id] = (int)$row->team_count;
+            }
+
+            $projectsQuery = $this->Services->Projects->find();
+            $projectRows = $projectsQuery
+                ->select([
+                    'service_id',
+                    'project_count' => $projectsQuery->func()->count('*'),
+                ])
+                ->where(['service_id IN' => $serviceIds])
+                ->groupBy(['service_id'])
+                ->all();
+            foreach ($projectRows as $row) {
+                $projectCounts[(int)$row->service_id] = (int)$row->project_count;
+            }
+        }
+
+        $this->set(compact('services', 'teamCounts', 'projectCounts'));
     }
 
     /**
