@@ -68,10 +68,11 @@ $diagnosticMessage = static function (?array $diagnostic): ?string {
 <div class="orbit-page-header">
     <div class="orbit-page-title">
         <h1><?= h(__('Salariés')) ?></h1>
-        <p><?= h(__('Autosave réel sur les allocations de rôle uniquement. Les totaux affichent la capacité calculée: occupation équipe x allocation rôle.')) ?></p>
+        <p><?= h(__('Autosave réel sur l’occupation équipe et les allocations de rôle. Les totaux affichent la capacité calculée: occupation équipe x allocation rôle.')) ?></p>
     </div>
     <div class="orbit-status-row">
         <span class="orbit-pill"><?= h(__('2026')) ?></span>
+        <span class="orbit-pill"><?= h(__('Occupation équipe éditable')) ?></span>
         <span class="orbit-pill"><?= h(__('Allocation rôle éditable')) ?></span>
         <span class="orbit-pill"><?= h(__('Erreur serveur visible')) ?></span>
     </div>
@@ -106,11 +107,12 @@ $diagnosticMessage = static function (?array $diagnostic): ?string {
                             'roleAssignment' => null,
                             'isAction' => true,
                             'actionType' => 'role',
+                            'showOccupation' => true,
                         ];
                         continue;
                     }
 
-                    foreach ($roleAssignments as $roleAssignment) {
+                    foreach ($roleAssignments as $roleIndex => $roleAssignment) {
                         $rows[] = [
                             'team' => $teamName,
                             'role' => $roleAssignment->role->name ?? __('Rôle inconnu'),
@@ -118,6 +120,7 @@ $diagnosticMessage = static function (?array $diagnostic): ?string {
                             'roleAssignment' => $roleAssignment,
                             'isAction' => false,
                             'actionType' => null,
+                            'showOccupation' => $roleIndex === 0,
                         ];
                     }
 
@@ -128,6 +131,7 @@ $diagnosticMessage = static function (?array $diagnostic): ?string {
                         'roleAssignment' => null,
                         'isAction' => true,
                         'actionType' => 'role',
+                        'showOccupation' => false,
                     ];
                 }
 
@@ -138,6 +142,7 @@ $diagnosticMessage = static function (?array $diagnostic): ?string {
                     'roleAssignment' => null,
                     'isAction' => true,
                     'actionType' => 'team',
+                    'showOccupation' => false,
                 ];
 
                 $rowspan = count($rows);
@@ -149,6 +154,7 @@ $diagnosticMessage = static function (?array $diagnostic): ?string {
                     $roleAssignment = $row['roleAssignment'];
                     $assignment = $row['assignment'];
                     $isAction = $row['isAction'];
+                    $showOccupation = (bool)($row['showOccupation'] ?? false);
                     $allocation = $roleAssignment !== null ? $roleAssignment->allocation_percent : null;
                     $assignmentPercent = $assignment !== null ? $assignment->occupation_percent : null;
                     $rowIsIncomplete = $roleAssignment !== null && (float)$allocation <= 0;
@@ -263,9 +269,44 @@ $diagnosticMessage = static function (?array $diagnostic): ?string {
                                 data-occupation-percent="<?= h($assignmentPercent !== null ? (string)$assignmentPercent : '') ?>"
                             >
                                 <?php if ($isAction): ?>
+                                    <?php if ($showOccupation && $activeAssignment): ?>
+                                        <label class="orbit-cell-mini-label">
+                                            <span><?= h(__('Occ. équipe')) ?></span>
+                                            <input
+                                                class="orbit-cell-input orbit-cell-input-occupation"
+                                                type="text"
+                                                value="<?= h($formatPercent($assignmentPercent)) ?>"
+                                                aria-label="<?= h(__('Occupation équipe {0} {1} {2}', $employeeLabel, $teamName, $month['label'])) ?>"
+                                                data-occupation-input
+                                                data-update-url="<?= h($this->Url->build(['controller' => 'Employees', 'action' => 'updateTeamOccupation', $assignment->id])) ?>"
+                                                data-employee-id="<?= h((string)$employee->id) ?>"
+                                                data-employee-team-assignment-id="<?= h((string)$assignment->id) ?>"
+                                                data-month="<?= h($month['key']) ?>"
+                                            >
+                                        </label>
+                                    <?php endif; ?>
                                     &nbsp;
                                     <span class="orbit-cell-note" data-cell-diagnostic<?= $cellDiagnosticMessage === '' ? ' hidden' : '' ?>><?= h($cellDiagnosticMessage) ?></span>
                                 <?php elseif ($activeAssignment && $activeRole): ?>
+                                    <?php if ($showOccupation): ?>
+                                        <label class="orbit-cell-mini-label">
+                                            <span><?= h(__('Occ. équipe')) ?></span>
+                                            <input
+                                                class="orbit-cell-input orbit-cell-input-occupation"
+                                                type="text"
+                                                value="<?= h($formatPercent($assignmentPercent)) ?>"
+                                                aria-label="<?= h(__('Occupation équipe {0} {1} {2}', $employeeLabel, $teamName, $month['label'])) ?>"
+                                                data-occupation-input
+                                                data-update-url="<?= h($this->Url->build(['controller' => 'Employees', 'action' => 'updateTeamOccupation', $assignment->id])) ?>"
+                                                data-employee-id="<?= h((string)$employee->id) ?>"
+                                                data-employee-team-assignment-id="<?= h((string)$assignment->id) ?>"
+                                                data-month="<?= h($month['key']) ?>"
+                                            >
+                                        </label>
+                                    <?php endif; ?>
+                                    <div class="orbit-cell-mini-label">
+                                        <span><?= h(__('Alloc. rôle')) ?></span>
+                                    </div>
                                     <input
                                         class="orbit-cell-input"
                                         type="text"
@@ -285,6 +326,22 @@ $diagnosticMessage = static function (?array $diagnostic): ?string {
                                     >
                                     <span class="orbit-cell-note" data-cell-diagnostic<?= $cellDiagnosticMessage === '' ? ' hidden' : '' ?>><?= h($cellDiagnosticMessage) ?></span>
                                 <?php else: ?>
+                                    <?php if ($showOccupation && $activeAssignment): ?>
+                                        <label class="orbit-cell-mini-label">
+                                            <span><?= h(__('Occ. équipe')) ?></span>
+                                            <input
+                                                class="orbit-cell-input orbit-cell-input-occupation"
+                                                type="text"
+                                                value="<?= h($formatPercent($assignmentPercent)) ?>"
+                                                aria-label="<?= h(__('Occupation équipe {0} {1} {2}', $employeeLabel, $teamName, $month['label'])) ?>"
+                                                data-occupation-input
+                                                data-update-url="<?= h($this->Url->build(['controller' => 'Employees', 'action' => 'updateTeamOccupation', $assignment->id])) ?>"
+                                                data-employee-id="<?= h((string)$employee->id) ?>"
+                                                data-employee-team-assignment-id="<?= h((string)$assignment->id) ?>"
+                                                data-month="<?= h($month['key']) ?>"
+                                            >
+                                        </label>
+                                    <?php endif; ?>
                                     <span class="orbit-muted-cell"><?= h(__('Hors période')) ?></span>
                                     <span class="orbit-cell-note" data-cell-diagnostic<?= $cellDiagnosticMessage === '' ? ' hidden' : '' ?>><?= h($cellDiagnosticMessage) ?></span>
                                 <?php endif; ?>
@@ -556,6 +613,33 @@ $diagnosticMessage = static function (?array $diagnostic): ?string {
         });
     };
 
+    const updateMirroredOccupationCells = (sourceInput, occupation) => {
+        const assignmentId = sourceInput.dataset.employeeTeamAssignmentId || '';
+        if (!assignmentId) {
+            return;
+        }
+
+        grid.querySelectorAll(`[data-employee-team-assignment-id="${assignmentId}"]`).forEach((node) => {
+            if (node.dataset) {
+                node.dataset.occupationPercent = String(occupation);
+            }
+        });
+
+        grid.querySelectorAll(`[data-occupation-input][data-employee-team-assignment-id="${assignmentId}"]`).forEach((input) => {
+            input.value = formatPercent(occupation);
+        });
+
+        grid.querySelectorAll(`[data-allocation-input][data-employee-team-assignment-id="${assignmentId}"]`).forEach((input) => {
+            const allocation = parsePercent(input.value);
+            if (allocation === null || Number.isNaN(allocation)) {
+                return;
+            }
+
+            input.dataset.occupationPercent = String(occupation);
+            input.dataset.capacityPercent = String(occupation * allocation / 100);
+        });
+    };
+
     const recalculateTotals = () => {
         const totals = new Map();
         const addTotal = (type, key, month, value) => {
@@ -625,8 +709,49 @@ $diagnosticMessage = static function (?array $diagnostic): ?string {
         }
     };
 
+    const saveOccupation = async (input) => {
+        const occupation = parsePercent(input.value);
+        if (occupation === null || Number.isNaN(occupation) || occupation < 0 || occupation > 100) {
+            setCellState(input, 'error', 'Occupation équipe 0-100 requise');
+            return;
+        }
+
+        setCellState(input, 'saving', 'Enregistrement...');
+
+        try {
+            const response = await fetch(input.dataset.updateUrl, {
+                method: 'PATCH',
+                headers: {
+                    'Accept': 'application/json',
+                    'Content-Type': 'application/json',
+                    'X-CSRF-Token': csrfToken,
+                },
+                body: JSON.stringify({
+                    employee_id: input.dataset.employeeId,
+                    employee_team_assignment_id: input.dataset.employeeTeamAssignmentId,
+                    occupation_percent: occupation,
+                    month: input.dataset.month,
+                }),
+            });
+            const payload = await response.json();
+            if (!response.ok || !payload.success) {
+                throw new Error(payload.message || 'Erreur serveur');
+            }
+
+            updateMirroredOccupationCells(input, Number(payload.occupation_percent));
+            recalculateTotals();
+            setCellState(input, 'saved', payload.message || 'Occupation équipe enregistrée');
+            refreshAllocationDiagnostics();
+        } catch (error) {
+            setCellState(input, 'error', error.message || 'Erreur serveur');
+        }
+    };
+
     grid.querySelectorAll('[data-allocation-input]').forEach((input) => {
         input.addEventListener('change', () => saveAllocation(input));
+    });
+    grid.querySelectorAll('[data-occupation-input]').forEach((input) => {
+        input.addEventListener('change', () => saveOccupation(input));
     });
     refreshAllocationDiagnostics();
 

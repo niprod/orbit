@@ -151,6 +151,115 @@ class EmployeesController extends AppController
     }
 
     /**
+     * Update an employee team occupation from the spreadsheet grid.
+     *
+     * @param string|null $id Employee team assignment id.
+     * @return \Cake\Http\Response
+     */
+    public function updateTeamOccupation(?string $id = null)
+    {
+        $this->request->allowMethod(['patch', 'post', 'put']);
+        $this->autoRender = false;
+
+        if (!$this->canAdminister()) {
+            return $this->jsonResponse([
+                'success' => false,
+                'message' => __('Cette action est réservée aux administrateurs.'),
+            ], 403);
+        }
+
+        $data = $this->request->getData();
+        $occupation = $data['occupation_percent'] ?? null;
+        $month = (string)($data['month'] ?? '');
+        $employeeId = isset($data['employee_id']) ? (int)$data['employee_id'] : null;
+        $teamAssignmentId = isset($data['employee_team_assignment_id']) ? (int)$data['employee_team_assignment_id'] : null;
+
+        if ($occupation === null || $occupation === '' || !is_numeric((string)$occupation)) {
+            return $this->jsonResponse([
+                'success' => false,
+                'message' => __('Saisissez une occupation numérique.'),
+            ], 422);
+        }
+
+        $occupation = (float)$occupation;
+        if ($occupation < 0 || $occupation > 100) {
+            return $this->jsonResponse([
+                'success' => false,
+                'message' => __('L’occupation équipe doit être comprise entre 0 et 100 %.'),
+            ], 422);
+        }
+
+        if (!preg_match('/^\d{4}-\d{2}$/', $month)) {
+            return $this->jsonResponse([
+                'success' => false,
+                'message' => __('Le mois doit utiliser le format YYYY-MM.'),
+            ], 422);
+        }
+
+        if ((int)$id !== $teamAssignmentId) {
+            return $this->jsonResponse([
+                'success' => false,
+                'message' => __('La cellule modifiée ne correspond pas à cette affectation équipe.'),
+            ], 409);
+        }
+
+        $teamAssignments = $this->fetchTable('EmployeeTeamAssignments');
+
+        try {
+            $teamAssignment = $teamAssignments->get($id, contain: ['EmployeeRoleAssignments']);
+        } catch (RecordNotFoundException $exception) {
+            return $this->jsonResponse([
+                'success' => false,
+                'message' => __('Affectation équipe introuvable.'),
+            ], 404);
+        }
+
+        if ((int)$teamAssignment->employee_id !== $employeeId) {
+            return $this->jsonResponse([
+                'success' => false,
+                'message' => __('La cellule modifiée ne correspond pas à ce salarié.'),
+            ], 409);
+        }
+
+        if (!$this->monthIsActive($teamAssignment, $month)) {
+            return $this->jsonResponse([
+                'success' => false,
+                'message' => __('Cette affectation équipe n’est pas active sur le mois sélectionné.'),
+            ], 422);
+        }
+
+        $teamAssignment = $teamAssignments->patchEntity($teamAssignment, [
+            'occupation_percent' => $occupation,
+        ], [
+            'fields' => ['occupation_percent'],
+        ]);
+
+        if (!$teamAssignments->save($teamAssignment)) {
+            return $this->jsonResponse([
+                'success' => false,
+                'message' => __('L’occupation équipe n’a pas pu être enregistrée.'),
+                'errors' => $teamAssignment->getErrors(),
+            ], 422);
+        }
+
+        $employee = $this->Employees->get($employeeId, contain: [
+            'EmployeeTeamAssignments' => [
+                'EmployeeRoleAssignments',
+            ],
+        ]);
+        $diagnostics = $this->buildEmployeeDiagnostics([$employee], [
+            ['key' => $month, 'label' => $month],
+        ]);
+
+        return $this->jsonResponse([
+            'success' => true,
+            'message' => __('Occupation équipe enregistrée.'),
+            'occupation_percent' => (float)$teamAssignment->occupation_percent,
+            'diagnostics' => $diagnostics,
+        ]);
+    }
+
+    /**
      * View method
      *
      * @param string|null $id Employee id.

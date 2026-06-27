@@ -46,6 +46,8 @@ class EmployeesControllerTest extends TestCase
         $this->assertResponseContains('Répartition rôles 60 %, attendu 100 %.');
         $this->assertResponseContains('data-diagnostic-cell');
         $this->assertResponseContains('orbit-diagnostic-error');
+        $this->assertResponseContains('data-occupation-input');
+        $this->assertResponseContains('Occ. équipe');
     }
 
     public function testUpdateRoleAllocationReturnsRecalculatedDiagnostics(): void
@@ -75,6 +77,35 @@ class EmployeesControllerTest extends TestCase
             'Occupation totale 120 %, maximum 100 %.',
             $payload['diagnostics']['employeeMonths']['10']['2026-01']['message']
         );
+    }
+
+    public function testUpdateTeamOccupationReturnsRecalculatedDiagnostics(): void
+    {
+        $this->createEmployeeAllocationScenario();
+
+        $this->enableCsrfToken();
+        $this->configRequest([
+            'headers' => ['Accept' => 'application/json'],
+        ]);
+        $this->patch('/employees/update-team-occupation/10', [
+            'employee_id' => 10,
+            'employee_team_assignment_id' => 10,
+            'occupation_percent' => 40,
+            'month' => '2026-01',
+        ]);
+
+        $this->assertResponseOk();
+        $payload = json_decode((string)$this->_response->getBody(), true);
+        $this->assertTrue($payload['success']);
+        $this->assertEquals(40.0, $payload['occupation_percent']);
+        $this->assertSame(
+            'Répartition rôles 60 %, attendu 100 %.',
+            $payload['diagnostics']['assignmentMonths']['10']['2026-01']['message']
+        );
+        $this->assertArrayNotHasKey('10', $payload['diagnostics']['employeeMonths']);
+
+        $assignment = $this->getTableLocator()->get('EmployeeTeamAssignments')->get(10);
+        $this->assertEquals(40.0, (float)$assignment->occupation_percent);
     }
 
     private function createEmployeeAllocationScenario(): void

@@ -541,6 +541,29 @@ textarea {
     outline: 2px solid rgba(24, 90, 189, 0.16);
 }
 
+.orbit-cell-mini-label {
+    display: grid;
+    grid-template-columns: minmax(42px, 1fr) minmax(38px, 54px);
+    align-items: center;
+    gap: 4px;
+    margin: 0 0 3px;
+    color: var(--orbit-muted);
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1.1;
+}
+
+.orbit-cell-mini-label .orbit-cell-input {
+    min-height: 22px;
+    padding: 2px 4px;
+    font-size: 11px;
+}
+
+.orbit-cell-input-occupation {
+    background: #eef6ff;
+    border-color: #c8daf5;
+}
+
 .orbit-cell-note {
     display: block;
     margin-top: 3px;
