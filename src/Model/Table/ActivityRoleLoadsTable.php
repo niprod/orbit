@@ -118,6 +118,19 @@ class ActivityRoleLoadsTable extends Table
             'errorField' => 'activity_id',
             'message' => __('Role load entries are only allowed on leaf activities.'),
         ]);
+        $rules->add(function ($entity) {
+            if (empty($entity->activity_id)) {
+                return false;
+            }
+
+            $activity = $this->Activities->get((int)$entity->activity_id, contain: ['ProjectVersions']);
+            $version = $activity->project_version;
+
+            return $version !== null && $version->status === 'draft';
+        }, 'draftActivityVersion', [
+            'errorField' => 'activity_id',
+            'message' => __('Role load entries can only be changed in a draft version.'),
+        ]);
 
         return $rules;
     }

@@ -141,6 +141,30 @@ class ActivitiesTable extends Table
         $rules->add($rules->existsIn(['project_version_id'], 'ProjectVersions'), ['errorField' => 'project_version_id']);
         $rules->add($rules->existsIn(['project_id'], 'Projects'), ['errorField' => 'project_id']);
         $rules->add($rules->existsIn(['parent_activity_id'], 'ParentActivities'), ['errorField' => 'parent_activity_id']);
+        $rules->add(function ($entity) {
+            if (empty($entity->project_version_id) || empty($entity->project_id)) {
+                return false;
+            }
+
+            $version = $this->ProjectVersions->get((int)$entity->project_version_id);
+
+            return $version->status === 'draft' && (int)$version->project_id === (int)$entity->project_id;
+        }, 'draftProjectVersion', [
+            'errorField' => 'project_version_id',
+            'message' => __('Activities can only be changed in a draft version of the matching project.'),
+        ]);
+        $rules->add(function ($entity) {
+            if (empty($entity->parent_activity_id)) {
+                return true;
+            }
+
+            $parent = $this->ParentActivities->get((int)$entity->parent_activity_id);
+
+            return (int)$parent->project_version_id === (int)$entity->project_version_id;
+        }, 'sameVersionParent', [
+            'errorField' => 'parent_activity_id',
+            'message' => __('The parent activity must belong to the same version.'),
+        ]);
 
         return $rules;
     }

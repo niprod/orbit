@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use Cake\ORM\Query\SelectQuery;
+
 /**
  * ProjectVersions Controller
  *
@@ -18,7 +20,8 @@ class ProjectVersionsController extends AppController
     public function index()
     {
         $query = $this->ProjectVersions->find()
-            ->contain(['Projects']);
+            ->contain(['Projects', 'Activities', 'Milestones'])
+            ->orderBy(['ProjectVersions.created_at' => 'DESC', 'ProjectVersions.id' => 'DESC']);
         $projectVersions = $this->paginate($query);
 
         $this->set(compact('projectVersions'));
@@ -33,7 +36,21 @@ class ProjectVersionsController extends AppController
      */
     public function view(?string $id = null)
     {
-        $projectVersion = $this->ProjectVersions->get($id, contain: ['Projects', 'Activities', 'Milestones', 'PublicationReports']);
+        $projectVersion = $this->ProjectVersions->get($id, contain: [
+            'Projects' => ['ParentProjects', 'Departments', 'Services', 'Teams'],
+            'Activities' => function (SelectQuery $query): SelectQuery {
+                return $query->contain(['ParentActivities', 'ActivityRoleLoads', 'ActivityMilestoneDependencies'])
+                    ->orderBy(['Activities.sort_order' => 'ASC', 'Activities.id' => 'ASC']);
+            },
+            'Milestones' => function (SelectQuery $query): SelectQuery {
+                return $query->contain(['Activities', 'LinkedProgramMilestones'])
+                    ->orderBy(['Milestones.id' => 'ASC']);
+            },
+            'PublicationReports' => function (SelectQuery $query): SelectQuery {
+                return $query->contain(['PublicationReportItems'])
+                    ->orderBy(['PublicationReports.created_at' => 'DESC', 'PublicationReports.id' => 'DESC']);
+            },
+        ]);
         $this->set(compact('projectVersion'));
     }
 

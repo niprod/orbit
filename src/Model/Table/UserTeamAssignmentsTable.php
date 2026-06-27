@@ -89,12 +89,26 @@ class UserTeamAssignmentsTable extends Table
                 'message' => __('The month must use the YYYY-MM format.'),
             ]);
 
+        $validator->add('end_month', 'chronology', [
+            'rule' => function ($value, array $context): bool {
+                $startMonth = $context['data']['start_month'] ?? null;
+                if ($value === null || $value === '' || $startMonth === null || $startMonth === '') {
+                    return true;
+                }
+
+                return (string)$startMonth <= (string)$value;
+            },
+            'message' => __('The end month must be greater than or equal to the start month.'),
+        ]);
+
         $validator
             ->decimal('occupation_percent')
             ->requirePresence('occupation_percent', 'create')
             ->notEmptyString('occupation_percent')
             ->add('occupation_percent', 'range', [
-                'rule' => ['comparison', '>=', 0],
+                'rule' => function ($value): bool {
+                    return $value !== null && $value >= 0 && $value <= 100;
+                },
                 'message' => __('The occupation percent must be between 0 and 100.'),
             ]);
 

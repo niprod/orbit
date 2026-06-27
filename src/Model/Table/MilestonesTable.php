@@ -150,6 +150,30 @@ class MilestonesTable extends Table
         $rules->add($rules->existsIn(['project_version_id'], 'ProjectVersions'), ['errorField' => 'project_version_id']);
         $rules->add($rules->existsIn(['activity_id'], 'Activities'), ['errorField' => 'activity_id']);
         $rules->add($rules->existsIn(['linked_program_milestone_id'], 'LinkedProgramMilestones'), ['errorField' => 'linked_program_milestone_id']);
+        $rules->add(function ($entity) {
+            if (empty($entity->project_version_id) || empty($entity->project_id)) {
+                return false;
+            }
+
+            $version = $this->ProjectVersions->get((int)$entity->project_version_id);
+
+            return $version->status === 'draft' && (int)$version->project_id === (int)$entity->project_id;
+        }, 'draftProjectVersion', [
+            'errorField' => 'project_version_id',
+            'message' => __('Milestones can only be changed in a draft version of the matching project.'),
+        ]);
+        $rules->add(function ($entity) {
+            if (empty($entity->activity_id)) {
+                return true;
+            }
+
+            $activity = $this->Activities->get((int)$entity->activity_id);
+
+            return (int)$activity->project_version_id === (int)$entity->project_version_id;
+        }, 'sameVersionActivity', [
+            'errorField' => 'activity_id',
+            'message' => __('The milestone activity must belong to the same version.'),
+        ]);
 
         return $rules;
     }

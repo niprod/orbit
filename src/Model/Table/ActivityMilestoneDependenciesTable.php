@@ -94,7 +94,76 @@ class ActivityMilestoneDependenciesTable extends Table
         $rules->add($rules->isUnique(['activity_id', 'source_project_id', 'milestone_stable_key']), ['errorField' => 'activity_id', 'message' => __('This combination of activity_id, source_project_id and milestone_stable_key already exists')]);
         $rules->add($rules->existsIn(['activity_id'], 'Activities'), ['errorField' => 'activity_id']);
         $rules->add($rules->existsIn(['source_project_id'], 'SourceProjects'), ['errorField' => 'source_project_id']);
+        $rules->add(function ($entity) {
+            if (empty($entity->activity_id) || empty($entity->source_project_id)) {
+                return false;
+            }
+
+            $activity = $this->Activities->get((int)$entity->activity_id, contain: ['Projects', 'ProjectVersions']);
+            $sourceProject = $this->SourceProjects->get((int)$entity->source_project_id);
+
+            if ((int)$activity->project_id === (int)$sourceProject->id) {
+                return false;
+            }
+
+            return $this->rootProjectId((int)$activity->project_id) === $this->rootProjectId((int)$sourceProject->id);
+        }, 'sameHierarchy', [
+            'errorField' => 'source_project_id',
+            'message' => __('The source project must belong to the same hierarchy and be different from the target project.'),
+        ]);
+        $rules->add(function ($entity) {
+            if (empty($entity->activity_id) || empty($entity->source_project_id) || empty($entity->milestone_stable_key)) {
+                return false;
+            }
+
+            $sourceProjectId = (int)$entity->source_project_id;
+            $milestoneKey = (string)$entity->milestone_stable_key;
+
+            $publishedVersion = $this->getTableLocator()->get('ProjectVersions')->find()
+                ->where(['project_id' => $sourceProjectId, 'status' => 'published'])
+                ->orderBy(['published_at' => 'DESC', 'id' => 'DESC'])
+                ->contain(['Milestones'])
+                ->first();
+
+            if ($publishedVersion === null) {
+                return false;
+            }
+
+            foreach ($publishedVersion->milestones ?? [] as $milestone) {
+                if ($milestone->stable_key === $milestoneKey && $milestone->visibility === 'public') {
+                    return true;
+                }
+            }
+
+            return false;
+        }, 'publicMilestoneExists', [
+            'errorField' => 'milestone_stable_key',
+            'message' => __('The public milestone was not found in the currently published version.'),
+        ]);
+        $rules->add(function ($entity) {
+            if (empty($entity->activity_id)) {
+                return false;
+            }
+
+            $activity = $this->Activities->get((int)$entity->activity_id, contain: ['ProjectVersions']);
+            $version = $activity->project_version;
+
+            return $version !== null && $version->status === 'draft';
+        }, 'draftActivityVersion', [
+            'errorField' => 'activity_id',
+            'message' => __('Milestone dependencies can only be changed in a draft version.'),
+        ]);
 
         return $rules;
+    }
+
+    private function rootProjectId(int $projectId): int
+    {
+        $project = $this->SourceProjects->get($projectId);
+        while ($project->parent_project_id !== null) {
+            $project = $this->SourceProjects->get((int)$project->parent_project_id);
+        }
+
+        return (int)$project->id;
     }
 }
