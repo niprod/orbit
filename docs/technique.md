@@ -121,6 +121,7 @@ Ces deux axes doivent rester distincts.
 
 - l'application doit utiliser un shell visuel inspiré de Microsoft Office Web et du Fluent Design
 - la barre haute doit afficher l'icône, le nom de l'application et l'utilisateur connecté
+- la barre haute doit aussi intégrer, dans un premier temps, un combo-box d'utilisateur et un bouton permettant de changer dynamiquement l'utilisateur courant
 - le bandeau sous la barre haute doit exposer des onglets et des actions contextuelles
 - la zone principale doit être une grille métier de type tableur quand la vue s'y prête
 - l'édition de cellule doit enregistrer automatiquement les modifications sans bouton de sauvegarde global
@@ -152,6 +153,14 @@ L'enregistrement automatique doit suivre le principe suivant :
 
 Le serveur reste la source de vérité.
 Les calculs de capacité, de charge, de totaux et d'erreurs métier doivent être confirmés côté serveur.
+
+### Changement dynamique d'utilisateur
+
+Le changement dynamique d'utilisateur dans la barre haute est conservé pendant la phase de construction du MVP.
+Il sert à tester rapidement les rôles applicatifs, les périmètres et les vues sans devoir se reconnecter.
+
+Ce mécanisme doit rester identifiable comme un outil temporaire de développement ou de recette.
+Il ne doit pas remplacer durablement le mécanisme normal d'authentification et de session.
 
 ## Entités principales
 

@@ -36,6 +36,7 @@ La navigation principale doit reprendre une logique Office Web :
 
 - une barre haute avec le nom de l'application à gauche, accompagné d'une icône
 - l'utilisateur connecté à droite, avec son rôle et son menu de session
+- dans un premier temps, un sélecteur d'utilisateur et un bouton de changement d'utilisateur doivent rester disponibles dans la barre haute
 - un bandeau d'onglets sous la barre haute
 - des actions contextuelles dans le bandeau selon l'onglet actif
 - un tableur occupant le reste de l'écran
@@ -50,6 +51,9 @@ Onglets principaux proposés :
 - Administration
 
 Les onglets visibles et leurs actions dépendent des droits et du périmètre de l'utilisateur.
+
+Le changement dynamique d'utilisateur est un outil de démarrage pour tester rapidement les droits, les périmètres et les vues selon les profils.
+Il doit être visible dans la barre haute sous forme de combo-box d'utilisateur et d'un bouton d'application du changement.
 
 ## Écran d'accueil
 

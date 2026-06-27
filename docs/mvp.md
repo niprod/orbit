@@ -128,6 +128,7 @@ Le MVP doit être exploitable rapidement par un petit groupe d'utilisateurs pilo
 
 - shell applicatif inspiré Microsoft Office Web et Fluent Design
 - barre haute avec nom de l'application, icône et utilisateur connecté
+- sélecteur temporaire d'utilisateur connecté dans la barre haute, avec bouton de changement
 - bandeau d'onglets avec actions contextuelles
 - vue salariés
 - vue projet
