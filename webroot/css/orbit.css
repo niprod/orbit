@@ -458,6 +458,18 @@ textarea {
     min-width: 160px;
 }
 
+.orbit-col-activity {
+    width: 260px;
+    min-width: 260px;
+}
+
+.orbit-col-dates {
+    width: 150px;
+    min-width: 150px;
+    color: var(--orbit-muted);
+    font-size: 12px;
+}
+
 .orbit-month-col {
     width: 76px;
     min-width: 76px;
@@ -529,6 +541,16 @@ textarea {
     outline: 2px solid rgba(24, 90, 189, 0.16);
 }
 
+.orbit-cell-note {
+    display: block;
+    margin-top: 3px;
+    color: var(--orbit-danger);
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1.1;
+    text-align: right;
+}
+
 .orbit-cell-error {
     background: var(--orbit-danger-bg) !important;
 }
@@ -576,6 +598,60 @@ textarea {
 
 .orbit-hidden-form {
     display: none;
+}
+
+.orbit-section-heading {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 10px;
+}
+
+.orbit-section-heading h4 {
+    margin-bottom: 3px;
+}
+
+.orbit-section-heading p {
+    margin: 0;
+    color: var(--orbit-muted);
+    font-size: 12px;
+}
+
+.orbit-version-load-grid-shell {
+    max-height: 520px;
+    border: 1px solid var(--orbit-border);
+}
+
+.orbit-version-load-grid {
+    min-width: 980px;
+}
+
+.orbit-version-load-grid .orbit-sticky-col-2 {
+    left: 260px;
+}
+
+.orbit-version-load-grid th.orbit-sticky-col-2 {
+    left: 260px;
+}
+
+.orbit-readonly-load {
+    display: block;
+    min-height: 26px;
+    padding: 3px 5px;
+    text-align: right;
+}
+
+.orbit-grid-status {
+    min-height: 22px;
+    margin-top: 8px;
+    color: var(--orbit-muted);
+    font-size: 12px;
+}
+
+.orbit-grid-status-error {
+    color: var(--orbit-danger);
+    font-weight: 700;
 }
 
 .orbit-card-grid {
