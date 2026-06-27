@@ -105,10 +105,6 @@ $currentRole = $orbitCurrentPermission !== null ? $orbitCurrentPermission->role 
                         ]) ?>
                         <?= $this->Form->end() ?>
                     </div>
-                    <div class="orbit-command-group">
-                        <?= $this->Html->link('<span class="orbit-command-icon">R</span><span>' . __('Gérer les rôles') . '</span>', ['controller' => 'Roles', 'action' => 'index'], ['class' => 'orbit-command', 'escape' => false]) ?>
-                        <?= $this->Html->link('<span class="orbit-command-icon">E</span><span>' . __('Gérer les équipes') . '</span>', ['controller' => 'Teams', 'action' => 'index'], ['class' => 'orbit-command', 'escape' => false]) ?>
-                    </div>
                 <?php elseif ($activeTab === 'projects'): ?>
                     <div class="orbit-command-group">
                         <?= $this->Html->link('<span class="orbit-command-icon">+</span><span>' . __('Nouveau projet') . '</span>', ['controller' => 'Projects', 'action' => 'add'], ['class' => 'orbit-command orbit-command-primary', 'escape' => false]) ?>
