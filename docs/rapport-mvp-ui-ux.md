@@ -1622,6 +1622,144 @@ priorite, au minimum en remplaçant les formulaires d'ajout par des formulaires
 metier contextualises qui masquent les champs techniques, francisent les
 libelles et reviennent directement a la grille Salaries apres sauvegarde.
 
+### Iteration 9 - commit `5f166df`
+
+La neuvieme boucle de correction a ete commitee et poussee sur la branche
+`codex/mvp-ui-ux-loop` avec le commit `5f166df`
+(`Guide employee assignment add flows`). Elle traite la priorite issue de la
+re-analyse precedente : reduire la rupture UX provoquee par les actions
+`+ ajouter un role` et `+ ajouter a une equipe` dans la grille Salaries.
+
+#### Ce qui est maintenant branche
+
+Correction constatee par inspection de
+`src/Controller/EmployeeRoleAssignmentsController.php`,
+`src/Controller/EmployeeTeamAssignmentsController.php`,
+`templates/EmployeeRoleAssignments/add.php`,
+`templates/EmployeeTeamAssignments/add.php`,
+`tests/TestCase/Controller/EmployeeRoleAssignmentsControllerTest.php`,
+`tests/TestCase/Controller/EmployeeTeamAssignmentsControllerTest.php` et
+`webroot/css/orbit.css` :
+
+- `EmployeeRoleAssignments::add` accepte maintenant le contexte transmis par la
+  grille Salaries (`employee_team_assignment_id`, `start_month`,
+  `allocation_percent`) et l'affiche dans un formulaire metier.
+- `EmployeeTeamAssignments::add` accepte maintenant le contexte transmis par la
+  grille Salaries (`employee_id`, `start_month`, `occupation_percent`) et
+  l'affiche dans un formulaire metier.
+- Les champs techniques `created_at` et `updated_at` ne sont plus exposes a
+  l'utilisateur dans ces deux formulaires ; ils sont alimentes cote serveur au
+  moment de la sauvegarde.
+- Les formulaires generiques de type CRUD ont ete remplaces par des formulaires
+  guides en francais avec sections, contexte visible, libelles metier et notes
+  d'aide.
+- Les boutons visibles sont maintenant alignes avec le parcours Salaries :
+  `Retour a la grille Salaries`, `Annuler`, `Ajouter le role` et
+  `Ajouter a l'equipe`.
+- Apres sauvegarde, les deux controleurs redirigent vers `Employees::index` au
+  lieu de renvoyer vers les index techniques des affectations.
+- Les messages flash de succes et d'erreur sont francises.
+- `webroot/css/orbit.css` ajoute `orbit-alert-info` pour afficher le contexte
+  sans donner l'impression d'une erreur.
+- Les tests ajoutés couvrent l'affichage des formulaires metier depuis la
+  grille Salaries, l'absence des champs techniques, les libelles attendus et le
+  retour vers `Employees::index` apres sauvegarde.
+
+Conclusion : l'ecart "ajout role/equipe trop CRUD" est fortement reduit. Le
+parcours n'est plus un formulaire technique brut en anglais et ne perd plus
+l'utilisateur dans les index d'affectations apres creation.
+
+#### Limites restantes apres `5f166df`
+
+- Les ajouts role/equipe ne sont pas encore de vraies modales ou panneaux
+  inline dans la grille Salaries. L'utilisateur quitte encore la page tableur,
+  meme si le retour et le contexte sont maintenant controles.
+- L'occupation equipe (`occupation_percent`) reste non editable inline dans la
+  grille Salaries. Les diagnostics rendent le probleme visible, mais la
+  correction directe dans la cellule reste absente.
+- La suppression de lignes role/equipe depuis la grille n'est pas exposee.
+  L'action de suppression branchee reste centree sur le salarie selectionne.
+- Les actions `Gerer les roles` et `Gerer les equipes` du ruban Salaries
+  restent des liens vers les index `Roles::index` et `Teams::index`, pas des
+  interfaces contextuelles depuis la grille.
+- Les vues Service, Departement et Societe restent des vues de synthese
+  ameliorees, mais pas encore des cockpits detailles avec consolidations
+  completes, ecarts, causes et actions de correction.
+- Des libelles et actions CRUD restent visibles dans plusieurs parcours MVP
+  hors de cette correction.
+
+#### Priorites restantes reevaluees
+
+Priorite 1 - edition occupation equipe dans Salaries :
+
+- Etat : ouvert.
+- Les erreurs d'occupation sont visibles depuis `e66e6aa`, mais l'utilisateur
+  ne peut pas encore corriger `occupation_percent` dans la grille.
+- Prochaine correction recommandee : ajouter l'autosave inline de
+  `occupation_percent`, puis recalculer les diagnostics comme pour
+  `allocation_percent`.
+
+Priorite 2 - suppression de lignes role/equipe :
+
+- Etat : ouvert.
+- Le tableur Salaries permet de supprimer un salarie selectionne, mais pas de
+  retirer directement une affectation role ou equipe.
+- Prochaine correction recommandee : ajouter des actions de suppression par
+  ligne avec confirmation, retour JSON et recalcul des diagnostics.
+
+Priorite 3 - modales ou panneaux contextuels Salaries :
+
+- Etat : partiellement traite.
+- Les formulaires d'ajout sont maintenant metier et reviennent a la grille,
+  mais ils restent sur des pages dediees.
+- Prochaine correction recommandee : transformer ces pages en panneaux ou
+  modales ouverts depuis le tableur si l'objectif pilote exige une continuite
+  totale de saisie.
+
+Priorite 4 - cockpits Service, Departement, Societe :
+
+- Etat : partiellement fait.
+- Les index ont ete enrichis et la capacite est filtrable, mais les vues ne
+  regroupent pas encore en un meme espace les projets, charges, capacites,
+  ecarts, consolidations et causes.
+
+Priorite 5 - harmonisation UI et libelles CRUD :
+
+- Etat : ouvert.
+- Les deux formulaires d'affectation salaries sont maintenant francises, mais
+  le nettoyage doit continuer sur les autres ecrans visibles du MVP.
+
+#### Verification executee pour cette mise a jour
+
+Inspection realisee :
+
+- `src/Controller/EmployeeRoleAssignmentsController.php`
+- `src/Controller/EmployeeTeamAssignmentsController.php`
+- `templates/EmployeeRoleAssignments/add.php`
+- `templates/EmployeeTeamAssignments/add.php`
+- `tests/TestCase/Controller/EmployeeRoleAssignmentsControllerTest.php`
+- `tests/TestCase/Controller/EmployeeTeamAssignmentsControllerTest.php`
+- `webroot/css/orbit.css`
+- `docs/rapport-mvp-ui-ux.md`
+
+Verification executee apres mise a jour de ce rapport :
+
+- `/opt/homebrew/opt/php@8.3/bin/php vendor/bin/phpunit tests/TestCase/Controller/EmployeeTeamAssignmentsControllerTest.php` : OK, PHP 8.3.21, 2 tests, 13 assertions.
+- `/opt/homebrew/opt/php@8.3/bin/php vendor/bin/phpunit tests/TestCase/Controller/EmployeeRoleAssignmentsControllerTest.php` : OK, PHP 8.3.21, 2 tests, 13 assertions.
+- `/opt/homebrew/opt/php@8.3/bin/php vendor/bin/phpunit tests/TestCase/Controller/EmployeesControllerTest.php` : OK, PHP 8.3.21, 2 tests, 10 assertions.
+- `git diff --check` : OK.
+
+Aucun SQL n'est necessaire : `5f166df` reutilise la structure existante et
+cette mise a jour ne modifie que la documentation.
+
+Etat global apres cette mise a jour : boucle a poursuivre. Les flux d'ajout
+role/equipe Salaries sont maintenant contextualises, francises et reconnectes a
+la grille apres sauvegarde, mais `tout est OK` n'est pas defendable tant que
+l'occupation equipe n'est pas editable inline, que la suppression de lignes
+role/equipe reste absente, que les actions role/equipe ne sont pas encore des
+modales ou panneaux contextuels, et que les vues Service/Departement/Societe ne
+sont pas encore des cockpits metier complets.
+
 ## Etat general
 
 Le projet dispose deja d'un socle technique solide et d'une intention produit claire. Les entites principales du MVP sont presentes dans le code : organisation, salaries, roles, projets, versions, activites, charges, jalons, rapports de publication et droits utilisateurs.
