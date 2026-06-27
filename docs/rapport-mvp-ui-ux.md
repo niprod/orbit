@@ -1921,6 +1921,100 @@ Verification executee :
 - `/opt/homebrew/opt/php@8.3/bin/php vendor/bin/phpunit tests/TestCase/Controller/EmployeesControllerTest.php` : OK, PHP 8.3.21, 2 tests, 10 assertions.
 - `git diff --check` : OK.
 
+### Iteration 10 - commit `296dfaa`
+
+La dixieme boucle de correction a ete commitee et poussee sur la branche
+`codex/mvp-ui-ux-loop` avec le commit `296dfaa` (`Add inline team occupation autosave`).
+
+Cette iteration repond a la priorite identifiee dans la re-analyse precedente :
+rendre l'occupation equipe directement modifiable depuis la grille Salaries,
+au meme niveau d'accessibilite que l'allocation role.
+
+#### Corrections maintenant branchees
+
+Par inspection de `src/Controller/EmployeesController.php`,
+`templates/Employees/index.php`, `tests/TestCase/Controller/EmployeesControllerTest.php`
+et `webroot/css/orbit.css`, les points suivants sont maintenant effectifs :
+
+- `EmployeesController::updateTeamOccupation` ajoute un endpoint dedie pour
+  autosauvegarder `occupation_percent` depuis une cellule de la grille.
+- L'endpoint accepte `PATCH`, `POST` et `PUT`, puis refuse les utilisateurs
+  non administrateurs.
+- Les validations serveur couvrent la valeur numerique, la plage `0-100`, le
+  format de mois `YYYY-MM`, la coherence entre l'URL et
+  `employee_team_assignment_id`, la coherence avec le salarie, et l'activite de
+  l'affectation equipe sur le mois modifie.
+- Apres sauvegarde, le serveur renvoie `occupation_percent` et les diagnostics
+  recalcules pour le salarie et le mois concernes.
+- La grille Salaries affiche maintenant une saisie inline `Occ. equipe` en plus
+  de la saisie `Alloc. role`.
+- L'autosave client `saveOccupation` appelle l'endpoint dedie avec le token
+  CSRF, affiche les etats de sauvegarde, remonte les erreurs serveur et
+  declenche le recalcul visuel.
+- Les cellules miroir de la meme affectation equipe sont mises a jour par
+  `updateMirroredOccupationCells`, ce qui evite qu'une occupation modifiee
+  reste incoherente sur les autres lignes role de la meme equipe.
+- Les capacites calculees, les totaux et les diagnostics sont recalcules apres
+  changement d'occupation.
+- La distinction visuelle entre `Occ. equipe` et `Alloc. role` est explicite
+  via des mini-libelles et un style dedie pour l'input occupation.
+- Le texte d'introduction de la page Salaries indique maintenant que l'autosave
+  couvre l'occupation equipe et les allocations de role.
+
+#### Verification de la correction
+
+Le test `EmployeesControllerTest` a ete etendu :
+
+- il verifie que la grille expose `data-occupation-input` et le libelle
+  `Occ. equipe` ;
+- il couvre `PATCH /employees/update-team-occupation/10` ;
+- il verifie la reponse JSON, la valeur sauvegardee et les diagnostics
+  recalcules.
+
+Verification executee pour cette mise a jour documentaire :
+
+- `/opt/homebrew/opt/php@8.3/bin/php vendor/bin/phpunit tests/TestCase/Controller/EmployeesControllerTest.php` : OK, PHP 8.3.21, 3 tests, 18 assertions.
+- `git diff --check` : OK.
+
+#### Limites restantes
+
+Cette correction ferme un ecart important de la vue Salaries : l'utilisateur
+peut maintenant corriger directement une occupation equipe excessive ou
+incorrecte sans quitter la grille.
+
+La conformite MVP complete n'est toutefois pas encore defendable :
+
+- La suppression de lignes role/equipe reste absente dans la grille Salaries.
+  Le ruban permet de supprimer un salarie selectionne, mais pas une affectation
+  role ou equipe precise.
+- Les actions `Gerer les roles` et `Gerer les equipes` du ruban Salaries
+  ouvrent encore des vues referentielles separees. Elles ne sont pas encore des
+  modales ou panneaux contextuels dans le flux de la grille.
+- Les formulaires d'ajout role/equipe sont maintenant metier et contextualises,
+  mais ils restent des pages dediees plutot que des controles inline.
+- Les vues Service, Departement et Societe sont plus lisibles qu'au debut de la
+  boucle, mais restent insuffisamment consolidees pour servir de cockpits
+  metier complets : aggregats profonds, detail des ecarts, navigation projet /
+  activite et synthese capacite doivent encore etre harmonises.
+- Plusieurs libelles et actions CRUD restent visibles dans les zones projet,
+  activites, jalons et referentiels. L'harmonisation francaise et la
+  priorisation des actions ne sont pas terminees.
+- La synthese generale historique plus bas dans ce rapport contient encore des
+  constats initiaux qui doivent etre relus lors d'une passe documentaire
+  finale, car certaines corrections recentes y sont encore listees comme
+  manquantes.
+
+Aucune migration SQL n'est necessaire pour cette iteration : le commit
+`296dfaa` exploite le champ existant `occupation_percent` et cette mise a jour
+ne modifie que la documentation.
+
+Etat global apres cette mise a jour : boucle a poursuivre.
+
+Prochaine correction recommandee : ajouter dans la grille Salaries des actions
+claires de suppression pour les affectations role et equipe, avec confirmation,
+retour visuel et recalcul des diagnostics/totaux, puis traiter les actions
+roles/equipes du ruban sous forme de modales ou panneaux contextuels.
+
 ## Etat general
 
 Le projet dispose deja d'un socle technique solide et d'une intention produit claire. Les entites principales du MVP sont presentes dans le code : organisation, salaries, roles, projets, versions, activites, charges, jalons, rapports de publication et droits utilisateurs.
