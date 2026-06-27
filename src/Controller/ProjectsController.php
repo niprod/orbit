@@ -136,7 +136,7 @@ class ProjectsController extends AppController
     {
         $project = $this->Projects->newEmptyEntity();
         if ($this->request->is('post')) {
-            $project = $this->Projects->patchEntity($project, $this->request->getData());
+            $project = $this->Projects->patchEntity($project, $this->normalizeProjectFormData($this->request->getData()));
             if (!$this->canManageProject($project)) {
                 $this->Flash->error(__('You do not have permission to manage this project.'));
 
@@ -149,7 +149,9 @@ class ProjectsController extends AppController
             }
             $this->Flash->error(__('The project could not be saved. Please, try again.'));
         }
-        $parentProjects = $this->Projects->ParentProjects->find('list', limit: 200)->all();
+        $parentProjects = $this->Projects->ParentProjects->find('list', limit: 200)
+            ->orderBy(['ParentProjects.name' => 'ASC'])
+            ->all();
         $departments = $this->Projects->Departments->find('list', limit: 200)->all();
         $services = $this->Projects->Services->find('list', limit: 200)->all();
         $teams = $this->Projects->Teams->find('list', limit: 200)->all();
@@ -162,7 +164,7 @@ class ProjectsController extends AppController
     {
         $project = $this->Projects->get($id, contain: []);
         if ($this->request->is(['patch', 'post', 'put'])) {
-            $project = $this->Projects->patchEntity($project, $this->request->getData());
+            $project = $this->Projects->patchEntity($project, $this->normalizeProjectFormData($this->request->getData()));
             if (!$this->canManageProject($project)) {
                 $this->Flash->error(__('You do not have permission to manage this project.'));
 
@@ -175,7 +177,10 @@ class ProjectsController extends AppController
             }
             $this->Flash->error(__('The project could not be saved. Please, try again.'));
         }
-        $parentProjects = $this->Projects->ParentProjects->find('list', limit: 200)->all();
+        $parentProjects = $this->Projects->ParentProjects->find('list', limit: 200)
+            ->where(['ParentProjects.id !=' => $project->id])
+            ->orderBy(['ParentProjects.name' => 'ASC'])
+            ->all();
         $departments = $this->Projects->Departments->find('list', limit: 200)->all();
         $services = $this->Projects->Services->find('list', limit: 200)->all();
         $teams = $this->Projects->Teams->find('list', limit: 200)->all();
@@ -519,6 +524,31 @@ class ProjectsController extends AppController
             $targetMilestone->linked_program_milestone_id = $targetLinkedId;
             $this->Projects->ProjectVersions->Milestones->saveOrFail($targetMilestone);
         }
+    }
+
+    /**
+     * @param array<string, mixed> $data
+     * @return array<string, mixed>
+     */
+    private function normalizeProjectFormData(array $data): array
+    {
+        $level = (string)($data['organization_level'] ?? '');
+
+        $data['is_program'] = $level === 'society' ? '1' : '0';
+
+        if ($level !== 'department') {
+            $data['department_id'] = null;
+        }
+        if ($level !== 'service') {
+            $data['service_id'] = null;
+        }
+        if ($level !== 'team') {
+            $data['team_id'] = null;
+        }
+
+        $data['has_level_skip'] = !empty($data['has_level_skip']) ? '1' : '0';
+
+        return $data;
     }
 
     private function resolveRootProjectId(int $projectId): int
