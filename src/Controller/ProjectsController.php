@@ -163,8 +163,17 @@ class ProjectsController extends AppController
     public function edit($id = null): ?Response
     {
         $project = $this->Projects->get($id, contain: []);
+        if (!$this->canManageProject($project)) {
+            $this->Flash->error(__('You do not have permission to manage this project.'));
+
+            return $this->redirect(['action' => 'index']);
+        }
+
         if ($this->request->is(['patch', 'post', 'put'])) {
-            $project = $this->Projects->patchEntity($project, $this->normalizeProjectFormData($this->request->getData()));
+            $project = $this->Projects->patchEntity(
+                $project,
+                $this->normalizeProjectFormData($this->request->getData(), $project->organization_level)
+            );
             if (!$this->canManageProject($project)) {
                 $this->Flash->error(__('You do not have permission to manage this project.'));
 
@@ -530,8 +539,12 @@ class ProjectsController extends AppController
      * @param array<string, mixed> $data
      * @return array<string, mixed>
      */
-    private function normalizeProjectFormData(array $data): array
+    private function normalizeProjectFormData(array $data, ?string $currentLevel = null): array
     {
+        if (!array_key_exists('organization_level', $data) && $currentLevel !== null) {
+            $data['organization_level'] = $currentLevel;
+        }
+
         $level = (string)($data['organization_level'] ?? '');
 
         $data['is_program'] = $level === 'society' ? '1' : '0';

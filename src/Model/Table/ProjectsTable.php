@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Model\Table;
 
+use Cake\Datasource\EntityInterface;
 use Cake\ORM\RulesChecker;
 use Cake\ORM\Table;
 use Cake\Validation\Validator;
@@ -34,6 +35,13 @@ use Cake\Validation\Validator;
  */
 class ProjectsTable extends Table
 {
+    private const ORGANIZATION_LEVEL_RANKS = [
+        'society' => 1,
+        'department' => 2,
+        'service' => 3,
+        'team' => 4,
+    ];
+
     /**
      * Initialize method
      *
@@ -173,7 +181,133 @@ class ProjectsTable extends Table
         $rules->add($rules->existsIn(['department_id'], 'Departments'), ['errorField' => 'department_id']);
         $rules->add($rules->existsIn(['service_id'], 'Services'), ['errorField' => 'service_id']);
         $rules->add($rules->existsIn(['team_id'], 'Teams'), ['errorField' => 'team_id']);
+        $rules->add(
+            fn (EntityInterface $entity, array $options): bool => $this->isOrganizationLevelUnchanged($entity),
+            'organizationLevelUnchanged',
+            [
+                'errorField' => 'organization_level',
+                'message' => __('The organization level cannot be changed after creation.'),
+            ]
+        );
+        $rules->add(
+            fn (EntityInterface $entity, array $options): bool => $this->hasValidParentHierarchy($entity),
+            'parentHierarchy',
+            [
+                'errorField' => 'parent_project_id',
+                'message' => __('The parent project must be higher in the organization hierarchy.'),
+            ]
+        );
+        $rules->add(
+            fn (EntityInterface $entity, array $options): bool => $this->hasConfirmedLevelSkip($entity),
+            'levelSkipConfirmation',
+            [
+                'errorField' => 'has_level_skip',
+                'message' => __('Confirm the level skip before attaching this project to a non-adjacent parent.'),
+            ]
+        );
+        $rules->add(
+            fn (EntityInterface $entity, array $options): bool => $this->hasAcyclicParentHierarchy($entity),
+            'parentCycle',
+            [
+                'errorField' => 'parent_project_id',
+                'message' => __('The parent project cannot be the project itself or one of its descendants.'),
+            ]
+        );
 
         return $rules;
+    }
+
+    private function isOrganizationLevelUnchanged(EntityInterface $entity): bool
+    {
+        if ($entity->isNew() || !$entity->isDirty('organization_level')) {
+            return true;
+        }
+
+        return $entity->getOriginal('organization_level') === $entity->get('organization_level');
+    }
+
+    private function hasValidParentHierarchy(EntityInterface $entity): bool
+    {
+        $parentProjectId = $entity->get('parent_project_id');
+        if ($parentProjectId === null || $parentProjectId === '') {
+            return true;
+        }
+
+        $parentLevel = $this->findProjectLevel((int)$parentProjectId);
+        $childLevel = (string)$entity->get('organization_level');
+        if ($parentLevel === null || !isset(self::ORGANIZATION_LEVEL_RANKS[$childLevel])) {
+            return true;
+        }
+
+        return self::ORGANIZATION_LEVEL_RANKS[$parentLevel] < self::ORGANIZATION_LEVEL_RANKS[$childLevel];
+    }
+
+    private function hasConfirmedLevelSkip(EntityInterface $entity): bool
+    {
+        $parentProjectId = $entity->get('parent_project_id');
+        if ($parentProjectId === null || $parentProjectId === '') {
+            return true;
+        }
+
+        $parentLevel = $this->findProjectLevel((int)$parentProjectId);
+        $childLevel = (string)$entity->get('organization_level');
+        if ($parentLevel === null || !isset(self::ORGANIZATION_LEVEL_RANKS[$childLevel])) {
+            return true;
+        }
+
+        $levelDistance = self::ORGANIZATION_LEVEL_RANKS[$childLevel] - self::ORGANIZATION_LEVEL_RANKS[$parentLevel];
+        if ($levelDistance <= 1) {
+            return true;
+        }
+
+        return (bool)$entity->get('has_level_skip');
+    }
+
+    private function hasAcyclicParentHierarchy(EntityInterface $entity): bool
+    {
+        $parentProjectId = $entity->get('parent_project_id');
+        $projectId = $entity->get('id');
+        if ($projectId === null || $parentProjectId === null || $parentProjectId === '') {
+            return true;
+        }
+
+        $projectId = (int)$projectId;
+        $currentParentId = (int)$parentProjectId;
+        $visitedProjectIds = [];
+
+        while ($currentParentId > 0) {
+            if ($currentParentId === $projectId || isset($visitedProjectIds[$currentParentId])) {
+                return false;
+            }
+
+            $visitedProjectIds[$currentParentId] = true;
+            $parent = $this->find()
+                ->select(['id', 'parent_project_id'])
+                ->where(['id' => $currentParentId])
+                ->first();
+            if ($parent === null || $parent->parent_project_id === null) {
+                return true;
+            }
+
+            $currentParentId = (int)$parent->parent_project_id;
+        }
+
+        return true;
+    }
+
+    private function findProjectLevel(int $projectId): ?string
+    {
+        $project = $this->find()
+            ->select(['id', 'organization_level'])
+            ->where(['id' => $projectId])
+            ->first();
+
+        if ($project === null) {
+            return null;
+        }
+
+        $level = (string)$project->organization_level;
+
+        return isset(self::ORGANIZATION_LEVEL_RANKS[$level]) ? $level : null;
     }
 }
