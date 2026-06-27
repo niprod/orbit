@@ -36,8 +36,9 @@ class EmployeesController extends AppController
                 'label' => sprintf('%d-26', $month),
             ];
         }
+        $employeeDiagnostics = $this->buildEmployeeDiagnostics($employees, $months);
 
-        $this->set(compact('employees', 'months'));
+        $this->set(compact('employees', 'months', 'employeeDiagnostics'));
     }
 
     /**
@@ -89,9 +90,7 @@ class EmployeesController extends AppController
         $roleAssignments = $this->fetchTable('EmployeeRoleAssignments');
 
         try {
-            $roleAssignment = $roleAssignments->get($id, [
-                'contain' => ['EmployeeTeamAssignments'],
-            ]);
+            $roleAssignment = $roleAssignments->get($id, contain: ['EmployeeTeamAssignments']);
         } catch (RecordNotFoundException $exception) {
             return $this->jsonResponse([
                 'success' => false,
@@ -133,12 +132,21 @@ class EmployeesController extends AppController
         }
 
         $capacityPercent = (float)$teamAssignment->occupation_percent * (float)$roleAssignment->allocation_percent / 100.0;
+        $employee = $this->Employees->get($employeeId, contain: [
+            'EmployeeTeamAssignments' => [
+                'EmployeeRoleAssignments',
+            ],
+        ]);
+        $diagnostics = $this->buildEmployeeDiagnostics([$employee], [
+            ['key' => $month, 'label' => $month],
+        ]);
 
         return $this->jsonResponse([
             'success' => true,
             'message' => __('Saved.'),
             'allocation_percent' => (float)$roleAssignment->allocation_percent,
             'capacity_percent' => $capacityPercent,
+            'diagnostics' => $diagnostics,
         ]);
     }
 
@@ -240,6 +248,82 @@ class EmployeesController extends AppController
         }
 
         return $end === '' || $monthKey <= $end;
+    }
+
+    /**
+     * Build diagnostics used by the server-rendered grid and by autosave responses.
+     *
+     * @param iterable<object> $employees Employees with EmployeeTeamAssignments and EmployeeRoleAssignments contained.
+     * @param array<int, array{key:string,label?:string}> $months Grid months.
+     * @return array<string, array>
+     */
+    private function buildEmployeeDiagnostics(iterable $employees, array $months): array
+    {
+        $diagnostics = [
+            'employeeMonths' => [],
+            'assignmentMonths' => [],
+            'employeeSummary' => [],
+        ];
+
+        foreach ($employees as $employee) {
+            $employeeId = (string)$employee->id;
+            $assignments = $employee->employee_team_assignments ?? [];
+            foreach ($months as $month) {
+                $monthKey = $month['key'];
+                $employeeOccupation = 0.0;
+                foreach ($assignments as $assignment) {
+                    if (!$this->monthIsActive($assignment, $monthKey)) {
+                        continue;
+                    }
+
+                    $employeeOccupation += (float)$assignment->occupation_percent;
+                    $activeRoleCount = 0;
+                    $roleAllocation = 0.0;
+                    foreach ($assignment->employee_role_assignments ?? [] as $roleAssignment) {
+                        if (!$this->monthIsActive($roleAssignment, $monthKey)) {
+                            continue;
+                        }
+
+                        $activeRoleCount++;
+                        $roleAllocation += (float)$roleAssignment->allocation_percent;
+                    }
+
+                    if ($activeRoleCount > 0 && abs($roleAllocation - 100.0) > 0.01) {
+                        $assignmentId = (string)$assignment->id;
+                        $message = __('Répartition rôles {0} %, attendu 100 %.', $this->formatDiagnosticPercent($roleAllocation));
+                        $diagnostics['assignmentMonths'][$assignmentId][$monthKey] = [
+                            'type' => 'role_allocation',
+                            'severity' => 'error',
+                            'total' => $roleAllocation,
+                            'message' => $message,
+                        ];
+                        $diagnostics['employeeSummary'][$employeeId][] = $message;
+                    }
+                }
+
+                if ($employeeOccupation > 100.01) {
+                    $message = __('Occupation totale {0} %, maximum 100 %.', $this->formatDiagnosticPercent($employeeOccupation));
+                    $diagnostics['employeeMonths'][$employeeId][$monthKey] = [
+                        'type' => 'employee_occupation',
+                        'severity' => 'error',
+                        'total' => $employeeOccupation,
+                        'message' => $message,
+                    ];
+                    $diagnostics['employeeSummary'][$employeeId][] = $message;
+                }
+            }
+
+            if (isset($diagnostics['employeeSummary'][$employeeId])) {
+                $diagnostics['employeeSummary'][$employeeId] = array_values(array_unique($diagnostics['employeeSummary'][$employeeId]));
+            }
+        }
+
+        return $diagnostics;
+    }
+
+    private function formatDiagnosticPercent(float $value): string
+    {
+        return rtrim(rtrim(number_format($value, 1, ',', ' '), '0'), ',');
     }
 
     private function jsonResponse(array $payload, int $status = 200)

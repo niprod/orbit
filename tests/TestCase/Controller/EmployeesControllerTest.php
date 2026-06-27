@@ -1,0 +1,167 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Test\TestCase\Controller;
+
+use Cake\TestSuite\IntegrationTestTrait;
+use Cake\TestSuite\TestCase;
+
+class EmployeesControllerTest extends TestCase
+{
+    use IntegrationTestTrait;
+
+    /**
+     * Fixtures
+     *
+     * @var array<string>
+     */
+    protected array $fixtures = [
+        'app.Users',
+        'app.Departments',
+        'app.Services',
+        'app.Teams',
+        'app.Roles',
+        'app.Employees',
+        'app.EmployeeTeamAssignments',
+        'app.EmployeeRoleAssignments',
+    ];
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->getTableLocator()->get('EmployeeRoleAssignments')->deleteAll([]);
+        $this->getTableLocator()->get('EmployeeTeamAssignments')->deleteAll([]);
+        $this->getTableLocator()->get('Employees')->deleteAll([]);
+    }
+
+    public function testIndexShowsAllocationDiagnostics(): void
+    {
+        $this->createEmployeeAllocationScenario();
+
+        $this->get('/employees');
+
+        $this->assertResponseOk();
+        $this->assertResponseContains('Occupation totale 120 %, maximum 100 %.');
+        $this->assertResponseContains('Répartition rôles 60 %, attendu 100 %.');
+        $this->assertResponseContains('data-diagnostic-cell');
+        $this->assertResponseContains('orbit-diagnostic-error');
+    }
+
+    public function testUpdateRoleAllocationReturnsRecalculatedDiagnostics(): void
+    {
+        $this->createEmployeeAllocationScenario();
+
+        $this->enableCsrfToken();
+        $this->configRequest([
+            'headers' => ['Accept' => 'application/json'],
+        ]);
+        $this->patch('/employees/update-role-allocation/10', [
+            'employee_id' => 10,
+            'employee_team_assignment_id' => 10,
+            'allocation_percent' => 40,
+            'month' => '2026-01',
+        ]);
+
+        $this->assertResponseOk();
+        $payload = json_decode((string)$this->_response->getBody(), true);
+        $this->assertTrue($payload['success']);
+        $this->assertEquals(40.0, $payload['allocation_percent']);
+        $this->assertSame(
+            'Répartition rôles 70 %, attendu 100 %.',
+            $payload['diagnostics']['assignmentMonths']['10']['2026-01']['message']
+        );
+        $this->assertSame(
+            'Occupation totale 120 %, maximum 100 %.',
+            $payload['diagnostics']['employeeMonths']['10']['2026-01']['message']
+        );
+    }
+
+    private function createEmployeeAllocationScenario(): void
+    {
+        $now = '2026-06-27 10:00:00';
+
+        $this->getTableLocator()->get('Roles')->insertQuery()
+            ->insert(['id', 'department_id', 'name', 'created_at', 'updated_at'])
+            ->values([
+                'id' => 2,
+                'department_id' => 1,
+                'name' => 'Product owner',
+                'created_at' => $now,
+                'updated_at' => $now,
+            ])
+            ->execute();
+
+        $this->getTableLocator()->get('Employees')->insertQuery()
+            ->insert(['id', 'first_name', 'last_name', 'email', 'start_date', 'end_date', 'created_at', 'updated_at'])
+            ->values([
+                'id' => 10,
+                'first_name' => 'Ada',
+                'last_name' => 'Lovelace',
+                'email' => 'ada@example.test',
+                'start_date' => '2026-01-01',
+                'end_date' => null,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ])
+            ->execute();
+
+        $this->getTableLocator()->get('EmployeeTeamAssignments')->insertQuery()
+            ->insert(['id', 'employee_id', 'team_id', 'start_month', 'end_month', 'occupation_percent', 'created_at', 'updated_at'])
+            ->values([
+                'id' => 10,
+                'employee_id' => 10,
+                'team_id' => 1,
+                'start_month' => '2026-01',
+                'end_month' => '2026-12',
+                'occupation_percent' => 60,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ])
+            ->values([
+                'id' => 11,
+                'employee_id' => 10,
+                'team_id' => 1,
+                'start_month' => '2026-01',
+                'end_month' => '2026-12',
+                'occupation_percent' => 60,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ])
+            ->execute();
+
+        $this->getTableLocator()->get('EmployeeRoleAssignments')->insertQuery()
+            ->insert(['id', 'employee_team_assignment_id', 'role_id', 'start_month', 'end_month', 'allocation_percent', 'created_at', 'updated_at'])
+            ->values([
+                'id' => 10,
+                'employee_team_assignment_id' => 10,
+                'role_id' => 1,
+                'start_month' => '2026-01',
+                'end_month' => '2026-12',
+                'allocation_percent' => 30,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ])
+            ->values([
+                'id' => 11,
+                'employee_team_assignment_id' => 10,
+                'role_id' => 2,
+                'start_month' => '2026-01',
+                'end_month' => '2026-12',
+                'allocation_percent' => 30,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ])
+            ->values([
+                'id' => 12,
+                'employee_team_assignment_id' => 11,
+                'role_id' => 1,
+                'start_month' => '2026-01',
+                'end_month' => '2026-12',
+                'allocation_percent' => 100,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ])
+            ->execute();
+    }
+}

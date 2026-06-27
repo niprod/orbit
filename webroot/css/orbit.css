@@ -555,6 +555,10 @@ textarea {
     background: var(--orbit-danger-bg) !important;
 }
 
+.orbit-diagnostic-error {
+    background: var(--orbit-danger-bg) !important;
+}
+
 .orbit-cell-saving {
     background: #fff4ce !important;
 }

@@ -3,6 +3,7 @@
  * @var \App\View\AppView $this
  * @var iterable<\App\Model\Entity\Employee> $employees
  * @var array<int, array{key:string,label:string}> $months
+ * @var array<string, array> $employeeDiagnostics
  */
 
 $formatPercent = static function ($value): string {
@@ -46,10 +47,23 @@ $teamRoleKey = static function (string $teamName, string $roleName): string {
 };
 
 $firstMonth = $months[0]['key'] ?? '2026-01';
+$employeeDiagnostics = $employeeDiagnostics ?? [
+    'employeeMonths' => [],
+    'assignmentMonths' => [],
+    'employeeSummary' => [],
+];
 $globalTotals = $emptyMonthTotals();
 $teamTotals = [];
 $roleTotals = [];
 $teamRoleTotals = [];
+
+$diagnosticMessage = static function (?array $diagnostic): ?string {
+    if ($diagnostic === null || empty($diagnostic['message'])) {
+        return null;
+    }
+
+    return (string)$diagnostic['message'];
+};
 ?>
 <div class="orbit-page-header">
     <div class="orbit-page-title">
@@ -140,6 +154,29 @@ $teamRoleTotals = [];
                     $rowIsIncomplete = $roleAssignment !== null && (float)$allocation <= 0;
                     $teamName = (string)$row['team'];
                     $roleName = (string)$row['role'];
+                    $rowDiagnosticMessages = [];
+                    foreach ($months as $rowMonth) {
+                        if ($assignment === null || !$monthIsActive($assignment, $rowMonth['key'])) {
+                            continue;
+                        }
+
+                        $employeeMonthDiagnostic = $employeeDiagnostics['employeeMonths'][(string)$employee->id][$rowMonth['key']] ?? null;
+                        $employeeMessage = $diagnosticMessage($employeeMonthDiagnostic);
+                        if ($employeeMessage !== null) {
+                            $rowDiagnosticMessages[] = $employeeMessage;
+                        }
+
+                        if ($roleAssignment === null || !$monthIsActive($roleAssignment, $rowMonth['key'])) {
+                            continue;
+                        }
+
+                        $assignmentMonthDiagnostic = $employeeDiagnostics['assignmentMonths'][(string)$assignment->id][$rowMonth['key']] ?? null;
+                        $assignmentMessage = $diagnosticMessage($assignmentMonthDiagnostic);
+                        if ($assignmentMessage !== null) {
+                            $rowDiagnosticMessages[] = $assignmentMessage;
+                        }
+                    }
+                    $rowDiagnosticMessages = array_values(array_unique($rowDiagnosticMessages));
                     ?>
                     <tr class="<?= $isAction ? 'orbit-action-row' : '' ?>" data-employee-row data-employee-id="<?= h((string)$employee->id) ?>" data-employee-name="<?= h($employeeLabel) ?>">
                         <?php if ($index === 0): ?>
@@ -149,6 +186,9 @@ $teamRoleTotals = [];
                                 <?php if ($employee->end_date !== null): ?>
                                     <span class="orbit-employee-meta"><?= h(__('Départ {0}', $employee->end_date)) ?></span>
                                 <?php endif; ?>
+                                <?php foreach (($employeeDiagnostics['employeeSummary'][(string)$employee->id] ?? []) as $summaryMessage): ?>
+                                    <span class="orbit-cell-note" data-employee-diagnostic-summary><?= h($summaryMessage) ?></span>
+                                <?php endforeach; ?>
                             </td>
                         <?php endif; ?>
                         <td class="orbit-sticky-col-2 orbit-col-team">
@@ -193,6 +233,15 @@ $teamRoleTotals = [];
                             <?php
                             $activeAssignment = $assignment !== null && $monthIsActive($assignment, $month['key']);
                             $activeRole = $roleAssignment !== null && $monthIsActive($roleAssignment, $month['key']);
+                            $employeeMonthDiagnostic = $employeeDiagnostics['employeeMonths'][(string)$employee->id][$month['key']] ?? null;
+                            $assignmentMonthDiagnostic = $assignment !== null
+                                ? ($employeeDiagnostics['assignmentMonths'][(string)$assignment->id][$month['key']] ?? null)
+                                : null;
+                            $cellMessages = array_values(array_filter([
+                                $activeAssignment ? $diagnosticMessage($employeeMonthDiagnostic) : null,
+                                $activeRole ? $diagnosticMessage($assignmentMonthDiagnostic) : null,
+                            ]));
+                            $cellDiagnosticMessage = implode(' ', array_unique($cellMessages));
                             $capacityValue = $activeAssignment && $activeRole
                                 ? ((float)$assignmentPercent * (float)$allocation / 100)
                                 : null;
@@ -202,11 +251,20 @@ $teamRoleTotals = [];
                                 $addToTotals($roleTotals, $roleName, $month['key'], $capacityValue);
                                 $addToTotals($teamRoleTotals, $teamRoleKey($teamName, $roleName), $month['key'], $capacityValue);
                             }
-                            $stateClass = $rowIsIncomplete && $activeRole ? ' orbit-cell-error' : '';
+                            $stateClass = ($rowIsIncomplete && $activeRole) || $cellDiagnosticMessage !== '' ? ' orbit-diagnostic-error' : '';
                             ?>
-                            <td class="orbit-month-col<?= h($stateClass) ?>" data-month="<?= h($month['key']) ?>">
+                            <td
+                                class="orbit-month-col<?= h($stateClass) ?>"
+                                data-month="<?= h($month['key']) ?>"
+                                data-diagnostic-cell
+                                data-employee-id="<?= h((string)$employee->id) ?>"
+                                data-employee-team-assignment-id="<?= h($assignment !== null ? (string)$assignment->id : '') ?>"
+                                data-active-assignment="<?= $activeAssignment ? '1' : '0' ?>"
+                                data-occupation-percent="<?= h($assignmentPercent !== null ? (string)$assignmentPercent : '') ?>"
+                            >
                                 <?php if ($isAction): ?>
                                     &nbsp;
+                                    <span class="orbit-cell-note" data-cell-diagnostic<?= $cellDiagnosticMessage === '' ? ' hidden' : '' ?>><?= h($cellDiagnosticMessage) ?></span>
                                 <?php elseif ($activeAssignment && $activeRole): ?>
                                     <input
                                         class="orbit-cell-input"
@@ -225,8 +283,10 @@ $teamRoleTotals = [];
                                         data-total-role="<?= h($roleName) ?>"
                                         data-total-team-role="<?= h($teamRoleKey($teamName, $roleName)) ?>"
                                     >
+                                    <span class="orbit-cell-note" data-cell-diagnostic<?= $cellDiagnosticMessage === '' ? ' hidden' : '' ?>><?= h($cellDiagnosticMessage) ?></span>
                                 <?php else: ?>
                                     <span class="orbit-muted-cell"><?= h(__('Hors période')) ?></span>
+                                    <span class="orbit-cell-note" data-cell-diagnostic<?= $cellDiagnosticMessage === '' ? ' hidden' : '' ?>><?= h($cellDiagnosticMessage) ?></span>
                                 <?php endif; ?>
                             </td>
                         <?php endforeach; ?>
@@ -235,6 +295,8 @@ $teamRoleTotals = [];
                                 <?= h(__('Action')) ?>
                             <?php elseif ($rowIsIncomplete): ?>
                                 <span class="orbit-pill orbit-pill-danger" data-row-status><?= h(__('Allocation à compléter')) ?></span>
+                            <?php elseif ($rowDiagnosticMessages !== []): ?>
+                                <span class="orbit-pill orbit-pill-danger" data-row-status><?= h($rowDiagnosticMessages[0]) ?></span>
                             <?php else: ?>
                                 <span class="orbit-pill" data-row-status><?= h(__('Synchronisé')) ?></span>
                             <?php endif; ?>
@@ -314,7 +376,7 @@ $teamRoleTotals = [];
     });
 
     const parsePercent = (value) => {
-        const normalized = value.trim().replace(/\s/g, '').replace(',', '.');
+        const normalized = String(value || '').trim().replace(/\s/g, '').replace(',', '.');
         if (normalized === '') {
             return null;
         }
@@ -324,6 +386,10 @@ $teamRoleTotals = [];
     };
 
     const formatPercent = (value) => formatter.format(Math.round(value * 10) / 10);
+    const formatDiagnosticPercent = (value) => formatPercent(value);
+
+    const employeeOccupationMessage = (value) => `Occupation totale ${formatDiagnosticPercent(value)} %, maximum 100 %.`;
+    const roleAllocationMessage = (value) => `Répartition rôles ${formatDiagnosticPercent(value)} %, attendu 100 %.`;
 
     const setCellState = (input, state, message) => {
         const cell = input.closest('td');
@@ -342,6 +408,144 @@ $teamRoleTotals = [];
             status.textContent = message;
             status.classList.toggle('orbit-pill-danger', state === 'error');
         }
+    };
+
+    const collectAllocationDiagnostics = () => {
+        const employeeAssignments = new Map();
+        const assignmentAllocations = new Map();
+        const assignmentEmployees = new Map();
+
+        grid.querySelectorAll('[data-diagnostic-cell][data-active-assignment="1"]').forEach((cell) => {
+            const employeeId = cell.dataset.employeeId || '';
+            const assignmentId = cell.dataset.employeeTeamAssignmentId || '';
+            const month = cell.dataset.month || '';
+            const occupation = parsePercent(cell.dataset.occupationPercent || '0') || 0;
+            if (!employeeId || !assignmentId || !month) {
+                return;
+            }
+
+            employeeAssignments.set(`${employeeId}|${month}|${assignmentId}`, {
+                employeeId,
+                month,
+                occupation,
+            });
+            assignmentEmployees.set(assignmentId, employeeId);
+        });
+
+        grid.querySelectorAll('[data-allocation-input]').forEach((input) => {
+            const employeeId = input.dataset.employeeId || '';
+            const assignmentId = input.dataset.employeeTeamAssignmentId || '';
+            const month = input.dataset.month || '';
+            const allocation = parsePercent(input.value);
+            if (!employeeId || !assignmentId || !month || allocation === null || Number.isNaN(allocation)) {
+                return;
+            }
+
+            assignmentEmployees.set(assignmentId, employeeId);
+            const assignmentKey = `${assignmentId}|${month}`;
+            assignmentAllocations.set(assignmentKey, (assignmentAllocations.get(assignmentKey) || 0) + allocation);
+        });
+
+        const employeeTotals = new Map();
+        employeeAssignments.forEach((entry) => {
+            const key = `${entry.employeeId}|${entry.month}`;
+            employeeTotals.set(key, (employeeTotals.get(key) || 0) + entry.occupation);
+        });
+
+        const employeeMonths = new Map();
+        employeeTotals.forEach((total, key) => {
+            if (total > 100.01) {
+                employeeMonths.set(key, employeeOccupationMessage(total));
+            }
+        });
+
+        const assignmentMonths = new Map();
+        assignmentAllocations.forEach((total, key) => {
+            if (Math.abs(total - 100) > 0.01) {
+                assignmentMonths.set(key, roleAllocationMessage(total));
+            }
+        });
+
+        return {employeeMonths, assignmentMonths, assignmentEmployees};
+    };
+
+    const refreshEmployeeDiagnosticSummary = (diagnostics) => {
+        const messagesByEmployee = new Map();
+        const addMessage = (employeeId, message) => {
+            if (!messagesByEmployee.has(employeeId)) {
+                messagesByEmployee.set(employeeId, new Set());
+            }
+            messagesByEmployee.get(employeeId).add(message);
+        };
+
+        diagnostics.employeeMonths.forEach((message, key) => {
+            const [employeeId] = key.split('|');
+            addMessage(employeeId, message);
+        });
+
+        diagnostics.assignmentMonths.forEach((message, key) => {
+            const [assignmentId] = key.split('|');
+            const employeeId = diagnostics.assignmentEmployees.get(assignmentId);
+            if (employeeId) {
+                addMessage(employeeId, message);
+            }
+        });
+
+        grid.querySelectorAll('[data-employee-select]').forEach((cell) => {
+            cell.querySelectorAll('[data-employee-diagnostic-summary]').forEach((node) => node.remove());
+            const messages = Array.from(messagesByEmployee.get(cell.dataset.employeeId || '') || []);
+            messages.forEach((message) => {
+                const summary = document.createElement('span');
+                summary.className = 'orbit-cell-note';
+                summary.dataset.employeeDiagnosticSummary = '';
+                summary.textContent = message;
+                cell.appendChild(summary);
+            });
+        });
+    };
+
+    const refreshAllocationDiagnostics = () => {
+        const diagnostics = collectAllocationDiagnostics();
+
+        grid.querySelectorAll('[data-diagnostic-cell]').forEach((cell) => {
+            const messages = [];
+            const employeeId = cell.dataset.employeeId || '';
+            const assignmentId = cell.dataset.employeeTeamAssignmentId || '';
+            const month = cell.dataset.month || '';
+            const employeeMessage = diagnostics.employeeMonths.get(`${employeeId}|${month}`);
+            const assignmentMessage = diagnostics.assignmentMonths.get(`${assignmentId}|${month}`);
+            if (employeeMessage) {
+                messages.push(employeeMessage);
+            }
+            if (assignmentMessage && !messages.includes(assignmentMessage)) {
+                messages.push(assignmentMessage);
+            }
+
+            const note = cell.querySelector('[data-cell-diagnostic]');
+            cell.classList.toggle('orbit-diagnostic-error', messages.length > 0);
+            if (note) {
+                note.textContent = messages.join(' ');
+                note.hidden = messages.length === 0;
+            }
+        });
+
+        grid.querySelectorAll('[data-employee-row]').forEach((row) => {
+            const status = row.querySelector('[data-row-status]');
+            if (!status) {
+                return;
+            }
+
+            const rowMessages = Array.from(row.querySelectorAll('[data-cell-diagnostic]'))
+                .filter((node) => !node.hidden && node.textContent.trim() !== '')
+                .map((node) => node.textContent.trim());
+            const zeroAllocation = Array.from(row.querySelectorAll('[data-allocation-input]'))
+                .some((input) => (parsePercent(input.value) || 0) <= 0);
+            const message = rowMessages[0] || (zeroAllocation ? 'Allocation à compléter' : 'Synchronisé');
+            status.textContent = message;
+            status.classList.toggle('orbit-pill-danger', message !== 'Synchronisé');
+        });
+
+        refreshEmployeeDiagnosticSummary(diagnostics);
     };
 
     const updateMirroredCells = (sourceInput, allocation) => {
@@ -415,6 +619,7 @@ $teamRoleTotals = [];
             updateMirroredCells(input, Number(payload.allocation_percent));
             recalculateTotals();
             setCellState(input, 'saved', payload.message || 'Enregistré');
+            refreshAllocationDiagnostics();
         } catch (error) {
             setCellState(input, 'error', error.message || 'Erreur serveur');
         }
@@ -423,6 +628,7 @@ $teamRoleTotals = [];
     grid.querySelectorAll('[data-allocation-input]').forEach((input) => {
         input.addEventListener('change', () => saveAllocation(input));
     });
+    refreshAllocationDiagnostics();
 
     const selectEmployee = (target) => {
         const employeeId = target.dataset.employeeId;
