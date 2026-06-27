@@ -44,6 +44,9 @@ class ServicesController extends AppController
      */
     public function add()
     {
+        if ($response = $this->requireAdminAccess()) {
+            return $response;
+        }
         $service = $this->Services->newEmptyEntity();
         if ($this->request->is('post')) {
             $service = $this->Services->patchEntity($service, $this->request->getData());
@@ -68,6 +71,9 @@ class ServicesController extends AppController
      */
     public function edit(?string $id = null)
     {
+        if ($response = $this->requireAdminAccess()) {
+            return $response;
+        }
         $service = $this->Services->get($id, contain: []);
         if ($this->request->is(['patch', 'post', 'put'])) {
             $service = $this->Services->patchEntity($service, $this->request->getData());
@@ -93,6 +99,9 @@ class ServicesController extends AppController
     public function delete(?string $id = null)
     {
         $this->request->allowMethod(['post', 'delete']);
+        if ($response = $this->requireAdminAccess()) {
+            return $response;
+        }
         $service = $this->Services->get($id);
         if ($this->Services->delete($service)) {
             $this->Flash->success(__('The service has been deleted.'));

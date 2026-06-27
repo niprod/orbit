@@ -43,6 +43,9 @@ class DepartmentsController extends AppController
      */
     public function add()
     {
+        if ($response = $this->requireAdminAccess()) {
+            return $response;
+        }
         $department = $this->Departments->newEmptyEntity();
         if ($this->request->is('post')) {
             $department = $this->Departments->patchEntity($department, $this->request->getData());
@@ -65,6 +68,9 @@ class DepartmentsController extends AppController
      */
     public function edit(?string $id = null)
     {
+        if ($response = $this->requireAdminAccess()) {
+            return $response;
+        }
         $department = $this->Departments->get($id, contain: []);
         if ($this->request->is(['patch', 'post', 'put'])) {
             $department = $this->Departments->patchEntity($department, $this->request->getData());
@@ -88,6 +94,9 @@ class DepartmentsController extends AppController
     public function delete(?string $id = null)
     {
         $this->request->allowMethod(['post', 'delete']);
+        if ($response = $this->requireAdminAccess()) {
+            return $response;
+        }
         $department = $this->Departments->get($id);
         if ($this->Departments->delete($department)) {
             $this->Flash->success(__('The department has been deleted.'));

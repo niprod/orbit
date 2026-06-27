@@ -44,6 +44,9 @@ class TeamsController extends AppController
      */
     public function add()
     {
+        if ($response = $this->requireAdminAccess()) {
+            return $response;
+        }
         $team = $this->Teams->newEmptyEntity();
         if ($this->request->is('post')) {
             $team = $this->Teams->patchEntity($team, $this->request->getData());
@@ -68,6 +71,9 @@ class TeamsController extends AppController
      */
     public function edit(?string $id = null)
     {
+        if ($response = $this->requireAdminAccess()) {
+            return $response;
+        }
         $team = $this->Teams->get($id, contain: []);
         if ($this->request->is(['patch', 'post', 'put'])) {
             $team = $this->Teams->patchEntity($team, $this->request->getData());
@@ -93,6 +99,9 @@ class TeamsController extends AppController
     public function delete(?string $id = null)
     {
         $this->request->allowMethod(['post', 'delete']);
+        if ($response = $this->requireAdminAccess()) {
+            return $response;
+        }
         $team = $this->Teams->get($id);
         if ($this->Teams->delete($team)) {
             $this->Flash->success(__('The team has been deleted.'));

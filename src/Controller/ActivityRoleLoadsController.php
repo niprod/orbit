@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use Cake\ORM\Query\SelectQuery;
+
 /**
  * ActivityRoleLoads Controller
  *
@@ -18,7 +20,12 @@ class ActivityRoleLoadsController extends AppController
     public function index()
     {
         $query = $this->ActivityRoleLoads->find()
-            ->contain(['Activities', 'Roles']);
+            ->matching('Activities', function (SelectQuery $query): SelectQuery {
+                return $query->matching('Projects', function (SelectQuery $query): SelectQuery {
+                    return $this->accessibleProjectsQuery($query);
+                });
+            })
+            ->contain(['Activities' => ['Projects', 'ProjectVersions' => ['Projects']], 'Roles']);
         $activityRoleLoads = $this->paginate($query);
 
         $this->set(compact('activityRoleLoads'));
@@ -33,7 +40,10 @@ class ActivityRoleLoadsController extends AppController
      */
     public function view(?string $id = null)
     {
-        $activityRoleLoad = $this->ActivityRoleLoads->get($id, contain: ['Activities', 'Roles']);
+        $activityRoleLoad = $this->ActivityRoleLoads->get($id, contain: ['Activities' => ['Projects', 'ProjectVersions' => ['Projects']], 'Roles']);
+        if ($response = $this->projectAccessDeniedResponse($activityRoleLoad->activity->project ?? $activityRoleLoad->activity->project_version->project)) {
+            return $response;
+        }
         $this->set(compact('activityRoleLoad'));
     }
 
@@ -47,6 +57,12 @@ class ActivityRoleLoadsController extends AppController
         $activityRoleLoad = $this->ActivityRoleLoads->newEmptyEntity();
         if ($this->request->is('post')) {
             $activityRoleLoad = $this->ActivityRoleLoads->patchEntity($activityRoleLoad, $this->request->getData());
+            if (isset($activityRoleLoad->activity_id)) {
+                $activity = $this->ActivityRoleLoads->Activities->get((int)$activityRoleLoad->activity_id, contain: ['Projects', 'ProjectVersions' => ['Projects']]);
+                if ($response = $this->projectManageDeniedResponse($activity->project ?? $activity->project_version->project)) {
+                    return $response;
+                }
+            }
             if ($this->ActivityRoleLoads->save($activityRoleLoad)) {
                 $this->Flash->success(__('The activity role load has been saved.'));
 
@@ -68,9 +84,18 @@ class ActivityRoleLoadsController extends AppController
      */
     public function edit(?string $id = null)
     {
-        $activityRoleLoad = $this->ActivityRoleLoads->get($id, contain: []);
+        $activityRoleLoad = $this->ActivityRoleLoads->get($id, contain: ['Activities' => ['Projects', 'ProjectVersions' => ['Projects']]]);
+        if ($response = $this->projectManageDeniedResponse($activityRoleLoad->activity->project ?? $activityRoleLoad->activity->project_version->project)) {
+            return $response;
+        }
         if ($this->request->is(['patch', 'post', 'put'])) {
             $activityRoleLoad = $this->ActivityRoleLoads->patchEntity($activityRoleLoad, $this->request->getData());
+            if (isset($activityRoleLoad->activity_id)) {
+                $activity = $this->ActivityRoleLoads->Activities->get((int)$activityRoleLoad->activity_id, contain: ['Projects', 'ProjectVersions' => ['Projects']]);
+                if ($response = $this->projectManageDeniedResponse($activity->project ?? $activity->project_version->project)) {
+                    return $response;
+                }
+            }
             if ($this->ActivityRoleLoads->save($activityRoleLoad)) {
                 $this->Flash->success(__('The activity role load has been saved.'));
 
@@ -93,7 +118,10 @@ class ActivityRoleLoadsController extends AppController
     public function delete(?string $id = null)
     {
         $this->request->allowMethod(['post', 'delete']);
-        $activityRoleLoad = $this->ActivityRoleLoads->get($id);
+        $activityRoleLoad = $this->ActivityRoleLoads->get($id, contain: ['Activities' => ['Projects', 'ProjectVersions' => ['Projects']]]);
+        if ($response = $this->projectManageDeniedResponse($activityRoleLoad->activity->project ?? $activityRoleLoad->activity->project_version->project)) {
+            return $response;
+        }
         if ($this->ActivityRoleLoads->delete($activityRoleLoad)) {
             $this->Flash->success(__('The activity role load has been deleted.'));
         } else {

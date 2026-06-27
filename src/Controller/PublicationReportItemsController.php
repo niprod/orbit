@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use Cake\ORM\Query\SelectQuery;
+
 /**
  * PublicationReportItems Controller
  *
@@ -18,7 +20,12 @@ class PublicationReportItemsController extends AppController
     public function index()
     {
         $query = $this->PublicationReportItems->find()
-            ->contain(['PublicationReports']);
+            ->matching('PublicationReports', function (SelectQuery $query): SelectQuery {
+                return $query->matching('Projects', function (SelectQuery $query): SelectQuery {
+                    return $this->accessibleProjectsQuery($query);
+                });
+            })
+            ->contain(['PublicationReports' => ['Projects', 'ProjectVersions' => ['Projects']]]);
         $publicationReportItems = $this->paginate($query);
 
         $this->set(compact('publicationReportItems'));
@@ -33,7 +40,10 @@ class PublicationReportItemsController extends AppController
      */
     public function view(?string $id = null)
     {
-        $publicationReportItem = $this->PublicationReportItems->get($id, contain: ['PublicationReports']);
+        $publicationReportItem = $this->PublicationReportItems->get($id, contain: ['PublicationReports' => ['Projects', 'ProjectVersions' => ['Projects']]]);
+        if ($response = $this->projectAccessDeniedResponse($publicationReportItem->publication_report->project)) {
+            return $response;
+        }
         $this->set(compact('publicationReportItem'));
     }
 
@@ -44,18 +54,9 @@ class PublicationReportItemsController extends AppController
      */
     public function add()
     {
-        $publicationReportItem = $this->PublicationReportItems->newEmptyEntity();
-        if ($this->request->is('post')) {
-            $publicationReportItem = $this->PublicationReportItems->patchEntity($publicationReportItem, $this->request->getData());
-            if ($this->PublicationReportItems->save($publicationReportItem)) {
-                $this->Flash->success(__('The publication report item has been saved.'));
+        $this->Flash->error(__('Publication report items are read-only.'));
 
-                return $this->redirect(['action' => 'index']);
-            }
-            $this->Flash->error(__('The publication report item could not be saved. Please, try again.'));
-        }
-        $publicationReports = $this->PublicationReportItems->PublicationReports->find('list', limit: 200)->all();
-        $this->set(compact('publicationReportItem', 'publicationReports'));
+        return $this->redirect(['controller' => 'PublicationReports', 'action' => 'index']);
     }
 
     /**
@@ -67,18 +68,9 @@ class PublicationReportItemsController extends AppController
      */
     public function edit(?string $id = null)
     {
-        $publicationReportItem = $this->PublicationReportItems->get($id, contain: []);
-        if ($this->request->is(['patch', 'post', 'put'])) {
-            $publicationReportItem = $this->PublicationReportItems->patchEntity($publicationReportItem, $this->request->getData());
-            if ($this->PublicationReportItems->save($publicationReportItem)) {
-                $this->Flash->success(__('The publication report item has been saved.'));
+        $this->Flash->error(__('Publication report items are read-only.'));
 
-                return $this->redirect(['action' => 'index']);
-            }
-            $this->Flash->error(__('The publication report item could not be saved. Please, try again.'));
-        }
-        $publicationReports = $this->PublicationReportItems->PublicationReports->find('list', limit: 200)->all();
-        $this->set(compact('publicationReportItem', 'publicationReports'));
+        return $this->redirect(['controller' => 'PublicationReports', 'action' => 'index']);
     }
 
     /**
@@ -91,13 +83,8 @@ class PublicationReportItemsController extends AppController
     public function delete(?string $id = null)
     {
         $this->request->allowMethod(['post', 'delete']);
-        $publicationReportItem = $this->PublicationReportItems->get($id);
-        if ($this->PublicationReportItems->delete($publicationReportItem)) {
-            $this->Flash->success(__('The publication report item has been deleted.'));
-        } else {
-            $this->Flash->error(__('The publication report item could not be deleted. Please, try again.'));
-        }
+        $this->Flash->error(__('Publication report items are read-only.'));
 
-        return $this->redirect(['action' => 'index']);
+        return $this->redirect(['controller' => 'PublicationReports', 'action' => 'index']);
     }
 }

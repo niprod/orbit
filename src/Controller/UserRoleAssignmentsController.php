@@ -44,6 +44,9 @@ class UserRoleAssignmentsController extends AppController
      */
     public function add()
     {
+        if ($response = $this->requireAdminAccess()) {
+            return $response;
+        }
         $userRoleAssignment = $this->UserRoleAssignments->newEmptyEntity();
         if ($this->request->is('post')) {
             $userRoleAssignment = $this->UserRoleAssignments->patchEntity($userRoleAssignment, $this->request->getData());
@@ -68,6 +71,9 @@ class UserRoleAssignmentsController extends AppController
      */
     public function edit(?string $id = null)
     {
+        if ($response = $this->requireAdminAccess()) {
+            return $response;
+        }
         $userRoleAssignment = $this->UserRoleAssignments->get($id, contain: []);
         if ($this->request->is(['patch', 'post', 'put'])) {
             $userRoleAssignment = $this->UserRoleAssignments->patchEntity($userRoleAssignment, $this->request->getData());
@@ -93,6 +99,9 @@ class UserRoleAssignmentsController extends AppController
     public function delete(?string $id = null)
     {
         $this->request->allowMethod(['post', 'delete']);
+        if ($response = $this->requireAdminAccess()) {
+            return $response;
+        }
         $userRoleAssignment = $this->UserRoleAssignments->get($id);
         if ($this->UserRoleAssignments->delete($userRoleAssignment)) {
             $this->Flash->success(__('The user role assignment has been deleted.'));

@@ -64,6 +64,7 @@ class AppController extends Controller
             'orbitUsers' => $users,
             'orbitCurrentUser' => $this->currentUser(),
             'orbitCurrentPermission' => $this->currentPermission(),
+            'orbitCanAdmin' => $this->canAdminister(),
         ]);
 
     }
@@ -110,6 +111,24 @@ class AppController extends Controller
             ->first();
 
         return $this->currentPermissionCache;
+    }
+
+    protected function canAdminister(): bool
+    {
+        $permission = $this->currentPermission();
+
+        return $permission === null || $permission->role === 'admin';
+    }
+
+    protected function requireAdminAccess(?string $message = null): ?Response
+    {
+        if ($this->canAdminister()) {
+            return null;
+        }
+
+        $this->Flash->error($message ?? __('This action is reserved for administrators.'));
+
+        return $this->redirect(['controller' => 'Projects', 'action' => 'index']);
     }
 
     protected function canViewProject(EntityInterface|array|Project $project): bool

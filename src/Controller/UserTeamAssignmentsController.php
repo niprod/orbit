@@ -44,6 +44,9 @@ class UserTeamAssignmentsController extends AppController
      */
     public function add()
     {
+        if ($response = $this->requireAdminAccess()) {
+            return $response;
+        }
         $userTeamAssignment = $this->UserTeamAssignments->newEmptyEntity();
         if ($this->request->is('post')) {
             $userTeamAssignment = $this->UserTeamAssignments->patchEntity($userTeamAssignment, $this->request->getData());
@@ -68,6 +71,9 @@ class UserTeamAssignmentsController extends AppController
      */
     public function edit(?string $id = null)
     {
+        if ($response = $this->requireAdminAccess()) {
+            return $response;
+        }
         $userTeamAssignment = $this->UserTeamAssignments->get($id, contain: []);
         if ($this->request->is(['patch', 'post', 'put'])) {
             $userTeamAssignment = $this->UserTeamAssignments->patchEntity($userTeamAssignment, $this->request->getData());
@@ -93,6 +99,9 @@ class UserTeamAssignmentsController extends AppController
     public function delete(?string $id = null)
     {
         $this->request->allowMethod(['post', 'delete']);
+        if ($response = $this->requireAdminAccess()) {
+            return $response;
+        }
         $userTeamAssignment = $this->UserTeamAssignments->get($id);
         if ($this->UserTeamAssignments->delete($userTeamAssignment)) {
             $this->Flash->success(__('The user team assignment has been deleted.'));

@@ -44,6 +44,9 @@ class UserPermissionsController extends AppController
      */
     public function add()
     {
+        if ($response = $this->requireAdminAccess()) {
+            return $response;
+        }
         $userPermission = $this->UserPermissions->newEmptyEntity();
         if ($this->request->is('post')) {
             $userPermission = $this->UserPermissions->patchEntity($userPermission, $this->request->getData());
@@ -69,6 +72,9 @@ class UserPermissionsController extends AppController
      */
     public function edit(?string $id = null)
     {
+        if ($response = $this->requireAdminAccess()) {
+            return $response;
+        }
         $userPermission = $this->UserPermissions->get($id, contain: []);
         if ($this->request->is(['patch', 'post', 'put'])) {
             $userPermission = $this->UserPermissions->patchEntity($userPermission, $this->request->getData());
@@ -95,6 +101,9 @@ class UserPermissionsController extends AppController
     public function delete(?string $id = null)
     {
         $this->request->allowMethod(['post', 'delete']);
+        if ($response = $this->requireAdminAccess()) {
+            return $response;
+        }
         $userPermission = $this->UserPermissions->get($id);
         if ($this->UserPermissions->delete($userPermission)) {
             $this->Flash->success(__('The user permission has been deleted.'));

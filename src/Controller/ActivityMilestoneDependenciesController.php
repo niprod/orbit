@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use Cake\ORM\Query\SelectQuery;
+
 /**
  * ActivityMilestoneDependencies Controller
  *
@@ -18,7 +20,12 @@ class ActivityMilestoneDependenciesController extends AppController
     public function index()
     {
         $query = $this->ActivityMilestoneDependencies->find()
-            ->contain(['Activities', 'SourceProjects']);
+            ->matching('Activities', function (SelectQuery $query): SelectQuery {
+                return $query->matching('Projects', function (SelectQuery $query): SelectQuery {
+                    return $this->accessibleProjectsQuery($query);
+                });
+            })
+            ->contain(['Activities' => ['Projects', 'ProjectVersions' => ['Projects']], 'SourceProjects']);
         $activityMilestoneDependencies = $this->paginate($query);
 
         $this->set(compact('activityMilestoneDependencies'));
@@ -33,7 +40,10 @@ class ActivityMilestoneDependenciesController extends AppController
      */
     public function view(?string $id = null)
     {
-        $activityMilestoneDependency = $this->ActivityMilestoneDependencies->get($id, contain: ['Activities', 'SourceProjects']);
+        $activityMilestoneDependency = $this->ActivityMilestoneDependencies->get($id, contain: ['Activities' => ['Projects', 'ProjectVersions' => ['Projects']], 'SourceProjects']);
+        if ($response = $this->projectAccessDeniedResponse($activityMilestoneDependency->activity->project ?? $activityMilestoneDependency->activity->project_version->project)) {
+            return $response;
+        }
         $this->set(compact('activityMilestoneDependency'));
     }
 
@@ -47,6 +57,12 @@ class ActivityMilestoneDependenciesController extends AppController
         $activityMilestoneDependency = $this->ActivityMilestoneDependencies->newEmptyEntity();
         if ($this->request->is('post')) {
             $activityMilestoneDependency = $this->ActivityMilestoneDependencies->patchEntity($activityMilestoneDependency, $this->request->getData());
+            if (isset($activityMilestoneDependency->activity_id)) {
+                $activity = $this->ActivityMilestoneDependencies->Activities->get((int)$activityMilestoneDependency->activity_id, contain: ['Projects', 'ProjectVersions' => ['Projects']]);
+                if ($response = $this->projectManageDeniedResponse($activity->project ?? $activity->project_version->project)) {
+                    return $response;
+                }
+            }
             if ($this->ActivityMilestoneDependencies->save($activityMilestoneDependency)) {
                 $this->Flash->success(__('The activity milestone dependency has been saved.'));
 
@@ -68,9 +84,18 @@ class ActivityMilestoneDependenciesController extends AppController
      */
     public function edit(?string $id = null)
     {
-        $activityMilestoneDependency = $this->ActivityMilestoneDependencies->get($id, contain: []);
+        $activityMilestoneDependency = $this->ActivityMilestoneDependencies->get($id, contain: ['Activities' => ['Projects', 'ProjectVersions' => ['Projects']]]);
+        if ($response = $this->projectManageDeniedResponse($activityMilestoneDependency->activity->project ?? $activityMilestoneDependency->activity->project_version->project)) {
+            return $response;
+        }
         if ($this->request->is(['patch', 'post', 'put'])) {
             $activityMilestoneDependency = $this->ActivityMilestoneDependencies->patchEntity($activityMilestoneDependency, $this->request->getData());
+            if (isset($activityMilestoneDependency->activity_id)) {
+                $activity = $this->ActivityMilestoneDependencies->Activities->get((int)$activityMilestoneDependency->activity_id, contain: ['Projects', 'ProjectVersions' => ['Projects']]);
+                if ($response = $this->projectManageDeniedResponse($activity->project ?? $activity->project_version->project)) {
+                    return $response;
+                }
+            }
             if ($this->ActivityMilestoneDependencies->save($activityMilestoneDependency)) {
                 $this->Flash->success(__('The activity milestone dependency has been saved.'));
 
@@ -93,7 +118,10 @@ class ActivityMilestoneDependenciesController extends AppController
     public function delete(?string $id = null)
     {
         $this->request->allowMethod(['post', 'delete']);
-        $activityMilestoneDependency = $this->ActivityMilestoneDependencies->get($id);
+        $activityMilestoneDependency = $this->ActivityMilestoneDependencies->get($id, contain: ['Activities' => ['Projects', 'ProjectVersions' => ['Projects']]]);
+        if ($response = $this->projectManageDeniedResponse($activityMilestoneDependency->activity->project ?? $activityMilestoneDependency->activity->project_version->project)) {
+            return $response;
+        }
         if ($this->ActivityMilestoneDependencies->delete($activityMilestoneDependency)) {
             $this->Flash->success(__('The activity milestone dependency has been deleted.'));
         } else {
