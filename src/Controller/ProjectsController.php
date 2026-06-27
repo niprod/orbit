@@ -74,6 +74,8 @@ class ProjectsController extends AppController
             return $response;
         }
 
+        $canManageProject = $this->canManageProject($project);
+
         $publishedVersion = null;
         $draftVersions = [];
         $archivedVersions = [];
@@ -100,6 +102,7 @@ class ProjectsController extends AppController
             'draftVersions',
             'archivedVersions',
             'projectVersions',
+            'canManageProject',
         ));
 
         return null;

@@ -4,6 +4,7 @@
  * @var \App\Model\Entity\ProjectVersion $projectVersion
  * @var array<int, string> $activityOptions
  * @var array<int, string> $milestoneOptions
+ * @var bool $canManageProject
  */
 ?>
 <div class="project-versions view content">
@@ -38,7 +39,7 @@
         </ul>
     </section>
 
-    <?php if ($projectVersion->status === 'draft'): ?>
+    <?php if ($projectVersion->status === 'draft' && $canManageProject): ?>
     <section style="margin-bottom:24px;">
         <h4><?= __('Quick add') ?></h4>
         <div style="display:grid; grid-template-columns: 1fr 1fr; gap:16px;">

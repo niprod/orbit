@@ -56,6 +56,7 @@ class ProjectVersionsController extends AppController
         if ($response = $this->projectAccessDeniedResponse($projectVersion->project)) {
             return $response;
         }
+        $canManageProject = $this->canManageProject($projectVersion->project);
         $activityOptions = [];
         $milestoneOptions = [];
         foreach ($projectVersion->activities ?? [] as $activity) {
@@ -65,7 +66,7 @@ class ProjectVersionsController extends AppController
             $milestoneOptions[$milestone->id] = $milestone->name;
         }
 
-        $this->set(compact('projectVersion', 'activityOptions', 'milestoneOptions'));
+        $this->set(compact('projectVersion', 'activityOptions', 'milestoneOptions', 'canManageProject'));
     }
 
     /**

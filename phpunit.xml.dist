@@ -14,7 +14,9 @@
     <testsuites>
         <testsuite name="app">
             <file>tests/TestCase/ApplicationTest.php</file>
+            <file>tests/TestCase/Controller/CapacityControllerTest.php</file>
             <file>tests/TestCase/Controller/PagesControllerTest.php</file>
+            <file>tests/TestCase/Controller/SessionControllerTest.php</file>
         </testsuite>
         <!-- Add plugin test suites here. -->
     </testsuites>

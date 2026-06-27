@@ -6,6 +6,7 @@
  * @var array<int, \App\Model\Entity\ProjectVersion> $draftVersions
  * @var array<int, \App\Model\Entity\ProjectVersion> $archivedVersions
  * @var \Cake\Collection\CollectionInterface $projectVersions
+ * @var bool $canManageProject
  */
 ?>
 <div class="projects view content">
@@ -16,6 +17,7 @@
                 <?= h($project->code) ?> · <?= h($project->organization_level) ?> · <?= h($project->status) ?>
             </p>
         </div>
+        <?php if ($canManageProject): ?>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
             <?= $this->Html->link(__('Edit'), ['action' => 'edit', $project->id], ['class' => 'button']) ?>
             <?= $this->Form->postLink(
@@ -29,6 +31,7 @@
                 ['class' => 'button', 'confirm' => __('Delete project {0}?', $project->code)]
             ) ?>
         </div>
+        <?php endif; ?>
     </div>
 
     <div style="display:grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap:12px; margin-bottom:20px;">
@@ -53,18 +56,22 @@
 
     <section style="margin-bottom:24px;">
         <h4><?= __('Create a draft version') ?></h4>
-        <?= $this->Form->create(null, ['url' => ['action' => 'createVersion', $project->id]]) ?>
-        <div style="display:grid; grid-template-columns: 2fr 2fr auto; gap:12px; align-items:end;">
-            <?= $this->Form->control('name', ['label' => __('Version name'), 'required' => false]) ?>
-            <?= $this->Form->control('source_version_id', [
-                'label' => __('Copy from'),
-                'options' => $projectVersions,
-                'empty' => __('Start from scratch'),
-                'required' => false,
-            ]) ?>
-            <?= $this->Form->button(__('Create draft')) ?>
-        </div>
-        <?= $this->Form->end() ?>
+        <?php if ($canManageProject): ?>
+            <?= $this->Form->create(null, ['url' => ['action' => 'createVersion', $project->id]]) ?>
+            <div style="display:grid; grid-template-columns: 2fr 2fr auto; gap:12px; align-items:end;">
+                <?= $this->Form->control('name', ['label' => __('Version name'), 'required' => false]) ?>
+                <?= $this->Form->control('source_version_id', [
+                    'label' => __('Copy from'),
+                    'options' => $projectVersions,
+                    'empty' => __('Start from scratch'),
+                    'required' => false,
+                ]) ?>
+                <?= $this->Form->button(__('Create draft')) ?>
+            </div>
+            <?= $this->Form->end() ?>
+        <?php else: ?>
+            <p><?= __('You can view this project, but you cannot create or publish versions.') ?></p>
+        <?php endif; ?>
     </section>
 
     <section style="margin-bottom:24px;">
@@ -91,7 +98,7 @@
                         <td><?= h((string)count($version->milestones ?? [])) ?></td>
                         <td class="actions">
                             <?= $this->Html->link(__('View'), ['controller' => 'ProjectVersions', 'action' => 'view', $version->id]) ?>
-                            <?php if ($version->status === 'draft'): ?>
+                            <?php if ($canManageProject && $version->status === 'draft'): ?>
                                 <?= $this->Form->postLink(
                                     __('Publish'),
                                     ['action' => 'publishVersion', $project->id, $version->id],
