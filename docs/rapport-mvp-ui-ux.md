@@ -521,6 +521,56 @@ Verification executee apres mise a jour de ce rapport :
 
 Etat global apres re-analyse : boucle a poursuivre. Le cockpit projet a bien corrige des actions visibles importantes, mais la conformite MVP complete n'est pas prouvee : formulaire projet add/edit, vues Service/Departement/Societe, onglet Societe actif, placeholders ruban, validations salaries et drill-down capacite restent a traiter. Aucun SQL n'est attendu pour cette tranche de documentation.
 
+### Iteration 4 - commit `9c3055f`
+
+La quatrieme boucle de correction a ete commitee sur la branche
+`codex/mvp-ui-ux-loop` avec le commit `9c3055f` (`Guide project add edit forms`).
+
+Fichiers applicatifs modifies par cette iteration :
+
+- `src/Controller/ProjectsController.php`
+- `templates/Projects/add.php`
+- `templates/Projects/edit.php`
+- `webroot/css/orbit.css`
+
+Corrections constatees apres inspection :
+
+- Les formulaires projet `add` et `edit` ne sont plus de simples formulaires CRUD generes : ils sont organises en sections metier `Informations projet`, `Niveau et perimetre`, `Rattachement parent` et `Options de statut`.
+- Les champs techniques `created_at`, `updated_at` et `is_program` ne sont plus exposes dans les formulaires projet.
+- `is_program` est maintenant deduit cote controleur par `normalizeProjectFormData()` : seul un projet de niveau `society` est traite comme programme.
+- Les champs de perimetre non compatibles avec le niveau choisi sont ignores a l'enregistrement : `department_id`, `service_id` et `team_id` sont remis a `null` quand le niveau ne correspond pas.
+- En edition, le niveau du projet est presente en lecture seule et renvoye par champ cache, ce qui rend explicite que le niveau est fixe apres creation.
+- `has_level_skip` n'apparait plus comme un simple champ technique : il est presente comme une confirmation explicite de saut volontaire de niveau.
+- Les libelles, aides et textes d'action sont plus orientes utilisateur : `Nouveau projet`, `Modifier le projet`, `Créer le projet`, `Enregistrer les modifications`, notes de perimetre et aide sur le parent.
+- Les styles ajoutes dans `webroot/css/orbit.css` creent un formulaire guide plus lisible : sections, etapes, notes, alertes, champ lecture seule et panneau de confirmation.
+
+Ecarts mis a jour :
+
+- L'ecart "formulaire projet trop CRUD" est partiellement corrige. Les champs techniques les plus visibles ont disparu et le parcours add/edit guide mieux niveau, perimetre, parent, statut et saut de niveau.
+- L'ecart "programme expose comme champ technique" est corrige cote formulaire : `is_program` est masque et deduit depuis le niveau.
+- L'ecart "niveau modifiable en edition" est corrige cote UI : le niveau est fixe et affiche en lecture seule.
+- L'ecart "saut de niveau non confirme explicitement" est partiellement corrige : l'utilisateur doit cocher une confirmation, mais la coherence avec le parent choisi n'est pas encore validee dynamiquement de bout en bout.
+
+Limites a conserver dans le suivi :
+
+- Il n'y a pas encore de validation serveur complete contre les rattachements inverses, les parents incoherents ou les sauts de niveau non justifies.
+- Le filtrage dynamique des parents et des champs de perimetre selon le niveau n'est pas parfait : l'interface aide l'utilisateur, mais ne limite pas encore strictement toutes les combinaisons au moment de la saisie.
+- Les vues Service, Departement et Societe restent ouvertes : elles ne fournissent pas encore les syntheses metier attendues avec projets, charges, capacites, ecarts et navigation.
+- L'onglet Societe n'est pas encore prouve comme parcours metier complet.
+- Les placeholders du ruban restent a nettoyer pour les onglets sans commandes specifiques.
+- Les validations Salaries restent incompletes, notamment occupation totale, repartition de roles, erreurs globales et suppression de lignes role/equipe depuis la grille.
+- La vue capacite n'offre toujours pas de drill-down direct vers les projets, activites ou charges responsables.
+
+Verification indiquee par l'agent code pour cette iteration :
+
+- `/opt/homebrew/opt/php@8.3/bin/php -l src/Controller/ProjectsController.php` : OK.
+- `/opt/homebrew/opt/php@8.3/bin/php -l templates/Projects/add.php` : OK.
+- `/opt/homebrew/opt/php@8.3/bin/php -l templates/Projects/edit.php` : OK.
+- `/opt/homebrew/opt/php@8.3/bin/php vendor/bin/phpunit tests/TestCase/Controller/CapacityControllerTest.php` : OK.
+- `git diff --check` : OK.
+
+Aucun SQL n'est necessaire pour cette iteration : les changements inspectes concernent les formulaires projet, la normalisation de donnees projet existantes et les styles. Etat global : boucle a poursuivre. La prochaine priorite recommandee est de fermer les validations serveur et UI des rattachements projet, puis d'enchainer sur les vues Service/Departement/Societe ou le drill-down capacite selon le besoin pilote le plus urgent.
+
 ## Etat general
 
 Le projet dispose deja d'un socle technique solide et d'une intention produit claire. Les entites principales du MVP sont presentes dans le code : organisation, salaries, roles, projets, versions, activites, charges, jalons, rapports de publication et droits utilisateurs.
@@ -1150,4 +1200,4 @@ Pour atteindre un MVP exploitable par un groupe pilote, il faut concentrer l'eff
 2. creer une vue projet metier avec arbre d'activites et charges mensuelles
 3. remplacer les CRUD visibles par des parcours guides
 
-En l'etat, l'application est une bonne base de prototype avance. L'iteration 1 a corrige plusieurs ecarts critiques de la grille Salaries et l'iteration 2 a partiellement corrige l'ecart des charges par role en ajoutant une grille mensuelle autosauvegardee dans la fiche version. Le rapport ne conclut pas que le MVP est pret : la boucle continue, avec en priorite les validations Salaries restantes, la vraie vue projet integree, le drill-down capacite et les vues service/departement/societe.
+En l'etat, l'application est une bonne base de prototype avance. L'iteration 1 a corrige plusieurs ecarts critiques de la grille Salaries, l'iteration 2 a partiellement corrige l'ecart des charges par role en ajoutant une grille mensuelle autosauvegardee dans la fiche version, l'iteration 3 a renforce le cockpit projet et l'iteration 4 a remplace les formulaires projet trop CRUD par un parcours add/edit plus guide. Le rapport ne conclut pas que le MVP est pret : la boucle continue, avec en priorite les validations projet restantes sur les rattachements, les validations Salaries, les vues service/departement/societe et le drill-down capacite.
