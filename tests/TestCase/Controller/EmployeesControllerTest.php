@@ -207,6 +207,23 @@ class EmployeesControllerTest extends TestCase
             $payload['diagnostics']['employeeMonths']['10']['2026-01']['message']
         );
         $this->assertArrayNotHasKey('10', $payload['diagnostics']['assignmentMonths']);
+        $this->assertNotEmpty($payload['segments']);
+
+        $roleAssignments = $this->getTableLocator()->get('EmployeeRoleAssignments');
+        $currentMonthAssignment = $roleAssignments->get(10);
+        $this->assertSame('2026-01', $currentMonthAssignment->start_month);
+        $this->assertSame('2026-01', $currentMonthAssignment->end_month);
+        $this->assertEquals(40.0, (float)$currentMonthAssignment->allocation_percent);
+
+        $remainingPeriodAssignment = $roleAssignments->find()
+            ->where([
+                'employee_team_assignment_id' => 10,
+                'role_id' => 1,
+                'start_month' => '2026-02',
+                'end_month' => '2026-12',
+            ])
+            ->firstOrFail();
+        $this->assertEquals(30.0, (float)$remainingPeriodAssignment->allocation_percent);
     }
 
     public function testUpdateTeamOccupationReturnsRecalculatedDiagnostics(): void

@@ -842,10 +842,30 @@ $modalReturnUrl = function (string $modalId): string {
         refreshEmployeeDiagnosticSummary(diagnostics);
     };
 
-    const updateMirroredCells = (sourceInput, allocation) => {
-        grid.querySelectorAll(`[data-role-assignment-id="${sourceInput.dataset.roleAssignmentId}"]`).forEach((input) => {
+    const monthInSegment = (month, segment) => {
+        if (!month || !segment.start_month || month < segment.start_month) {
+            return false;
+        }
+
+        return !segment.end_month || month <= segment.end_month;
+    };
+
+    const updateRoleAssignmentUrl = (url, roleAssignmentId) => {
+        return String(url || '').replace(/\/update-role-allocation\/\d+/, `/update-role-allocation/${roleAssignmentId}`);
+    };
+
+    const updateSplitRoleCells = (sourceInput, fallbackAllocation, segments) => {
+        const originalRoleAssignmentId = sourceInput.dataset.roleAssignmentId;
+        const safeSegments = Array.isArray(segments) ? segments : [];
+        grid.querySelectorAll(`[data-role-assignment-id="${originalRoleAssignmentId}"]`).forEach((input) => {
+            const month = input.dataset.month || '';
+            const segment = safeSegments.find((candidate) => monthInSegment(month, candidate));
+            const allocation = segment ? Number(segment.allocation_percent) : fallbackAllocation;
+            const roleAssignmentId = segment ? segment.id : originalRoleAssignmentId;
             input.value = formatPercent(allocation);
             input.dataset.capacityPercent = String(allocation);
+            input.dataset.roleAssignmentId = String(roleAssignmentId);
+            input.dataset.updateUrl = updateRoleAssignmentUrl(input.dataset.updateUrl, roleAssignmentId);
         });
     };
 
@@ -908,7 +928,7 @@ $modalReturnUrl = function (string $modalId): string {
                 throw new Error(payload.message || 'Erreur serveur');
             }
 
-            updateMirroredCells(input, Number(payload.allocation_percent));
+            updateSplitRoleCells(input, Number(payload.allocation_percent), payload.segments);
             recalculateTotals();
             setCellState(input, 'saved', payload.message || 'Enregistré');
             refreshAllocationDiagnostics();

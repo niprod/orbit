@@ -79,7 +79,7 @@ class CapacityController extends AppController
                     $teamBuckets[$teamId]['roles'][$roleId]['label'] = $roleAssignment->role ? $roleAssignment->role->name : __('Role');
                     $teamBuckets[$teamId]['roles'][$roleId]['months'][$month]['capacity'] =
                         ($teamBuckets[$teamId]['roles'][$roleId]['months'][$month]['capacity'] ?? 0.0)
-                        + ((float)$assignment->occupation_percent * (float)$roleAssignment->allocation_percent / 100.0);
+                        + (float)$roleAssignment->allocation_percent;
                 }
             }
         }

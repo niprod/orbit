@@ -139,13 +139,8 @@ class EmployeesController extends AppController
             ], 422);
         }
 
-        $roleAssignment = $roleAssignments->patchEntity($roleAssignment, [
-            'allocation_percent' => $allocation,
-        ], [
-            'fields' => ['allocation_percent'],
-        ]);
-
-        if (!$roleAssignments->save($roleAssignment)) {
+        $splitResult = $this->saveRoleOccupationForMonth($roleAssignment, $allocation, $month);
+        if ($splitResult === null) {
             return $this->jsonResponse([
                 'success' => false,
                 'message' => __('L’occupation rôle n’a pas pu être enregistrée.'),
@@ -153,6 +148,7 @@ class EmployeesController extends AppController
             ], 422);
         }
 
+        $roleAssignment = $splitResult['current'];
         $capacityPercent = (float)$roleAssignment->allocation_percent;
         $employee = $this->Employees->get($employeeId, contain: [
             'EmployeeTeamAssignments' => [
@@ -168,6 +164,8 @@ class EmployeesController extends AppController
             'message' => __('Occupation rôle enregistrée.'),
             'allocation_percent' => (float)$roleAssignment->allocation_percent,
             'capacity_percent' => $capacityPercent,
+            'role_assignment_id' => (int)$roleAssignment->id,
+            'segments' => $splitResult['segments'],
             'diagnostics' => $diagnostics,
         ]);
     }
@@ -526,6 +524,100 @@ class EmployeesController extends AppController
         }
 
         return $end === '' || $monthKey <= $end;
+    }
+
+    private function saveRoleOccupationForMonth(object $roleAssignment, float $allocation, string $month): ?array
+    {
+        $roleAssignments = $this->fetchTable('EmployeeRoleAssignments');
+        $oldStart = (string)$roleAssignment->start_month;
+        $oldEnd = $roleAssignment->end_month !== null && $roleAssignment->end_month !== ''
+            ? (string)$roleAssignment->end_month
+            : null;
+        $oldAllocation = (float)$roleAssignment->allocation_percent;
+
+        $connection = $roleAssignments->getConnection();
+        $saved = $connection->transactional(function () use (
+            $roleAssignments,
+            $roleAssignment,
+            $allocation,
+            $month,
+            $oldStart,
+            $oldEnd,
+            $oldAllocation
+        ): ?array {
+            $segments = [];
+
+            $roleAssignment = $roleAssignments->patchEntity($roleAssignment, [
+                'start_month' => $month,
+                'end_month' => $month,
+                'allocation_percent' => $allocation,
+            ], [
+                'fields' => ['start_month', 'end_month', 'allocation_percent'],
+            ]);
+            if (!$roleAssignments->save($roleAssignment)) {
+                return null;
+            }
+
+            if ($oldStart < $month) {
+                $beforeEnd = $this->shiftMonth($month, -1);
+                $before = $roleAssignments->newEntity([
+                    'employee_team_assignment_id' => $roleAssignment->employee_team_assignment_id,
+                    'role_id' => $roleAssignment->role_id,
+                    'start_month' => $oldStart,
+                    'end_month' => $beforeEnd,
+                    'allocation_percent' => $oldAllocation,
+                ]);
+                if (!$roleAssignments->save($before)) {
+                    return null;
+                }
+                $segments[] = $this->roleAssignmentSegment($before);
+            }
+
+            if ($oldEnd === null || $month < $oldEnd) {
+                $after = $roleAssignments->newEntity([
+                    'employee_team_assignment_id' => $roleAssignment->employee_team_assignment_id,
+                    'role_id' => $roleAssignment->role_id,
+                    'start_month' => $this->shiftMonth($month, 1),
+                    'end_month' => $oldEnd,
+                    'allocation_percent' => $oldAllocation,
+                ]);
+                if (!$roleAssignments->save($after)) {
+                    return null;
+                }
+                $segments[] = $this->roleAssignmentSegment($after);
+            }
+
+            $segments[] = $this->roleAssignmentSegment($roleAssignment);
+
+            return [
+                'current' => $roleAssignment,
+                'segments' => $segments,
+            ];
+        });
+
+        return is_array($saved) ? $saved : null;
+    }
+
+    private function roleAssignmentSegment(object $roleAssignment): array
+    {
+        return [
+            'id' => (int)$roleAssignment->id,
+            'start_month' => (string)$roleAssignment->start_month,
+            'end_month' => $roleAssignment->end_month !== null && $roleAssignment->end_month !== ''
+                ? (string)$roleAssignment->end_month
+                : null,
+            'allocation_percent' => (float)$roleAssignment->allocation_percent,
+        ];
+    }
+
+    private function shiftMonth(string $month, int $offset): string
+    {
+        $date = \DateTimeImmutable::createFromFormat('!Y-m', $month);
+        if ($date === false) {
+            return $month;
+        }
+
+        return $date->modify(($offset >= 0 ? '+' : '') . $offset . ' month')->format('Y-m');
     }
 
     private function requireDepartmentManagerAccess(): ?\Cake\Http\Response
