@@ -39,9 +39,7 @@ class EmployeesController extends AppController
         $employeeDiagnostics = $this->buildEmployeeDiagnostics($employees, $months);
         $employee = $this->Employees->newEmptyEntity();
         $team = $this->fetchTable('Teams')->newEmptyEntity();
-        $manageableTeams = $this->manageableTeamsHierarchy();
-        $manageableDepartments = $this->manageableDepartmentOptions();
-        $manageableServices = $this->manageableServiceOptions();
+        $manageableTeamHierarchy = $this->manageableTeamHierarchy();
 
         $this->set(compact(
             'employees',
@@ -49,9 +47,7 @@ class EmployeesController extends AppController
             'employeeDiagnostics',
             'employee',
             'team',
-            'manageableTeams',
-            'manageableDepartments',
-            'manageableServices'
+            'manageableTeamHierarchy'
         ));
     }
 
@@ -512,82 +508,74 @@ class EmployeesController extends AppController
         return $end === '' || $monthKey <= $end;
     }
 
-    private function manageableTeamsHierarchy(): array
+    private function manageableTeamHierarchy(): array
     {
         $hierarchy = [];
-        $teams = $this->fetchTable('Teams')->find()
-            ->contain(['Departments', 'Services' => ['Departments']])
-            ->orderBy([
-                'Departments.name' => 'ASC',
-                'Services.name' => 'ASC',
-                'Teams.name' => 'ASC',
-            ])
-            ->all();
+        $userId = $this->currentUserId();
+        $canAdminister = $this->canAdminister();
 
-        foreach ($teams as $team) {
-            if (!$this->canManageTeam($team)) {
+        $departmentsQuery = $this->fetchTable('Departments')->find()
+            ->contain([
+                'Teams' => function ($query) {
+                    return $query->orderBy(['Teams.name' => 'ASC']);
+                },
+                'Services' => function ($query) {
+                    return $query
+                        ->contain([
+                            'Teams' => function ($teamsQuery) {
+                                return $teamsQuery->orderBy(['Teams.name' => 'ASC']);
+                            },
+                        ])
+                        ->orderBy(['Services.name' => 'ASC']);
+                },
+            ])
+            ->orderBy(['Departments.name' => 'ASC']);
+
+        foreach ($departmentsQuery->all() as $department) {
+            $departmentKey = (string)$department->id;
+            $departmentIsManaged = $canAdminister || (int)$department->responsible_user_id === $userId;
+            $managedServices = [];
+            foreach ($department->services ?? [] as $service) {
+                if ($departmentIsManaged || (int)$service->responsible_user_id === $userId) {
+                    $managedServices[] = $service;
+                }
+            }
+
+            if (!$departmentIsManaged && $managedServices === []) {
                 continue;
             }
 
-            $department = $team->service?->department ?? $team->department ?? null;
-            $departmentKey = $department !== null ? (string)$department->id : 'none';
             if (!isset($hierarchy[$departmentKey])) {
                 $hierarchy[$departmentKey] = [
-                    'label' => $department !== null ? (string)$department->name : (string)__('Sans département'),
+                    'id' => (int)$department->id,
+                    'label' => (string)$department->name,
+                    'canAddDirectTeam' => $departmentIsManaged,
                     'directTeams' => [],
                     'services' => [],
                 ];
             }
 
-            if ($team->service !== null) {
-                $serviceKey = (string)$team->service->id;
-                if (!isset($hierarchy[$departmentKey]['services'][$serviceKey])) {
-                    $hierarchy[$departmentKey]['services'][$serviceKey] = [
-                        'label' => (string)$team->service->name,
-                        'teams' => [],
-                    ];
+            if ($departmentIsManaged) {
+                foreach ($department->teams ?? [] as $team) {
+                    $hierarchy[$departmentKey]['directTeams'][] = $team;
                 }
-                $hierarchy[$departmentKey]['services'][$serviceKey]['teams'][] = $team;
-            } else {
-                $hierarchy[$departmentKey]['directTeams'][] = $team;
+            }
+
+            foreach ($managedServices as $service) {
+                $serviceKey = (string)$service->id;
+                $hierarchy[$departmentKey]['services'][$serviceKey] = [
+                    'id' => (int)$service->id,
+                    'label' => (string)$service->name,
+                    'teams' => [],
+                ];
+
+                foreach ($service->teams ?? [] as $team) {
+                    $hierarchy[$departmentKey]['services'][$serviceKey]['teams'][] = $team;
+                }
             }
         }
 
         return $hierarchy;
-    }
-
-    private function manageableDepartmentOptions(): array
-    {
-        $options = [];
-        $departments = $this->fetchTable('Departments')->find()
-            ->orderBy(['Departments.name' => 'ASC'])
-            ->all();
-
-        foreach ($departments as $department) {
-            if ($this->canManageTeam(['department_id' => (int)$department->id, 'service_id' => null])) {
-                $options[(int)$department->id] = $department->name;
-            }
-        }
-
-        return $options;
-    }
-
-    private function manageableServiceOptions(): array
-    {
-        $options = [];
-        $services = $this->fetchTable('Services')->find()
-            ->contain(['Departments'])
-            ->orderBy(['Departments.name' => 'ASC', 'Services.name' => 'ASC'])
-            ->all();
-
-        foreach ($services as $service) {
-            if ($this->canManageTeam(['department_id' => null, 'service_id' => (int)$service->id, 'service' => $service])) {
-                $departmentName = $service->department !== null ? $service->department->name . ' - ' : '';
-                $options[(int)$service->id] = $departmentName . $service->name;
-            }
-        }
-
-        return $options;
     }
 
     /**

@@ -6,9 +6,7 @@
  * @var \App\Model\Entity\Team $team
  * @var array<int, array{key:string,label:string}> $months
  * @var array<string, array> $employeeDiagnostics
- * @var array<string, array{label:string,directTeams:array,services:array}> $manageableTeams
- * @var array<int, string> $manageableDepartments
- * @var array<int, string> $manageableServices
+ * @var array<string, array{id:int,label:string,canAddDirectTeam:bool,directTeams:array,services:array}> $manageableTeamHierarchy
  */
 
 $formatPercent = static function ($value): string {
@@ -70,16 +68,17 @@ $diagnosticMessage = static function (?array $diagnostic): ?string {
     return (string)$diagnostic['message'];
 };
 
-$teamScopeLabel = static function ($team): string {
-    if ($team->service !== null) {
-        return (string)__('Service {0}', $team->service->name);
+$allManagedTeams = [];
+foreach ($manageableTeamHierarchy ?? [] as $departmentBucket) {
+    foreach ($departmentBucket['directTeams'] as $managedTeam) {
+        $allManagedTeams[(int)$managedTeam->id] = $managedTeam;
     }
-    if ($team->department !== null) {
-        return (string)__('Département {0}', $team->department->name);
+    foreach ($departmentBucket['services'] as $serviceBucket) {
+        foreach ($serviceBucket['teams'] as $managedTeam) {
+            $allManagedTeams[(int)$managedTeam->id] = $managedTeam;
+        }
     }
-
-    return (string)__('Périmètre non défini');
-};
+}
 ?>
 <div class="orbit-page-header">
     <div class="orbit-page-title">
@@ -126,71 +125,59 @@ $teamScopeLabel = static function ($team): string {
             <button class="orbit-modal-close" type="button" data-modal-close aria-label="<?= h(__('Fermer')) ?>">x</button>
         </div>
         <div class="orbit-team-manager">
-            <div class="orbit-team-manager-toolbar">
-                <button class="orbit-command orbit-command-primary" type="button" data-modal-open="orbit-team-add-modal"><span class="orbit-command-icon">+</span><span><?= h(__('Ajouter une équipe')) ?></span></button>
-            </div>
-            <?php if (($manageableTeams ?? []) === []) : ?>
+            <?php if (($manageableTeamHierarchy ?? []) === []) : ?>
                 <p class="orbit-empty-state"><?= h(__('Aucune équipe en gestion pour l’utilisateur courant.')) ?></p>
             <?php else : ?>
                 <div class="orbit-team-tree">
-                    <?php foreach ($manageableTeams as $departmentBucket) : ?>
+                    <?php foreach ($manageableTeamHierarchy as $departmentBucket) : ?>
                         <section class="orbit-team-department">
-                            <h3><?= h($departmentBucket['label']) ?></h3>
-                            <?php if ($departmentBucket['directTeams'] !== []) : ?>
-                                <div class="orbit-team-service">
-                                    <h4><?= h(__('Équipes rattachées au département')) ?></h4>
-                                    <ul class="orbit-team-list">
-                                        <?php foreach ($departmentBucket['directTeams'] as $managedTeam) : ?>
-                                            <li>
-                                                <div>
-                                                    <strong><?= h($managedTeam->name) ?></strong>
-                                                    <span><?= h($teamScopeLabel($managedTeam)) ?></span>
-                                                </div>
-                                                <div class="orbit-team-actions">
-                                                    <button class="orbit-command" type="button" data-modal-open="orbit-team-edit-<?= h((string)$managedTeam->id) ?>"><span class="orbit-command-icon">M</span><span><?= h(__('Modifier')) ?></span></button>
-                                                    <?= $this->Form->postLink(
-                                                        '<span class="orbit-command-icon">-</span><span>' . h(__('Supprimer')) . '</span>',
-                                                        ['controller' => 'Teams', 'action' => 'delete', $managedTeam->id],
-                                                        [
-                                                            'class' => 'orbit-command orbit-command-secondary',
-                                                            'escape' => false,
-                                                            'confirm' => __('Supprimer l’équipe {0} ?', $managedTeam->name),
-                                                            'data' => ['return_url' => $this->request->getRequestTarget()],
-                                                        ],
-                                                    ) ?>
-                                                </div>
-                                            </li>
-                                        <?php endforeach; ?>
-                                    </ul>
+                            <div class="orbit-team-tree-row orbit-team-tree-row-department">
+                                <h3><?= h(__('Département - {0}', $departmentBucket['label'])) ?></h3>
+                                <?php if ($departmentBucket['canAddDirectTeam']) : ?>
+                                    <button class="orbit-command" type="button" data-modal-open="orbit-team-add-department-<?= h((string)$departmentBucket['id']) ?>"><span class="orbit-command-icon">+</span><span><?= h(__('Ajouter une équipe')) ?></span></button>
+                                <?php endif; ?>
+                            </div>
+                            <?php foreach ($departmentBucket['directTeams'] as $managedTeam) : ?>
+                                <div class="orbit-team-tree-row orbit-team-tree-row-team">
+                                    <span><?= h($managedTeam->name) ?></span>
+                                    <div class="orbit-team-actions">
+                                        <button class="orbit-command" type="button" data-modal-open="orbit-team-edit-<?= h((string)$managedTeam->id) ?>"><span class="orbit-command-icon">M</span><span><?= h(__('Modifier')) ?></span></button>
+                                        <?= $this->Form->postLink(
+                                            '<span class="orbit-command-icon">-</span><span>' . h(__('Supprimer')) . '</span>',
+                                            ['controller' => 'Teams', 'action' => 'delete', $managedTeam->id],
+                                            [
+                                                'class' => 'orbit-command orbit-command-secondary',
+                                                'escape' => false,
+                                                'confirm' => __('Supprimer l’équipe {0} ?', $managedTeam->name),
+                                                'data' => ['return_url' => $this->request->getRequestTarget()],
+                                            ],
+                                        ) ?>
+                                    </div>
                                 </div>
-                            <?php endif; ?>
+                            <?php endforeach; ?>
                             <?php foreach ($departmentBucket['services'] as $serviceBucket) : ?>
-                                <div class="orbit-team-service">
-                                    <h4><?= h($serviceBucket['label']) ?></h4>
-                                    <ul class="orbit-team-list">
-                                        <?php foreach ($serviceBucket['teams'] as $managedTeam) : ?>
-                                            <li>
-                                                <div>
-                                                    <strong><?= h($managedTeam->name) ?></strong>
-                                                    <span><?= h($teamScopeLabel($managedTeam)) ?></span>
-                                                </div>
-                                                <div class="orbit-team-actions">
-                                                    <button class="orbit-command" type="button" data-modal-open="orbit-team-edit-<?= h((string)$managedTeam->id) ?>"><span class="orbit-command-icon">M</span><span><?= h(__('Modifier')) ?></span></button>
-                                                    <?= $this->Form->postLink(
-                                                        '<span class="orbit-command-icon">-</span><span>' . h(__('Supprimer')) . '</span>',
-                                                        ['controller' => 'Teams', 'action' => 'delete', $managedTeam->id],
-                                                        [
-                                                            'class' => 'orbit-command orbit-command-secondary',
-                                                            'escape' => false,
-                                                            'confirm' => __('Supprimer l’équipe {0} ?', $managedTeam->name),
-                                                            'data' => ['return_url' => $this->request->getRequestTarget()],
-                                                        ],
-                                                    ) ?>
-                                                </div>
-                                            </li>
-                                        <?php endforeach; ?>
-                                    </ul>
+                                <div class="orbit-team-tree-row orbit-team-tree-row-service">
+                                    <h4><?= h(__('Service {0}', $serviceBucket['label'])) ?></h4>
+                                    <button class="orbit-command" type="button" data-modal-open="orbit-team-add-service-<?= h((string)$serviceBucket['id']) ?>"><span class="orbit-command-icon">+</span><span><?= h(__('Ajouter une équipe')) ?></span></button>
                                 </div>
+                                <?php foreach ($serviceBucket['teams'] as $managedTeam) : ?>
+                                    <div class="orbit-team-tree-row orbit-team-tree-row-team">
+                                        <span><?= h($managedTeam->name) ?></span>
+                                        <div class="orbit-team-actions">
+                                            <button class="orbit-command" type="button" data-modal-open="orbit-team-edit-<?= h((string)$managedTeam->id) ?>"><span class="orbit-command-icon">M</span><span><?= h(__('Modifier')) ?></span></button>
+                                            <?= $this->Form->postLink(
+                                                '<span class="orbit-command-icon">-</span><span>' . h(__('Supprimer')) . '</span>',
+                                                ['controller' => 'Teams', 'action' => 'delete', $managedTeam->id],
+                                                [
+                                                    'class' => 'orbit-command orbit-command-secondary',
+                                                    'escape' => false,
+                                                    'confirm' => __('Supprimer l’équipe {0} ?', $managedTeam->name),
+                                                    'data' => ['return_url' => $this->request->getRequestTarget()],
+                                                ],
+                                            ) ?>
+                                        </div>
+                                    </div>
+                                <?php endforeach; ?>
                             <?php endforeach; ?>
                         </section>
                     <?php endforeach; ?>
@@ -203,52 +190,77 @@ $teamScopeLabel = static function ($team): string {
     </div>
 </div>
 
-<div id="orbit-team-add-modal" class="orbit-modal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="orbit-team-add-modal-title">
-    <button class="orbit-modal-backdrop" type="button" data-modal-close aria-label="<?= h(__('Fermer')) ?>"></button>
-    <div class="orbit-modal-dialog">
-        <div class="orbit-modal-header">
-            <h2 id="orbit-team-add-modal-title"><?= h(__('Ajouter une équipe')) ?></h2>
-            <button class="orbit-modal-close" type="button" data-modal-close aria-label="<?= h(__('Fermer')) ?>">x</button>
-        </div>
-        <?= $this->Form->create($team, ['url' => ['controller' => 'Teams', 'action' => 'add'], 'class' => 'orbit-modal-form']) ?>
-        <?= $this->Form->hidden('return_url', ['value' => $this->request->getRequestTarget()]) ?>
-        <div class="orbit-modal-body">
-            <?= $this->Form->control('department_id', ['label' => __('Département'), 'options' => $manageableDepartments ?? [], 'empty' => __('Aucun département direct'), 'data-team-department-select' => true]) ?>
-            <?= $this->Form->control('service_id', ['label' => __('Service'), 'options' => $manageableServices ?? [], 'empty' => __('Aucun service'), 'data-team-service-select' => true]) ?>
-            <?= $this->Form->control('name', ['label' => __('Nom de l’équipe')]) ?>
-        </div>
-        <div class="orbit-modal-footer">
-            <button class="button button-outline" type="button" data-modal-close><?= h(__('Annuler')) ?></button>
-            <?= $this->Form->button(__('Créer l’équipe'), ['class' => 'orbit-command orbit-command-primary']) ?>
-        </div>
-        <?= $this->Form->end() ?>
-    </div>
-</div>
-
-<?php foreach ($manageableTeams ?? [] as $departmentBucket) : ?>
-    <?php foreach (array_merge($departmentBucket['directTeams'], ...array_map(static fn($serviceBucket) => $serviceBucket['teams'], $departmentBucket['services'])) as $managedTeam) : ?>
-        <div id="orbit-team-edit-<?= h((string)$managedTeam->id) ?>" class="orbit-modal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="orbit-team-edit-<?= h((string)$managedTeam->id) ?>-title">
+<?php foreach ($manageableTeamHierarchy ?? [] as $departmentBucket) : ?>
+    <?php if ($departmentBucket['canAddDirectTeam']) : ?>
+        <div id="orbit-team-add-department-<?= h((string)$departmentBucket['id']) ?>" class="orbit-modal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="orbit-team-add-department-<?= h((string)$departmentBucket['id']) ?>-title">
             <button class="orbit-modal-backdrop" type="button" data-modal-close aria-label="<?= h(__('Fermer')) ?>"></button>
             <div class="orbit-modal-dialog">
                 <div class="orbit-modal-header">
-                    <h2 id="orbit-team-edit-<?= h((string)$managedTeam->id) ?>-title"><?= h(__('Modifier une équipe')) ?></h2>
+                    <h2 id="orbit-team-add-department-<?= h((string)$departmentBucket['id']) ?>-title"><?= h(__('Ajouter une équipe')) ?></h2>
                     <button class="orbit-modal-close" type="button" data-modal-close aria-label="<?= h(__('Fermer')) ?>">x</button>
                 </div>
-                <?= $this->Form->create($managedTeam, ['url' => ['controller' => 'Teams', 'action' => 'edit', $managedTeam->id], 'class' => 'orbit-modal-form']) ?>
+                <?= $this->Form->create($team, ['url' => ['controller' => 'Teams', 'action' => 'add'], 'class' => 'orbit-modal-form']) ?>
                 <?= $this->Form->hidden('return_url', ['value' => $this->request->getRequestTarget()]) ?>
-                <div class="orbit-modal-body">
-                    <?= $this->Form->control('department_id', ['label' => __('Département'), 'options' => $manageableDepartments ?? [], 'empty' => __('Aucun département direct'), 'data-team-department-select' => true]) ?>
-                    <?= $this->Form->control('service_id', ['label' => __('Service'), 'options' => $manageableServices ?? [], 'empty' => __('Aucun service'), 'data-team-service-select' => true]) ?>
+                <?= $this->Form->hidden('department_id', ['value' => $departmentBucket['id']]) ?>
+                <div class="orbit-modal-body orbit-modal-body-single">
+                    <div class="orbit-form-context"><?= h(__('Département - {0}', $departmentBucket['label'])) ?></div>
                     <?= $this->Form->control('name', ['label' => __('Nom de l’équipe')]) ?>
                 </div>
                 <div class="orbit-modal-footer">
                     <button class="button button-outline" type="button" data-modal-close><?= h(__('Annuler')) ?></button>
-                    <?= $this->Form->button(__('Enregistrer'), ['class' => 'orbit-command orbit-command-primary']) ?>
+                    <?= $this->Form->button(__('Créer l’équipe'), ['class' => 'orbit-command orbit-command-primary']) ?>
+                </div>
+                <?= $this->Form->end() ?>
+            </div>
+        </div>
+    <?php endif; ?>
+    <?php foreach ($departmentBucket['services'] as $serviceBucket) : ?>
+        <div id="orbit-team-add-service-<?= h((string)$serviceBucket['id']) ?>" class="orbit-modal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="orbit-team-add-service-<?= h((string)$serviceBucket['id']) ?>-title">
+            <button class="orbit-modal-backdrop" type="button" data-modal-close aria-label="<?= h(__('Fermer')) ?>"></button>
+            <div class="orbit-modal-dialog">
+                <div class="orbit-modal-header">
+                    <h2 id="orbit-team-add-service-<?= h((string)$serviceBucket['id']) ?>-title"><?= h(__('Ajouter une équipe')) ?></h2>
+                    <button class="orbit-modal-close" type="button" data-modal-close aria-label="<?= h(__('Fermer')) ?>">x</button>
+                </div>
+                <?= $this->Form->create($team, ['url' => ['controller' => 'Teams', 'action' => 'add'], 'class' => 'orbit-modal-form']) ?>
+                <?= $this->Form->hidden('return_url', ['value' => $this->request->getRequestTarget()]) ?>
+                <?= $this->Form->hidden('service_id', ['value' => $serviceBucket['id']]) ?>
+                <div class="orbit-modal-body orbit-modal-body-single">
+                    <div class="orbit-form-context"><?= h(__('Service {0}', $serviceBucket['label'])) ?></div>
+                    <?= $this->Form->control('name', ['label' => __('Nom de l’équipe')]) ?>
+                </div>
+                <div class="orbit-modal-footer">
+                    <button class="button button-outline" type="button" data-modal-close><?= h(__('Annuler')) ?></button>
+                    <?= $this->Form->button(__('Créer l’équipe'), ['class' => 'orbit-command orbit-command-primary']) ?>
                 </div>
                 <?= $this->Form->end() ?>
             </div>
         </div>
     <?php endforeach; ?>
+<?php endforeach; ?>
+
+<?php foreach ($allManagedTeams as $managedTeam) : ?>
+    <div id="orbit-team-edit-<?= h((string)$managedTeam->id) ?>" class="orbit-modal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="orbit-team-edit-<?= h((string)$managedTeam->id) ?>-title">
+        <button class="orbit-modal-backdrop" type="button" data-modal-close aria-label="<?= h(__('Fermer')) ?>"></button>
+        <div class="orbit-modal-dialog">
+            <div class="orbit-modal-header">
+                <h2 id="orbit-team-edit-<?= h((string)$managedTeam->id) ?>-title"><?= h(__('Modifier une équipe')) ?></h2>
+                <button class="orbit-modal-close" type="button" data-modal-close aria-label="<?= h(__('Fermer')) ?>">x</button>
+            </div>
+            <?= $this->Form->create($managedTeam, ['url' => ['controller' => 'Teams', 'action' => 'edit', $managedTeam->id], 'class' => 'orbit-modal-form']) ?>
+            <?= $this->Form->hidden('return_url', ['value' => $this->request->getRequestTarget()]) ?>
+            <?= $this->Form->hidden('department_id', ['value' => $managedTeam->department_id]) ?>
+            <?= $this->Form->hidden('service_id', ['value' => $managedTeam->service_id]) ?>
+            <div class="orbit-modal-body orbit-modal-body-single">
+                <?= $this->Form->control('name', ['label' => __('Nom de l’équipe')]) ?>
+            </div>
+            <div class="orbit-modal-footer">
+                <button class="button button-outline" type="button" data-modal-close><?= h(__('Annuler')) ?></button>
+                <?= $this->Form->button(__('Enregistrer'), ['class' => 'orbit-command orbit-command-primary']) ?>
+            </div>
+            <?= $this->Form->end() ?>
+        </div>
+    </div>
 <?php endforeach; ?>
 
 <div class="orbit-grid-shell">

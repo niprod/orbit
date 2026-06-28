@@ -54,6 +54,8 @@ class TeamsController extends AppController
             $team = $this->Teams->patchEntity($team, $this->request->getData());
             if (!$this->canManageTeam($team)) {
                 $this->Flash->error(__('Vous ne pouvez pas gérer une équipe dans ce périmètre.'));
+
+                return $this->redirectAfterTeamChange();
             } elseif ($this->Teams->save($team)) {
                 $this->Flash->success(__('L’équipe a été enregistrée.'));
 

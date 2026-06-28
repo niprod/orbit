@@ -152,7 +152,7 @@ class AppController extends Controller
     protected function canManageTeam(EntityInterface|array $team): bool
     {
         $permission = $this->currentPermission();
-        if ($permission === null || $permission->role === 'admin' || $permission->manager_visibility === 'global') {
+        if ($permission === null || $permission->role === 'admin') {
             return true;
         }
 
@@ -160,10 +160,12 @@ class AppController extends Controller
             return false;
         }
 
-        $teamPath = $this->teamScopePath($team);
-        $permissionPath = $this->permissionScopePath($permission);
+        $userId = $this->currentUserId();
+        if ($userId === null) {
+            return false;
+        }
 
-        return $teamPath !== [] && $permissionPath !== [] && $this->pathStartsWith($teamPath, $permissionPath);
+        return $this->userManagesTeamScope($userId, $team);
     }
 
     protected function canViewProjectVersion(ProjectVersion $projectVersion): bool
@@ -379,6 +381,30 @@ class AppController extends Controller
         }
 
         return [];
+    }
+
+    private function userManagesTeamScope(int $userId, EntityInterface|array $team): bool
+    {
+        $data = $team instanceof EntityInterface ? $team->toArray() : $team;
+
+        if (!empty($data['service_id'])) {
+            $service = $data['service'] ?? $this->fetchTable('Services')->get(
+                (int)$data['service_id'],
+                contain: ['Departments']
+            );
+
+            return (int)$service->responsible_user_id === $userId
+                || ($service->department !== null && (int)$service->department->responsible_user_id === $userId);
+        }
+
+        if (!empty($data['department_id'])) {
+            return $this->fetchTable('Departments')->exists([
+                'id' => (int)$data['department_id'],
+                'responsible_user_id' => $userId,
+            ]);
+        }
+
+        return false;
     }
 
     private function permissionScopePath(UserPermission $permission): array

@@ -20,6 +20,7 @@ class EmployeesControllerTest extends TestCase
         'app.Departments',
         'app.Services',
         'app.Teams',
+        'app.UserPermissions',
         'app.Roles',
         'app.Employees',
         'app.EmployeeTeamAssignments',
@@ -59,10 +60,44 @@ class EmployeesControllerTest extends TestCase
         $this->assertResponseContains('Créer la ressource');
         $this->assertResponseContains('Gérer les équipes');
         $this->assertResponseContains('orbit-teams-modal');
-        $this->assertResponseContains('orbit-team-add-modal');
+        $this->assertResponseContains('orbit-team-add-service-1');
         $this->assertResponseContains('Créer l’équipe');
         $this->assertResponseNotContains('name="created_at"');
         $this->assertResponseNotContains('name="updated_at"');
+    }
+
+    public function testServiceManagerTeamModalShowsOnlyResponsibleServiceScope(): void
+    {
+        $this->createManagedOrganizationScenario();
+        $this->session(['Orbit.currentUserId' => 20]);
+
+        $this->get('/employees');
+
+        $this->assertResponseOk();
+        $this->assertResponseContains('Département - Logiciel');
+        $this->assertResponseContains('Service Simu');
+        $this->assertResponseContains('Equipe Simu');
+        $this->assertResponseContains('orbit-team-add-service-10');
+        $this->assertResponseContains('name="service_id" value="10"');
+        $this->assertResponseNotContains('Service Visual System');
+        $this->assertResponseNotContains('orbit-team-add-service-11');
+        $this->assertResponseNotContains('orbit-team-add-department-10');
+    }
+
+    public function testServiceManagerCannotCreateTeamOutsideResponsibleService(): void
+    {
+        $this->createManagedOrganizationScenario();
+        $this->session(['Orbit.currentUserId' => 20]);
+        $this->enableCsrfToken();
+
+        $this->post('/teams/add', [
+            'service_id' => 11,
+            'name' => 'Equipe hors périmètre',
+            'return_url' => '/employees',
+        ]);
+
+        $this->assertRedirect('/employees');
+        $this->assertFalse($this->getTableLocator()->get('Teams')->exists(['name' => 'Equipe hors périmètre']));
     }
 
     public function testUpdateRoleAllocationReturnsRecalculatedDiagnostics(): void
@@ -278,6 +313,98 @@ class EmployeesControllerTest extends TestCase
                 'start_month' => '2026-01',
                 'end_month' => '2026-12',
                 'allocation_percent' => 100,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ])
+            ->execute();
+    }
+
+    private function createManagedOrganizationScenario(): void
+    {
+        $now = '2026-06-27 10:00:00';
+
+        $this->getTableLocator()->get('Teams')->deleteAll(['id IN' => [10, 11]]);
+        $this->getTableLocator()->get('Services')->deleteAll(['id IN' => [10, 11]]);
+        $this->getTableLocator()->get('Departments')->deleteAll(['id' => 10]);
+        $this->getTableLocator()->get('UserPermissions')->deleteAll(['user_id' => 20]);
+        $this->getTableLocator()->get('Users')->deleteAll(['id' => 20]);
+
+        $this->getTableLocator()->get('Users')->insertQuery()
+            ->insert(['id', 'first_name', 'last_name', 'email', 'start_date', 'end_date', 'created_at', 'updated_at'])
+            ->values([
+                'id' => 20,
+                'first_name' => 'Tristan',
+                'last_name' => 'Caron',
+                'email' => 'tristan@example.test',
+                'start_date' => '2026-01-01',
+                'end_date' => null,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ])
+            ->execute();
+
+        $this->getTableLocator()->get('Departments')->insertQuery()
+            ->insert(['id', 'name', 'code', 'responsible_user_id', 'created_at', 'updated_at'])
+            ->values([
+                'id' => 10,
+                'name' => 'Logiciel',
+                'code' => 'LOG',
+                'responsible_user_id' => null,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ])
+            ->execute();
+
+        $this->getTableLocator()->get('Services')->insertQuery()
+            ->insert(['id', 'department_id', 'name', 'responsible_user_id', 'created_at', 'updated_at'])
+            ->values([
+                'id' => 10,
+                'department_id' => 10,
+                'name' => 'Simu',
+                'responsible_user_id' => 20,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ])
+            ->values([
+                'id' => 11,
+                'department_id' => 10,
+                'name' => 'Visual System',
+                'responsible_user_id' => null,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ])
+            ->execute();
+
+        $this->getTableLocator()->get('Teams')->insertQuery()
+            ->insert(['id', 'department_id', 'service_id', 'name', 'created_at', 'updated_at'])
+            ->values([
+                'id' => 10,
+                'department_id' => null,
+                'service_id' => 10,
+                'name' => 'Equipe Simu',
+                'created_at' => $now,
+                'updated_at' => $now,
+            ])
+            ->values([
+                'id' => 11,
+                'department_id' => null,
+                'service_id' => 11,
+                'name' => 'Equipe Visual',
+                'created_at' => $now,
+                'updated_at' => $now,
+            ])
+            ->execute();
+
+        $this->getTableLocator()->get('UserPermissions')->insertQuery()
+            ->insert(['id', 'user_id', 'role', 'scope_level', 'department_id', 'service_id', 'manager_visibility', 'created_at', 'updated_at'])
+            ->values([
+                'id' => 20,
+                'user_id' => 20,
+                'role' => 'manager',
+                'scope_level' => null,
+                'department_id' => null,
+                'service_id' => null,
+                'manager_visibility' => 'global',
                 'created_at' => $now,
                 'updated_at' => $now,
             ])

@@ -485,7 +485,7 @@ textarea {
 
 .orbit-team-tree {
     display: grid;
-    gap: 14px;
+    gap: 12px;
 }
 
 .orbit-team-department {
@@ -495,30 +495,61 @@ textarea {
     overflow: hidden;
 }
 
-.orbit-team-department h3 {
-    margin: 0;
-    padding: 10px 12px;
-    border-bottom: 1px solid var(--orbit-border);
-    background: var(--orbit-surface-muted);
-    font-size: 15px;
-    line-height: 1.25;
-}
-
-.orbit-team-service {
-    padding: 12px;
+.orbit-team-tree-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 12px;
+    min-height: 42px;
+    padding: 7px 10px;
     border-top: 1px solid var(--orbit-border);
 }
 
-.orbit-team-service:first-of-type {
+.orbit-team-tree-row:first-child {
     border-top: 0;
 }
 
-.orbit-team-service h4 {
-    margin: 0 0 8px;
-    color: var(--orbit-muted);
-    font-size: 12px;
+.orbit-team-tree-row h3,
+.orbit-team-tree-row h4,
+.orbit-team-tree-row span {
+    min-width: 0;
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.orbit-team-tree-row h3 {
+    font-size: 18px;
     line-height: 1.25;
-    text-transform: uppercase;
+}
+
+.orbit-team-tree-row h4,
+.orbit-team-tree-row span {
+    font-size: 16px;
+    line-height: 1.25;
+}
+
+.orbit-team-tree-row-department {
+    background: var(--orbit-surface-muted);
+}
+
+.orbit-team-tree-row-service {
+    padding-left: 44px;
+    background: #ffffff;
+}
+
+.orbit-team-tree-row-team {
+    padding-left: 88px;
+    background: #ffffff;
+}
+
+.orbit-form-context {
+    border: 1px solid var(--orbit-border);
+    border-radius: 4px;
+    background: var(--orbit-surface-muted);
+    color: var(--orbit-muted);
+    padding: 8px 10px;
+    font-size: 13px;
+    font-weight: 700;
 }
 
 .orbit-team-list {
