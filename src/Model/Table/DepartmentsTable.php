@@ -10,6 +10,7 @@ use Cake\Validation\Validator;
 /**
  * Departments Model
  *
+ * @property \App\Model\Table\UsersTable&\Cake\ORM\Association\BelongsTo $ResponsibleUsers
  * @property \App\Model\Table\ProjectsTable&\Cake\ORM\Association\HasMany $Projects
  * @property \App\Model\Table\RolesTable&\Cake\ORM\Association\HasMany $Roles
  * @property \App\Model\Table\ServicesTable&\Cake\ORM\Association\HasMany $Services
@@ -45,6 +46,10 @@ class DepartmentsTable extends Table
         $this->setDisplayField('name');
         $this->setPrimaryKey('id');
 
+        $this->belongsTo('ResponsibleUsers', [
+            'foreignKey' => 'responsible_user_id',
+            'className' => 'Users',
+        ]);
         $this->hasMany('Projects', [
             'foreignKey' => 'department_id',
         ]);
@@ -84,6 +89,9 @@ class DepartmentsTable extends Table
             ->add('code', 'unique', ['rule' => 'validateUnique', 'provider' => 'table']);
 
         $validator
+            ->allowEmptyString('responsible_user_id');
+
+        $validator
             ->allowEmptyDateTime('created_at');
 
         $validator
@@ -102,6 +110,7 @@ class DepartmentsTable extends Table
     public function buildRules(RulesChecker $rules): RulesChecker
     {
         $rules->add($rules->isUnique(['code']), ['errorField' => 'code']);
+        $rules->add($rules->existsIn(['responsible_user_id'], 'ResponsibleUsers'), ['errorField' => 'responsible_user_id']);
 
         return $rules;
     }

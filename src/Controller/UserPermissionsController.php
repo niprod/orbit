@@ -30,19 +30,19 @@ class UserPermissionsController extends AppController
             ->all()
             ->toList();
         $departments = $departmentsTable->find()
+            ->contain(['ResponsibleUsers'])
             ->orderBy(['Departments.name' => 'ASC'])
             ->limit(12)
             ->all()
             ->toList();
         $services = $servicesTable->find()
-            ->contain(['Departments'])
+            ->contain(['Departments', 'ResponsibleUsers'])
             ->orderBy(['Services.name' => 'ASC'])
             ->limit(12)
             ->all()
             ->toList();
         $userOptions = $usersTable->find('list', limit: 200)->all();
         $departmentOptions = $departmentsTable->find('list', limit: 200)->all();
-        $serviceOptions = $servicesTable->find('list', limit: 200)->all();
         $newUser = $usersTable->newEmptyEntity();
         $newDepartment = $departmentsTable->newEmptyEntity();
         $newService = $servicesTable->newEmptyEntity();
@@ -50,11 +50,6 @@ class UserPermissionsController extends AppController
             'viewer_only' => __('Viewer Only'),
             'manager' => __('Manager'),
             'admin' => __('Admin'),
-        ];
-        $scopeOptions = [
-            'service' => __('Service'),
-            'department' => __('Département'),
-            'society' => __('Société'),
         ];
         $visibilityOptions = [
             'own_and_below' => __('Son niveau et niveaux inférieurs'),
@@ -69,12 +64,10 @@ class UserPermissionsController extends AppController
             'services',
             'userOptions',
             'departmentOptions',
-            'serviceOptions',
             'newUser',
             'newDepartment',
             'newService',
             'roleOptions',
-            'scopeOptions',
             'visibilityOptions',
             'deleteImpacts'
         ));
@@ -97,6 +90,9 @@ class UserPermissionsController extends AppController
         ]);
         $permissionData = (array)($data['user_permission'] ?? []);
         $permissionData['user_id'] = $user->id;
+        if (($permissionData['role'] ?? null) !== 'manager') {
+            $permissionData['manager_visibility'] = null;
+        }
 
         $connection = $usersTable->getConnection();
         $saved = $connection->transactional(function () use ($usersTable, $user, $permissionData): bool {
@@ -106,6 +102,9 @@ class UserPermissionsController extends AppController
             }
 
             $permissionData['user_id'] = $savedUser->id;
+            $permissionData['scope_level'] = null;
+            $permissionData['department_id'] = null;
+            $permissionData['service_id'] = null;
             $permission = $this->UserPermissions->find()
                 ->where(['user_id' => $savedUser->id])
                 ->first() ?? $this->UserPermissions->newEmptyEntity();
@@ -117,9 +116,9 @@ class UserPermissionsController extends AppController
         });
 
         if ($saved) {
-            $this->Flash->success(__('L’utilisateur et ses droits ont été enregistrés.'));
+            $this->Flash->success(__('L’utilisateur et son rôle applicatif ont été enregistrés.'));
         } else {
-            $this->Flash->error(__('L’utilisateur ou ses droits n’ont pas pu être enregistrés. Vérifiez le formulaire.'));
+            $this->Flash->error(__('L’utilisateur ou son rôle applicatif n’ont pas pu être enregistrés. Vérifiez le formulaire.'));
         }
 
         if ($returnUrl = (string)$this->request->getData('return_url')) {
@@ -135,7 +134,6 @@ class UserPermissionsController extends AppController
         $projectsTable = $this->fetchTable('Projects');
         $employeeTeamAssignmentsTable = $this->fetchTable('EmployeeTeamAssignments');
         $servicesTable = $this->fetchTable('Services');
-        $userPermissionsTable = $this->fetchTable('UserPermissions');
 
         $impacts = [
             'users' => [],
@@ -206,16 +204,13 @@ class UserPermissionsController extends AppController
                 ->where(['responsible_user_id' => $userId])
                 ->all()
                 ->toArray();
-            $permission = $user->user_permission ?? $userPermissionsTable->find()
-                ->contain(['Departments', 'Services'])
-                ->where(['user_id' => $userId])
-                ->first();
-
+            $managedDepartments = $this->fetchTable('Departments')->find('list')
+                ->where(['responsible_user_id' => $userId])
+                ->all()
+                ->toArray();
             $impacts['users'][$userId] = [
+                'managedDepartments' => array_values($managedDepartments),
                 'managedServices' => array_values($managedServices),
-                'permissionScope' => $permission !== null ? (string)$permission->scope_level : null,
-                'permissionDepartment' => $permission?->department->name ?? null,
-                'permissionService' => $permission?->service->name ?? null,
             ];
         }
 

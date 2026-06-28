@@ -68,7 +68,7 @@ Si cette somme dépasse 100 %, le système ne bloque pas l'enregistrement mais a
 - Les équipes rattachées directement à un département utilisent les rôles de ce département
 - Les équipes rattachées à un service utilisent les rôles du département parent du service
 
-## Droits utilisateurs
+## Rôles applicatifs et responsabilités
 
 Le MVP prévoit trois rôles applicatifs pour les utilisateurs :
 
@@ -76,17 +76,10 @@ Le MVP prévoit trois rôles applicatifs pour les utilisateurs :
 - `Manager`
 - `Admin`
 
-Un `Viewer Only` peut consulter les informations dans le périmètre qui lui est défini :
+Un `Viewer Only` peut consulter les informations selon les règles de visibilité retenues.
 
-- service
-- département
-- société
-
-Un `Manager` peut gérer les informations dans le périmètre qui lui est défini :
-
-- service
-- département
-- société
+Un `Manager` peut gérer les informations des départements et services dont il est responsable.
+La responsabilité n'est pas une propriété du compte utilisateur : elle se définit sur chaque département et sur chaque service, ce qui permet à un même utilisateur de gérer plusieurs périmètres.
 
 Pour un `Manager`, le système doit aussi définir son niveau de visibilité :
 
@@ -96,8 +89,8 @@ Pour un `Manager`, le système doit aussi définir son niveau de visibilité :
 
 Un `Admin` a tous les droits sur toute l'application.
 
-Les droits du MVP restent volontairement simples.
-Ils servent à contrôler les périmètres de lecture, de gestion et de publication sans introduire de workflow d'approbation.
+Les rôles applicatifs du MVP restent volontairement simples.
+Ils servent à contrôler la lecture, la gestion et la publication sans introduire de workflow d'approbation.
 
 ## Projets
 

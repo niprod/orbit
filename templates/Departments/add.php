@@ -2,6 +2,7 @@
 /**
  * @var \App\View\AppView $this
  * @var \App\Model\Entity\Department $department
+ * @var \Cake\Collection\CollectionInterface|string[] $responsibleUsers
  */
 ?>
 <div class="row">
@@ -19,6 +20,7 @@
                 <?php
                     echo $this->Form->control('name');
                     echo $this->Form->control('code');
+                    echo $this->Form->control('responsible_user_id', ['options' => $responsibleUsers, 'empty' => true]);
                 ?>
             </fieldset>
             <?= $this->Form->button(__('Submit')) ?>

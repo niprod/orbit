@@ -50,14 +50,43 @@ class UserPermissionsControllerTest extends TestCase
         $this->assertResponseContains('admin-service-add');
         $this->assertResponseContains('admin-department-add');
         $this->assertResponseContains('Rôle');
-        $this->assertResponseContains('Périmètre');
+        $this->assertResponseContains('Responsabilités');
         $this->assertResponseContains('/user-permissions/save-user');
         $this->assertResponseNotContains('Créer un Droit');
         $this->assertResponseNotContains('admin-permission-add');
+        $this->assertResponseNotContains('user_permission[department_id]');
+        $this->assertResponseNotContains('user_permission[service_id]');
         $this->assertResponseContains('Suppression définitive');
         $this->assertResponseContains('service(s) concerné(s)');
         $this->assertResponseContains('projet(s) concerné(s)');
-        $this->assertResponseContains('plus personne ne portera ce droit');
+    }
+
+    public function testSaveUserCreatesUserAndPermissionWithoutDepartmentOrService(): void
+    {
+        $this->enableCsrfToken();
+        $this->post('/user-permissions/save-user', [
+            'first_name' => 'Marie',
+            'last_name' => 'Curie',
+            'email' => 'marie.curie@example.test',
+            'user_permission' => [
+                'role' => 'viewer_only',
+                'manager_visibility' => '',
+            ],
+            'return_url' => '/user-permissions',
+        ]);
+
+        $this->assertRedirect('/user-permissions');
+
+        $user = $this->getTableLocator()->get('Users')->find()
+            ->where(['email' => 'marie.curie@example.test'])
+            ->firstOrFail();
+        $permission = $this->getTableLocator()->get('UserPermissions')->find()
+            ->where(['user_id' => $user->id])
+            ->firstOrFail();
+
+        $this->assertSame('viewer_only', $permission->role);
+        $this->assertNull($permission->department_id);
+        $this->assertNull($permission->service_id);
     }
 
     /**

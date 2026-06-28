@@ -469,32 +469,33 @@ Consulter une équipe et ses ressources.
 ### But
 
 Gérer les données de structure et les utilisateurs depuis un écran central.
-Les droits applicatifs sont présentés comme une propriété métier de l'utilisateur, pas comme une vue séparée de table de base de données.
+Le rôle applicatif est présenté comme une propriété métier de l'utilisateur, pas comme une vue séparée de table de base de données.
+Les responsabilités sont définies sur les départements et les services, car un utilisateur peut être responsable de plusieurs périmètres.
 
 ### Contenu
 
 - départements
 - services
 - utilisateurs
-- droits utilisateurs intégrés à chaque utilisateur
-- liens vers les CRUD complémentaires : équipes, rôles et permissions détaillées
+- rôle applicatif intégré à chaque utilisateur
+- liens vers les CRUD complémentaires : équipes et rôles
 
 ### Actions prioritaires
 
-- créer, consulter, modifier et supprimer les utilisateurs du site avec leurs droits
+- créer, consulter, modifier et supprimer les utilisateurs du site avec leur rôle applicatif
 - créer, consulter, modifier et supprimer les départements
 - créer, consulter, modifier et supprimer les services
+- affecter un responsable à un département
+- affecter un responsable à un service
 
 ### Actions complémentaires
 
 - accéder à la gestion des équipes
 - accéder à la gestion des rôles
 - modifier le rôle applicatif d'un utilisateur : `Viewer Only`, `Manager`, `Admin`
-- modifier le périmètre du droit utilisateur : département, service ou société
-
 - archiver si nécessaire
-- définir le périmètre et la visibilité d'un `Manager`
-- affecter un utilisateur à des départements, services ou utilisateurs selon les règles de droits retenues
+- ajuster la visibilité d'un `Manager`
+- ajuster la visibilité d'un `Manager` selon les règles retenues
 
 L'administration peut utiliser des modales ou des panneaux dédiés, mais elle doit rester cohérente avec le shell Office Web.
 

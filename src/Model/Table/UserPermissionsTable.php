@@ -98,12 +98,15 @@ class UserPermissionsTable extends Table
                 $managerVisibility = $data['manager_visibility'] ?? null;
 
                 if ($value === 'admin') {
-                    return $scopeLevel === null || $scopeLevel === '';
+                    return ($scopeLevel === null || $scopeLevel === '')
+                        && empty($departmentId)
+                        && empty($serviceId)
+                        && ($managerVisibility === null || $managerVisibility === '');
                 }
 
                 if ($value === 'manager') {
-                    if ($scopeLevel === null || $scopeLevel === '' || $managerVisibility === null || $managerVisibility === '') {
-                        return false;
+                    if ($scopeLevel === null || $scopeLevel === '') {
+                        return empty($departmentId) && empty($serviceId);
                     }
 
                     return match ($scopeLevel) {
@@ -116,7 +119,7 @@ class UserPermissionsTable extends Table
 
                 if ($value === 'viewer_only') {
                     if ($scopeLevel === null || $scopeLevel === '' || $managerVisibility !== null && $managerVisibility !== '') {
-                        return false;
+                        return empty($departmentId) && empty($serviceId);
                     }
 
                     return match ($scopeLevel) {

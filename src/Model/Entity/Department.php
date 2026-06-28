@@ -11,9 +11,11 @@ use Cake\ORM\Entity;
  * @property int $id
  * @property string $name
  * @property string $code
+ * @property int|null $responsible_user_id
  * @property \Cake\I18n\DateTime $created_at
  * @property \Cake\I18n\DateTime $updated_at
  *
+ * @property \App\Model\Entity\User $responsible_user
  * @property \App\Model\Entity\Project[] $projects
  * @property \App\Model\Entity\Role[] $roles
  * @property \App\Model\Entity\Service[] $services
@@ -34,8 +36,10 @@ class Department extends Entity
     protected array $_accessible = [
         'name' => true,
         'code' => true,
+        'responsible_user_id' => true,
         'created_at' => true,
         'updated_at' => true,
+        'responsible_user' => true,
         'projects' => true,
         'roles' => true,
         'services' => true,

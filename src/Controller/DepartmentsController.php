@@ -17,7 +17,8 @@ class DepartmentsController extends AppController
      */
     public function index()
     {
-        $query = $this->Departments->find();
+        $query = $this->Departments->find()
+            ->contain(['ResponsibleUsers']);
         $departments = $this->paginate($query);
         $departmentIds = [];
         foreach ($departments as $department) {
@@ -94,8 +95,9 @@ class DepartmentsController extends AppController
      */
     public function view(?string $id = null)
     {
-        $department = $this->Departments->get($id, contain: ['Projects', 'Roles', 'Services', 'Teams', 'UserPermissions']);
-        $this->set(compact('department'));
+        $department = $this->Departments->get($id, contain: ['ResponsibleUsers', 'Projects', 'Roles', 'Services', 'Teams', 'UserPermissions']);
+        $responsibleUsers = $this->Departments->ResponsibleUsers->find('list', limit: 200)->all();
+        $this->set(compact('department', 'responsibleUsers'));
     }
 
     /**
@@ -122,7 +124,8 @@ class DepartmentsController extends AppController
             }
             $this->Flash->error(__('The department could not be saved. Please, try again.'));
         }
-        $this->set(compact('department'));
+        $responsibleUsers = $this->Departments->ResponsibleUsers->find('list', limit: 200)->all();
+        $this->set(compact('department', 'responsibleUsers'));
     }
 
     /**
@@ -151,7 +154,8 @@ class DepartmentsController extends AppController
             }
             $this->Flash->error(__('The department could not be saved. Please, try again.'));
         }
-        $this->set(compact('department'));
+        $responsibleUsers = $this->Departments->ResponsibleUsers->find('list', limit: 200)->all();
+        $this->set(compact('department', 'responsibleUsers'));
     }
 
     /**

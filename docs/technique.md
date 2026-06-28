@@ -183,12 +183,14 @@ Il ne doit pas remplacer durablement le mécanisme normal d'authentification et 
 ### Droits utilisateurs
 
 - le MVP prévoit trois rôles applicatifs : `viewer_only`, `manager`, `admin`
-- un droit utilisateur porte sur un niveau de périmètre : `service`, `department` ou `society`
-- un `viewer_only` peut consulter dans son périmètre
-- un `manager` peut gérer dans son périmètre
+- chaque utilisateur a un seul rôle applicatif édité depuis sa fiche d'administration
+- les responsabilités métier sont définies sur les départements et services via leur responsable
+- un même utilisateur peut donc être responsable de plusieurs départements ou services
+- un `viewer_only` peut consulter selon les règles de visibilité retenues
+- un `manager` peut gérer selon les responsabilités déclarées sur les départements et services
 - un `admin` a tous les droits
 - un `manager` possède aussi une portée de visibilité : `own_and_below`, `include_parent` ou `global`
-- les droits contrôlent la lecture, la gestion et la publication sans workflow d'approbation
+- les rôles applicatifs contrôlent la lecture, la gestion et la publication sans workflow d'approbation
 
 ## Modèle de données cible
 
@@ -197,6 +199,7 @@ Il ne doit pas remplacer durablement le mécanisme normal d'authentification et 
 - `id`
 - `name`
 - `code`
+- `responsible_user_id`
 - `created_at`
 - `updated_at`
 
@@ -252,10 +255,9 @@ Règles :
 Règles :
 
 - `role` peut valoir `viewer_only`, `manager` ou `admin`
-- `scope_level` peut valoir `service`, `department` ou `society`
-- pour un `admin`, les colonnes de périmètre peuvent rester nulles
-- pour un périmètre `department`, `department_id` est renseigné
-- pour un périmètre `service`, `service_id` est renseigné
+- l'administration métier édite uniquement le rôle applicatif de l'utilisateur
+- les colonnes de périmètre peuvent rester nulles dans ce flux
+- les responsabilités de gestion sont portées par `departments.responsible_user_id` et `services.responsible_user_id`
 - `manager_visibility` s'applique uniquement au rôle `manager`
 
 ### `user_team_assignments`

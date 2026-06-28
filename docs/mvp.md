@@ -22,13 +22,14 @@ Le MVP doit être exploitable rapidement par un petit groupe d'utilisateurs pilo
 - rattacher une équipe à un service ou directement à un département
 - gérer les utilisateurs
 - gérer les rôles
+- définir un responsable par département et par service
 - affecter les ressources à une équipe avec un pourcentage d'occupation
 - autoriser plusieurs affectations d'équipe sur le même mois pour un utilisateur
 - répartir l'occupation de chaque affectation d'équipe entre des rôles
 - historiser la répartition des rôles des utilisateurs par période mensuelle
 - afficher une erreur si la répartition des rôles d'une affectation d'équipe n'atteint pas 100 % ou dépasse 100 %
 - gérer trois rôles applicatifs : `Viewer Only`, `Manager`, `Admin`
-- définir un périmètre de droit au niveau service, département ou société
+- éditer le rôle applicatif directement dans la fiche utilisateur d'administration
 - définir la portée de visibilité d'un `Manager`
 - fournir une vue `Ressources` en tableur pour gérer les affectations équipe / rôle par mois
 - permettre l'ajout et la suppression d'une ressource depuis le bandeau d'actions
@@ -141,7 +142,7 @@ Le MVP doit être exploitable rapidement par un petit groupe d'utilisateurs pilo
 - vue département - projet
 - vue société
 - vue administration avec CRUD utilisateurs, départements et services
-- droits applicatifs édités dans la fiche utilisateur, sans vue séparée de table `droits`
+- rôle applicatif édité dans la fiche utilisateur, sans vue séparée de table `droits`
 - formulaires de création et modification ouverts en modale depuis les vues tableur
 - actions globales regroupées dans le ruban Office-like
 - boutons dans le tableur limités aux actions associées à une ligne ou une cellule

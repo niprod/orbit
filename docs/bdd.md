@@ -44,6 +44,7 @@ Champs :
 - `id`
 - `name`
 - `code`
+- `responsible_user_id`
 - `created_at`
 - `updated_at`
 
@@ -51,6 +52,7 @@ Contraintes :
 
 - `name` obligatoire
 - `code` unique
+- `responsible_user_id` nullable
 
 ### `services`
 
@@ -121,7 +123,8 @@ Contraintes :
 
 ### `user_permissions`
 
-Droits applicatifs des utilisateurs.
+Rôle applicatif one-to-one des utilisateurs.
+Les responsabilités métier ne sont pas portées ici : elles sont définies sur les départements et les services via `responsible_user_id`, car un même utilisateur peut gérer plusieurs départements ou services.
 
 Champs :
 
@@ -164,12 +167,11 @@ Types suggérés pour `manager_visibility` :
 
 Règles :
 
-- un `viewer_only` peut consulter dans son périmètre
-- un `manager` peut gérer dans son périmètre
+- un utilisateur possède au plus un rôle applicatif
+- un `viewer_only` peut consulter selon les règles de visibilité retenues
+- un `manager` peut gérer selon les responsabilités déclarées sur les départements et services
 - un `admin` a tous les droits
-- pour un périmètre `department`, `department_id` est renseigné
-- pour un périmètre `service`, `service_id` est renseigné
-- pour un périmètre `society`, `department_id` et `service_id` sont nuls
+- les colonnes de périmètre historiques peuvent rester nulles dans l'administration métier
 - `manager_visibility` définit la visibilité supplémentaire d'un `manager`
 
 Index :
