@@ -468,19 +468,20 @@ Consulter une équipe et ses ressources.
 
 ### But
 
-Gérer les données de structure, les utilisateurs et les droits applicatifs depuis un écran central.
+Gérer les données de structure et les utilisateurs depuis un écran central.
+Les droits applicatifs sont présentés comme une propriété métier de l'utilisateur, pas comme une vue séparée de table de base de données.
 
 ### Contenu
 
 - départements
 - services
 - utilisateurs
-- droits utilisateurs
+- droits utilisateurs intégrés à chaque utilisateur
 - liens vers les CRUD complémentaires : équipes, rôles et permissions détaillées
 
 ### Actions prioritaires
 
-- créer, consulter, modifier et supprimer les utilisateurs du site
+- créer, consulter, modifier et supprimer les utilisateurs du site avec leurs droits
 - créer, consulter, modifier et supprimer les départements
 - créer, consulter, modifier et supprimer les services
 
@@ -488,12 +489,10 @@ Gérer les données de structure, les utilisateurs et les droits applicatifs dep
 
 - accéder à la gestion des équipes
 - accéder à la gestion des rôles
-- droits utilisateurs
-- affectations des utilisateurs à un rôle applicatif
-- rattachements d'un droit à un département, un service ou un périmètre société
+- modifier le rôle applicatif d'un utilisateur : `Viewer Only`, `Manager`, `Admin`
+- modifier le périmètre du droit utilisateur : département, service ou société
 
 - archiver si nécessaire
-- attribuer un rôle applicatif : `Viewer Only`, `Manager`, `Admin`
 - définir le périmètre et la visibilité d'un `Manager`
 - affecter un utilisateur à des départements, services ou utilisateurs selon les règles de droits retenues
 

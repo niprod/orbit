@@ -46,15 +46,18 @@ class UserPermissionsControllerTest extends TestCase
         $this->assertResponseContains('Ajouter un Utilisateur');
         $this->assertResponseContains('Ajouter un Service');
         $this->assertResponseContains('Ajouter un Département');
-        $this->assertResponseContains('Créer un Droit');
         $this->assertResponseContains('admin-user-add');
         $this->assertResponseContains('admin-service-add');
         $this->assertResponseContains('admin-department-add');
-        $this->assertResponseContains('admin-permission-add');
+        $this->assertResponseContains('Rôle');
+        $this->assertResponseContains('Périmètre');
+        $this->assertResponseContains('/user-permissions/save-user');
+        $this->assertResponseNotContains('Créer un Droit');
+        $this->assertResponseNotContains('admin-permission-add');
         $this->assertResponseContains('Suppression définitive');
         $this->assertResponseContains('service(s) concerné(s)');
         $this->assertResponseContains('projet(s) concerné(s)');
-        $this->assertResponseContains('n’aura plus ce droit applicatif');
+        $this->assertResponseContains('plus personne ne portera ce droit');
     }
 
     /**

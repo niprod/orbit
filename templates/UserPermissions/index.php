@@ -3,14 +3,12 @@
  * @var \Cake\Collection\CollectionInterface|\Cake\Datasource\ResultSetInterface $users
  * @var \Cake\Collection\CollectionInterface|\Cake\Datasource\ResultSetInterface $departments
  * @var \Cake\Collection\CollectionInterface|\Cake\Datasource\ResultSetInterface $services
- * @var iterable<\App\Model\Entity\UserPermission> $userPermissions
  * @var \Cake\Collection\CollectionInterface|string[] $userOptions
  * @var \Cake\Collection\CollectionInterface|string[] $departmentOptions
  * @var \Cake\Collection\CollectionInterface|string[] $serviceOptions
  * @var \App\Model\Entity\User $newUser
  * @var \App\Model\Entity\Department $newDepartment
  * @var \App\Model\Entity\Service $newService
- * @var \App\Model\Entity\UserPermission $newUserPermission
  * @var array<string, string> $roleOptions
  * @var array<string, string> $scopeOptions
  * @var array<string, string> $visibilityOptions
@@ -40,16 +38,15 @@ $userName = static function ($user): string {
     return $name !== '' ? $name : __('Sans nom');
 };
 
-$permissionUserName = static function ($permission): string {
-    $name = trim((string)($permission->user->first_name ?? '') . ' ' . (string)($permission->user->last_name ?? ''));
-
-    return $name !== '' ? $name : __('Utilisateur sans nom');
-};
-
-$renderUserFields = function ($user): void {
+$renderUserFields = function ($user) use ($departmentOptions, $serviceOptions, $roleOptions, $scopeOptions, $visibilityOptions): void {
     echo $this->Form->control('first_name', ['label' => __('Prénom')]);
     echo $this->Form->control('last_name', ['label' => __('Nom')]);
     echo $this->Form->control('email', ['label' => __('Email')]);
+    echo $this->Form->control('user_permission.role', ['label' => __('Rôle applicatif'), 'options' => $roleOptions]);
+    echo $this->Form->control('user_permission.scope_level', ['label' => __('Périmètre'), 'options' => $scopeOptions, 'empty' => true]);
+    echo $this->Form->control('user_permission.department_id', ['label' => __('Département'), 'options' => $departmentOptions, 'empty' => true]);
+    echo $this->Form->control('user_permission.service_id', ['label' => __('Service'), 'options' => $serviceOptions, 'empty' => true]);
+    echo $this->Form->control('user_permission.manager_visibility', ['label' => __('Visibilité manager'), 'options' => $visibilityOptions, 'empty' => true]);
 };
 
 $renderDepartmentFields = function ($department): void {
@@ -61,15 +58,6 @@ $renderServiceFields = function ($service) use ($departmentOptions, $userOptions
     echo $this->Form->control('department_id', ['label' => __('Département'), 'options' => $departmentOptions]);
     echo $this->Form->control('name', ['label' => __('Nom')]);
     echo $this->Form->control('responsible_user_id', ['label' => __('Responsable'), 'options' => $userOptions, 'empty' => true]);
-};
-
-$renderPermissionFields = function ($permission) use ($userOptions, $departmentOptions, $serviceOptions, $roleOptions, $scopeOptions, $visibilityOptions): void {
-    echo $this->Form->control('user_id', ['label' => __('Utilisateur'), 'options' => $userOptions]);
-    echo $this->Form->control('role', ['label' => __('Rôle'), 'options' => $roleOptions]);
-    echo $this->Form->control('scope_level', ['label' => __('Périmètre'), 'options' => $scopeOptions, 'empty' => true]);
-    echo $this->Form->control('department_id', ['label' => __('Département'), 'options' => $departmentOptions, 'empty' => true]);
-    echo $this->Form->control('service_id', ['label' => __('Service'), 'options' => $serviceOptions, 'empty' => true]);
-    echo $this->Form->control('manager_visibility', ['label' => __('Visibilité manager'), 'options' => $visibilityOptions, 'empty' => true]);
 };
 
 $renderFormModal = function (string $id, string $title, string $urlController, string $urlAction, $entity, callable $fields, string $submitLabel) use ($renderModal, $returnUrl): void {
@@ -129,7 +117,6 @@ $renderDeleteModal = function (string $id, string $title, array $url, string $in
         <span class="orbit-pill"><?= h(__('CRUD utilisateurs')) ?></span>
         <span class="orbit-pill"><?= h(__('CRUD départements')) ?></span>
         <span class="orbit-pill"><?= h(__('CRUD services')) ?></span>
-        <span class="orbit-pill"><?= h(__('CRUD droits')) ?></span>
     </div>
 </div>
 
@@ -144,6 +131,8 @@ $renderDeleteModal = function (string $id, string $title, array $url, string $in
                 <tr>
                     <th><?= h(__('Nom')) ?></th>
                     <th><?= h(__('Email')) ?></th>
+                    <th><?= h(__('Rôle')) ?></th>
+                    <th><?= h(__('Périmètre')) ?></th>
                     <th><?= h(__('Actions')) ?></th>
                 </tr>
             </thead>
@@ -153,6 +142,20 @@ $renderDeleteModal = function (string $id, string $title, array $url, string $in
                     <tr>
                         <td><?= h($name) ?></td>
                         <td><?= h($user->email) ?></td>
+                        <td><?= h($roleOptions[$user->user_permission->role ?? ''] ?? __('Aucun droit')) ?></td>
+                        <td>
+                            <?php if (!empty($user->user_permission)): ?>
+                                <?php
+                                $scope = $scopeOptions[$user->user_permission->scope_level ?? ''] ?? __('Global');
+                                $scopeDetail = $user->user_permission->department->name
+                                    ?? $user->user_permission->service->name
+                                    ?? '';
+                                ?>
+                                <?= h($scopeDetail !== '' ? $scope . ' - ' . $scopeDetail : $scope) ?>
+                            <?php else: ?>
+                                <?= h(__('Aucun')) ?>
+                            <?php endif; ?>
+                        </td>
                         <td class="orbit-admin-row-actions">
                             <button class="orbit-admin-action-button" type="button" data-modal-open="admin-user-edit-<?= h((string)$user->id) ?>"><?= h(__('Modifier')) ?></button>
                             <button class="orbit-admin-action-button orbit-admin-action-danger" type="button" data-modal-open="admin-user-delete-<?= h((string)$user->id) ?>"><?= h(__('Supprimer')) ?></button>
@@ -218,42 +221,12 @@ $renderDeleteModal = function (string $id, string $title, array $url, string $in
             </tbody>
         </table>
     </section>
-
-    <section class="orbit-admin-panel">
-        <div class="orbit-admin-panel-header">
-            <h2><?= h(__('Droits')) ?></h2>
-        </div>
-        <table class="orbit-admin-table">
-            <thead>
-                <tr>
-                    <th><?= h(__('Utilisateur')) ?></th>
-                    <th><?= h(__('Rôle')) ?></th>
-                    <th><?= h(__('Périmètre')) ?></th>
-                    <th><?= h(__('Actions')) ?></th>
-                </tr>
-            </thead>
-            <tbody>
-                <?php foreach ($userPermissions as $userPermission): ?>
-                    <tr>
-                        <td><?= h($permissionUserName($userPermission)) ?></td>
-                        <td><?= h($roleOptions[$userPermission->role] ?? $userPermission->role) ?></td>
-                        <td><?= h($scopeOptions[$userPermission->scope_level] ?? $userPermission->scope_level ?? __('Global')) ?></td>
-                        <td class="orbit-admin-row-actions">
-                            <button class="orbit-admin-action-button" type="button" data-modal-open="admin-permission-edit-<?= h((string)$userPermission->id) ?>"><?= h(__('Modifier')) ?></button>
-                            <button class="orbit-admin-action-button orbit-admin-action-danger" type="button" data-modal-open="admin-permission-delete-<?= h((string)$userPermission->id) ?>"><?= h(__('Supprimer')) ?></button>
-                        </td>
-                    </tr>
-                <?php endforeach; ?>
-            </tbody>
-        </table>
-    </section>
 </div>
 
 <?php
-$renderFormModal('admin-user-add', __('Ajouter un Utilisateur'), 'Users', 'add', $newUser, $renderUserFields, __('Créer l’utilisateur'));
+$renderFormModal('admin-user-add', __('Ajouter un Utilisateur'), 'UserPermissions', 'saveUser', $newUser, $renderUserFields, __('Créer l’utilisateur'));
 $renderFormModal('admin-service-add', __('Ajouter un Service'), 'Services', 'add', $newService, $renderServiceFields, __('Créer le service'));
 $renderFormModal('admin-department-add', __('Ajouter un Département'), 'Departments', 'add', $newDepartment, $renderDepartmentFields, __('Créer le département'));
-$renderFormModal('admin-permission-add', __('Créer un Droit'), 'UserPermissions', 'add', $newUserPermission, $renderPermissionFields, __('Créer le droit'));
 
 foreach ($users as $user) {
     $id = (int)$user->id;
@@ -271,7 +244,7 @@ foreach ($users as $user) {
     if ($items === []) {
         $items[] = __('Cette suppression ne supprime pas d’autre objet métier.');
     }
-    $renderFormModal('admin-user-edit-' . $id, __('Modifier l’utilisateur {0}', $userName($user)), 'Users', 'edit', $user, $renderUserFields, __('Enregistrer'));
+    $renderFormModal('admin-user-edit-' . $id, __('Modifier l’utilisateur {0}', $userName($user)), 'UserPermissions', 'saveUser', $user, $renderUserFields, __('Enregistrer'));
     $renderDeleteModal('admin-user-delete-' . $id, __('Supprimer l’utilisateur {0}', $userName($user)), ['controller' => 'Users', 'action' => 'delete', $id], __('Vous allez supprimer cet utilisateur.'), $items, __('Supprimer l’utilisateur'));
 }
 
@@ -300,14 +273,4 @@ foreach ($services as $service) {
     $renderDeleteModal('admin-service-delete-' . $id, __('Supprimer le service {0}', $service->name), ['controller' => 'Services', 'action' => 'delete', $id], __('Cette suppression impacte les éléments rattachés à ce service.'), $items, __('Supprimer le service'));
 }
 
-foreach ($userPermissions as $userPermission) {
-    $id = (int)$userPermission->id;
-    $impact = $deleteImpacts['permissions'][$id] ?? ['userName' => $permissionUserName($userPermission), 'role' => $userPermission->role];
-    $items = [
-        __('Attention, {0} n’aura plus ce droit applicatif.', $impact['userName']),
-        __('Rôle supprimé : {0}.', $roleOptions[$impact['role']] ?? $impact['role']),
-    ];
-    $renderFormModal('admin-permission-edit-' . $id, __('Modifier le droit de {0}', $permissionUserName($userPermission)), 'UserPermissions', 'edit', $userPermission, $renderPermissionFields, __('Enregistrer'));
-    $renderDeleteModal('admin-permission-delete-' . $id, __('Supprimer le droit de {0}', $permissionUserName($userPermission)), ['controller' => 'UserPermissions', 'action' => 'delete', $id], __('Vous allez supprimer un droit applicatif.'), $items, __('Supprimer le droit'));
-}
 ?>

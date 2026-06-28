@@ -131,7 +131,6 @@ $currentRole = $orbitCurrentPermission !== null ? $orbitCurrentPermission->role 
                         <button class="orbit-command orbit-command-primary" type="button" data-modal-open="admin-user-add"><span class="orbit-command-icon">+</span><span><?= h(__('Ajouter un Utilisateur')) ?></span></button>
                         <button class="orbit-command" type="button" data-modal-open="admin-service-add"><span class="orbit-command-icon">+</span><span><?= h(__('Ajouter un Service')) ?></span></button>
                         <button class="orbit-command" type="button" data-modal-open="admin-department-add"><span class="orbit-command-icon">+</span><span><?= h(__('Ajouter un Département')) ?></span></button>
-                        <button class="orbit-command" type="button" data-modal-open="admin-permission-add"><span class="orbit-command-icon">+</span><span><?= h(__('Créer un Droit')) ?></span></button>
                     </div>
                 <?php endif; ?>
             </div>

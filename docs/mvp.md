@@ -141,6 +141,7 @@ Le MVP doit être exploitable rapidement par un petit groupe d'utilisateurs pilo
 - vue département - projet
 - vue société
 - vue administration avec CRUD utilisateurs, départements et services
+- droits applicatifs édités dans la fiche utilisateur, sans vue séparée de table `droits`
 - formulaires de création et modification ouverts en modale depuis les vues tableur
 - actions globales regroupées dans le ruban Office-like
 - boutons dans le tableur limités aux actions associées à une ligne ou une cellule

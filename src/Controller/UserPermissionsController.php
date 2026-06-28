@@ -17,14 +17,14 @@ class UserPermissionsController extends AppController
      */
     public function index()
     {
-        $query = $this->UserPermissions->find()
-            ->contain(['Users', 'Departments', 'Services']);
-        $userPermissions = $this->paginate($query)->items()->toList();
         $usersTable = $this->fetchTable('Users');
         $departmentsTable = $this->fetchTable('Departments');
         $servicesTable = $this->fetchTable('Services');
 
         $users = $usersTable->find()
+            ->contain([
+                'UserPermissions' => ['Departments', 'Services'],
+            ])
             ->orderBy(['Users.last_name' => 'ASC', 'Users.first_name' => 'ASC'])
             ->limit(12)
             ->all()
@@ -46,7 +46,6 @@ class UserPermissionsController extends AppController
         $newUser = $usersTable->newEmptyEntity();
         $newDepartment = $departmentsTable->newEmptyEntity();
         $newService = $servicesTable->newEmptyEntity();
-        $newUserPermission = $this->UserPermissions->newEmptyEntity();
         $roleOptions = [
             'viewer_only' => __('Viewer Only'),
             'manager' => __('Manager'),
@@ -62,10 +61,9 @@ class UserPermissionsController extends AppController
             'include_parent' => __('Inclure le niveau supérieur'),
             'global' => __('Générale'),
         ];
-        $deleteImpacts = $this->buildAdministrationDeleteImpacts($users, $departments, $services, $userPermissions);
+        $deleteImpacts = $this->buildAdministrationDeleteImpacts($users, $departments, $services);
 
         $this->set(compact(
-            'userPermissions',
             'users',
             'departments',
             'services',
@@ -75,7 +73,6 @@ class UserPermissionsController extends AppController
             'newUser',
             'newDepartment',
             'newService',
-            'newUserPermission',
             'roleOptions',
             'scopeOptions',
             'visibilityOptions',
@@ -83,7 +80,56 @@ class UserPermissionsController extends AppController
         ));
     }
 
-    private function buildAdministrationDeleteImpacts(iterable $users, iterable $departments, iterable $services, iterable $userPermissions): array
+    public function saveUser(?string $id = null)
+    {
+        $this->request->allowMethod(['post', 'patch', 'put']);
+        if ($response = $this->requireAdminAccess()) {
+            return $response;
+        }
+
+        $usersTable = $this->fetchTable('Users');
+        $user = $id !== null
+            ? $usersTable->get($id, contain: ['UserPermissions'])
+            : $usersTable->newEmptyEntity();
+        $data = $this->request->getData();
+        $user = $usersTable->patchEntity($user, $data, [
+            'fields' => ['first_name', 'last_name', 'email'],
+        ]);
+        $permissionData = (array)($data['user_permission'] ?? []);
+        $permissionData['user_id'] = $user->id;
+
+        $connection = $usersTable->getConnection();
+        $saved = $connection->transactional(function () use ($usersTable, $user, $permissionData): bool {
+            $savedUser = $usersTable->save($user);
+            if (!$savedUser) {
+                return false;
+            }
+
+            $permissionData['user_id'] = $savedUser->id;
+            $permission = $this->UserPermissions->find()
+                ->where(['user_id' => $savedUser->id])
+                ->first() ?? $this->UserPermissions->newEmptyEntity();
+            $permission = $this->UserPermissions->patchEntity($permission, $permissionData, [
+                'fields' => ['user_id', 'role', 'scope_level', 'department_id', 'service_id', 'manager_visibility'],
+            ]);
+
+            return (bool)$this->UserPermissions->save($permission);
+        });
+
+        if ($saved) {
+            $this->Flash->success(__('L’utilisateur et ses droits ont été enregistrés.'));
+        } else {
+            $this->Flash->error(__('L’utilisateur ou ses droits n’ont pas pu être enregistrés. Vérifiez le formulaire.'));
+        }
+
+        if ($returnUrl = (string)$this->request->getData('return_url')) {
+            return $this->redirect($returnUrl);
+        }
+
+        return $this->redirect(['action' => 'index']);
+    }
+
+    private function buildAdministrationDeleteImpacts(iterable $users, iterable $departments, iterable $services): array
     {
         $teamsTable = $this->fetchTable('Teams');
         $projectsTable = $this->fetchTable('Projects');
@@ -95,7 +141,6 @@ class UserPermissionsController extends AppController
             'users' => [],
             'departments' => [],
             'services' => [],
-            'permissions' => [],
         ];
 
         foreach ($departments as $department) {
@@ -161,7 +206,7 @@ class UserPermissionsController extends AppController
                 ->where(['responsible_user_id' => $userId])
                 ->all()
                 ->toArray();
-            $permission = $userPermissionsTable->find()
+            $permission = $user->user_permission ?? $userPermissionsTable->find()
                 ->contain(['Departments', 'Services'])
                 ->where(['user_id' => $userId])
                 ->first();
@@ -171,14 +216,6 @@ class UserPermissionsController extends AppController
                 'permissionScope' => $permission !== null ? (string)$permission->scope_level : null,
                 'permissionDepartment' => $permission?->department->name ?? null,
                 'permissionService' => $permission?->service->name ?? null,
-            ];
-        }
-
-        foreach ($userPermissions as $userPermission) {
-            $userName = trim((string)($userPermission->user->first_name ?? '') . ' ' . (string)($userPermission->user->last_name ?? ''));
-            $impacts['permissions'][(int)$userPermission->id] = [
-                'userName' => $userName !== '' ? $userName : __('Utilisateur sans nom'),
-                'role' => (string)$userPermission->role,
             ];
         }
 
