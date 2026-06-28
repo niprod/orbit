@@ -55,18 +55,26 @@ class AppController extends Controller
     {
         parent::beforeRender($event);
 
-        $users = [];
-        foreach ($this->fetchTable('Users')->find()->orderBy(['first_name' => 'ASC', 'last_name' => 'ASC'])->all() as $user) {
-            $users[$user->id] = trim($user->first_name . ' ' . $user->last_name) . ' <' . $user->email . '>';
-        }
-
         $this->set([
-            'orbitUsers' => $users,
+            'orbitUsers' => $this->userSelectOptions(),
             'orbitCurrentUser' => $this->currentUser(),
             'orbitCurrentPermission' => $this->currentPermission(),
             'orbitCanAdmin' => $this->canAdminister(),
         ]);
 
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    protected function userSelectOptions(): array
+    {
+        $users = [];
+        foreach ($this->fetchTable('Users')->find()->orderBy(['first_name' => 'ASC', 'last_name' => 'ASC'])->all() as $user) {
+            $users[(int)$user->id] = trim($user->first_name . ' ' . $user->last_name) . ' <' . $user->email . '>';
+        }
+
+        return $users;
     }
 
     protected function currentUserId(): ?int

@@ -96,7 +96,7 @@ class ServicesController extends AppController
             $this->Flash->error(__('The service could not be saved. Please, try again.'));
         }
         $departments = $this->Services->Departments->find('list', limit: 200)->all();
-        $responsibleUsers = $this->Services->ResponsibleUsers->find('list', limit: 200)->all();
+        $responsibleUsers = $this->userSelectOptions();
         $this->set(compact('service', 'departments', 'responsibleUsers'));
     }
 
@@ -127,7 +127,7 @@ class ServicesController extends AppController
             $this->Flash->error(__('The service could not be saved. Please, try again.'));
         }
         $departments = $this->Services->Departments->find('list', limit: 200)->all();
-        $responsibleUsers = $this->Services->ResponsibleUsers->find('list', limit: 200)->all();
+        $responsibleUsers = $this->userSelectOptions();
         $this->set(compact('service', 'departments', 'responsibleUsers'));
     }
 

@@ -41,7 +41,7 @@ class UserPermissionsController extends AppController
             ->limit(12)
             ->all()
             ->toList();
-        $userOptions = $usersTable->find('list', limit: 200)->all();
+        $userOptions = $this->userSelectOptions();
         $departmentOptions = $departmentsTable->find('list', limit: 200)->all();
         $newUser = $usersTable->newEmptyEntity();
         $newDepartment = $departmentsTable->newEmptyEntity();

@@ -96,7 +96,7 @@ class DepartmentsController extends AppController
     public function view(?string $id = null)
     {
         $department = $this->Departments->get($id, contain: ['ResponsibleUsers', 'Projects', 'Roles', 'Services', 'Teams', 'UserPermissions']);
-        $responsibleUsers = $this->Departments->ResponsibleUsers->find('list', limit: 200)->all();
+        $responsibleUsers = $this->userSelectOptions();
         $this->set(compact('department', 'responsibleUsers'));
     }
 
@@ -124,7 +124,7 @@ class DepartmentsController extends AppController
             }
             $this->Flash->error(__('The department could not be saved. Please, try again.'));
         }
-        $responsibleUsers = $this->Departments->ResponsibleUsers->find('list', limit: 200)->all();
+        $responsibleUsers = $this->userSelectOptions();
         $this->set(compact('department', 'responsibleUsers'));
     }
 
@@ -154,7 +154,7 @@ class DepartmentsController extends AppController
             }
             $this->Flash->error(__('The department could not be saved. Please, try again.'));
         }
-        $responsibleUsers = $this->Departments->ResponsibleUsers->find('list', limit: 200)->all();
+        $responsibleUsers = $this->userSelectOptions();
         $this->set(compact('department', 'responsibleUsers'));
     }
 
