@@ -63,6 +63,8 @@ class EmployeesControllerTest extends TestCase
         $this->assertResponseContains('Créer un rôle');
         $this->assertResponseContains('orbit-role-add-modal');
         $this->assertResponseNotContains('name="email"');
+        $this->assertResponseContains('Gérer les rôles');
+        $this->assertResponseContains('orbit-roles-modal');
         $this->assertResponseContains('Gérer les équipes');
         $this->assertResponseContains('orbit-teams-modal');
         $this->assertResponseContains('orbit-team-add-service-1');
@@ -106,7 +108,7 @@ class EmployeesControllerTest extends TestCase
         $this->assertEquals(100.0, (float)$roleAssignment->allocation_percent);
     }
 
-    public function testServiceManagerTeamModalShowsOnlyResponsibleServiceScope(): void
+    public function testServiceManagerDoesNotSeeDepartmentManagementActions(): void
     {
         $this->createManagedOrganizationScenario();
         $this->session(['Orbit.currentUserId' => 20]);
@@ -114,29 +116,66 @@ class EmployeesControllerTest extends TestCase
         $this->get('/employees');
 
         $this->assertResponseOk();
-        $this->assertResponseContains('Département - Logiciel');
-        $this->assertResponseContains('Service Simu');
-        $this->assertResponseContains('Equipe Simu');
-        $this->assertResponseContains('orbit-team-add-service-10');
-        $this->assertResponseContains('name="service_id" value="10"');
-        $this->assertResponseNotContains('orbit-team-add-service-11');
-        $this->assertResponseNotContains('orbit-team-add-department-10');
+        $this->assertResponseNotContains('Ajouter une ressource');
+        $this->assertResponseNotContains('Gérer les rôles');
+        $this->assertResponseNotContains('Gérer les équipes');
+        $this->assertResponseNotContains('orbit-resource-modal');
+        $this->assertResponseNotContains('orbit-roles-modal');
+        $this->assertResponseNotContains('orbit-teams-modal');
+        $this->assertResponseNotContains('data-delete-role-assignment');
+        $this->assertResponseNotContains('data-delete-team-assignment');
     }
 
-    public function testServiceManagerCannotCreateTeamOutsideResponsibleService(): void
+    public function testDepartmentManagerSeesDepartmentRoleAndTeamManagementActions(): void
+    {
+        $this->createManagedOrganizationScenario(departmentResponsibleUserId: 20);
+        $this->session(['Orbit.currentUserId' => 20]);
+
+        $this->get('/employees');
+
+        $this->assertResponseOk();
+        $this->assertResponseContains('Ajouter une ressource');
+        $this->assertResponseContains('Gérer les rôles');
+        $this->assertResponseContains('Gérer les équipes');
+        $this->assertResponseContains('orbit-role-add-department-10');
+        $this->assertResponseContains('orbit-team-add-service-10');
+        $this->assertResponseContains('orbit-team-add-service-11');
+    }
+
+    public function testServiceManagerCanFillResourceGrid(): void
+    {
+        $this->createEmployeeAllocationScenario();
+        $this->createManagedOrganizationScenario();
+        $this->session(['Orbit.currentUserId' => 20]);
+
+        $this->enableCsrfToken();
+        $this->configRequest([
+            'headers' => ['Accept' => 'application/json'],
+        ]);
+        $this->patch('/employees/update-team-occupation/10', [
+            'employee_id' => 10,
+            'employee_team_assignment_id' => 10,
+            'occupation_percent' => 40,
+            'month' => '2026-01',
+        ]);
+
+        $this->assertResponseOk();
+    }
+
+    public function testServiceManagerCannotCreateTeamInResponsibleService(): void
     {
         $this->createManagedOrganizationScenario();
         $this->session(['Orbit.currentUserId' => 20]);
         $this->enableCsrfToken();
 
         $this->post('/teams/add', [
-            'service_id' => 11,
-            'name' => 'Equipe hors périmètre',
+            'service_id' => 10,
+            'name' => 'Equipe service interdite',
             'return_url' => '/employees',
         ]);
 
         $this->assertRedirect('/employees');
-        $this->assertFalse($this->getTableLocator()->get('Teams')->exists(['name' => 'Equipe hors périmètre']));
+        $this->assertFalse($this->getTableLocator()->get('Teams')->exists(['name' => 'Equipe service interdite']));
     }
 
     public function testUpdateRoleAllocationReturnsRecalculatedDiagnostics(): void
@@ -358,7 +397,7 @@ class EmployeesControllerTest extends TestCase
             ->execute();
     }
 
-    private function createManagedOrganizationScenario(): void
+    private function createManagedOrganizationScenario(?int $departmentResponsibleUserId = null): void
     {
         $now = '2026-06-27 10:00:00';
 
@@ -388,7 +427,7 @@ class EmployeesControllerTest extends TestCase
                 'id' => 10,
                 'name' => 'Logiciel',
                 'code' => 'LOG',
-                'responsible_user_id' => null,
+                'responsible_user_id' => $departmentResponsibleUserId,
                 'created_at' => $now,
                 'updated_at' => $now,
             ])

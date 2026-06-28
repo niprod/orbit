@@ -95,19 +95,24 @@ $currentRole = $orbitCurrentPermission !== null ? $orbitCurrentPermission->role 
             </div>
             <div class="orbit-ribbon-commands">
                 <?php if ($activeTab === 'employees') : ?>
-                    <div class="orbit-command-group">
-                        <button class="orbit-command orbit-command-primary" type="button" data-modal-open="orbit-resource-modal"><span class="orbit-command-icon">+</span><span><?= h(__('Ajouter une ressource')) ?></span></button>
-                        <?php if ($controller === 'Employees' && $action === 'index') : ?>
+                    <?php if (!empty($orbitCanManageDepartment)) : ?>
+                        <div class="orbit-command-group">
+                            <button class="orbit-command orbit-command-primary" type="button" data-modal-open="orbit-resource-modal"><span class="orbit-command-icon">+</span><span><?= h(__('Ajouter une ressource')) ?></span></button>
+                            <?php if ($controller === 'Employees' && $action === 'index') : ?>
+                                <button class="orbit-command" type="button" data-modal-open="orbit-roles-modal"><span class="orbit-command-icon">R</span><span><?= h(__('Gérer les rôles')) ?></span></button>
+                            <?php endif; ?>
+                            <?php if ($controller === 'Employees' && $action === 'index') : ?>
                             <button class="orbit-command" type="button" data-modal-open="orbit-teams-modal"><span class="orbit-command-icon">E</span><span><?= h(__('Gérer les équipes')) ?></span></button>
-                        <?php endif; ?>
-                        <button class="orbit-command orbit-command-secondary" type="button" data-employee-delete-button data-delete-url-template="<?= h($this->Url->build(['controller' => 'Employees', 'action' => 'delete', '__ID__'])) ?>" disabled><span class="orbit-command-icon">-</span><span><?= h(__('Supprimer')) ?></span></button>
-                        <?= $this->Form->create(null, [
-                            'url' => ['controller' => 'Employees', 'action' => 'delete', 0],
-                            'id' => 'orbit-employee-delete-form',
-                            'class' => 'orbit-hidden-form',
-                        ]) ?>
-                        <?= $this->Form->end() ?>
-                    </div>
+                            <?php endif; ?>
+                            <button class="orbit-command orbit-command-secondary" type="button" data-employee-delete-button data-delete-url-template="<?= h($this->Url->build(['controller' => 'Employees', 'action' => 'delete', '__ID__'])) ?>" disabled><span class="orbit-command-icon">-</span><span><?= h(__('Supprimer')) ?></span></button>
+                            <?= $this->Form->create(null, [
+                                'url' => ['controller' => 'Employees', 'action' => 'delete', 0],
+                                'id' => 'orbit-employee-delete-form',
+                                'class' => 'orbit-hidden-form',
+                            ]) ?>
+                            <?= $this->Form->end() ?>
+                        </div>
+                    <?php endif; ?>
                 <?php elseif ($activeTab === 'projects') : ?>
                     <div class="orbit-command-group">
                         <?= $this->Html->link('<span class="orbit-command-icon">+</span><span>' . __('Nouveau projet') . '</span>', ['controller' => 'Projects', 'action' => 'add'], ['class' => 'orbit-command orbit-command-primary', 'escape' => false]) ?>

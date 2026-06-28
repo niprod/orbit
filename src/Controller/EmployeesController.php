@@ -43,7 +43,9 @@ class EmployeesController extends AppController
         $teamOptions = $this->teamOptions();
         $roleOptions = $this->roleOptions();
         $roleDepartments = $this->manageableRoleDepartmentOptions();
+        $manageableRoleHierarchy = $this->manageableRoleHierarchy();
         $manageableTeamHierarchy = $this->manageableTeamHierarchy();
+        $canManageDepartment = $this->canManageAnyDepartment();
 
         $this->set(compact(
             'employees',
@@ -55,7 +57,9 @@ class EmployeesController extends AppController
             'teamOptions',
             'roleOptions',
             'roleDepartments',
-            'manageableTeamHierarchy'
+            'manageableRoleHierarchy',
+            'manageableTeamHierarchy',
+            'canManageDepartment'
         ));
     }
 
@@ -70,10 +74,10 @@ class EmployeesController extends AppController
         $this->request->allowMethod(['patch', 'post', 'put']);
         $this->autoRender = false;
 
-        if (!$this->canAdminister()) {
+        if (!$this->canFillResourceGrid()) {
             return $this->jsonResponse([
                 'success' => false,
-                'message' => __('This action is reserved for administrators.'),
+                'message' => __('Vous ne pouvez pas modifier ce tableau.'),
             ], 403);
         }
 
@@ -179,10 +183,10 @@ class EmployeesController extends AppController
         $this->request->allowMethod(['patch', 'post', 'put']);
         $this->autoRender = false;
 
-        if (!$this->canAdminister()) {
+        if (!$this->canFillResourceGrid()) {
             return $this->jsonResponse([
                 'success' => false,
-                'message' => __('Cette action est réservée aux administrateurs.'),
+                'message' => __('Vous ne pouvez pas modifier ce tableau.'),
             ], 403);
         }
 
@@ -433,7 +437,7 @@ class EmployeesController extends AppController
      */
     public function add()
     {
-        if ($response = $this->requireAdminAccess()) {
+        if ($response = $this->requireDepartmentManagerAccess()) {
             return $response;
         }
         $employee = $this->Employees->newEmptyEntity();
@@ -467,7 +471,7 @@ class EmployeesController extends AppController
      */
     public function edit(?string $id = null)
     {
-        if ($response = $this->requireAdminAccess()) {
+        if ($response = $this->requireDepartmentManagerAccess()) {
             return $response;
         }
         $employee = $this->Employees->get($id, [
@@ -499,7 +503,7 @@ class EmployeesController extends AppController
     public function delete(?string $id = null)
     {
         $this->request->allowMethod(['post', 'delete']);
-        if ($response = $this->requireAdminAccess()) {
+        if ($response = $this->requireDepartmentManagerAccess()) {
             return $response;
         }
         $employee = $this->Employees->get($id);
@@ -522,6 +526,17 @@ class EmployeesController extends AppController
         }
 
         return $end === '' || $monthKey <= $end;
+    }
+
+    private function requireDepartmentManagerAccess(): ?\Cake\Http\Response
+    {
+        if ($this->canManageAnyDepartment()) {
+            return null;
+        }
+
+        $this->Flash->error(__('Cette action est réservée aux responsables de département.'));
+
+        return $this->redirect(['action' => 'index']);
     }
 
     private function saveEmployeeWithOptionalAssignment(object $employee, array $data): bool
@@ -592,6 +607,9 @@ class EmployeesController extends AppController
             ->all();
 
         foreach ($teams as $team) {
+            if (!$this->canManageTeam($team)) {
+                continue;
+            }
             $scope = $team->service !== null
                 ? __('Service {0}', $team->service->name)
                 : __('Département {0}', $team->department?->name ?? '');
@@ -610,11 +628,41 @@ class EmployeesController extends AppController
             ->all();
 
         foreach ($roles as $role) {
+            if (!$this->canManageDepartmentRoles((int)$role->department_id)) {
+                continue;
+            }
             $departmentName = $role->department?->name ?? __('Département');
             $options[(int)$role->id] = $role->name . ' - ' . $departmentName;
         }
 
         return $options;
+    }
+
+    private function manageableRoleHierarchy(): array
+    {
+        $hierarchy = [];
+        $departments = $this->fetchTable('Departments')->find()
+            ->contain([
+                'Roles' => function ($query) {
+                    return $query->orderBy(['Roles.name' => 'ASC']);
+                },
+            ])
+            ->orderBy(['Departments.name' => 'ASC'])
+            ->all();
+
+        foreach ($departments as $department) {
+            if (!$this->canManageDepartmentRoles((int)$department->id)) {
+                continue;
+            }
+
+            $hierarchy[(int)$department->id] = [
+                'id' => (int)$department->id,
+                'label' => (string)$department->name,
+                'roles' => $department->roles ?? [],
+            ];
+        }
+
+        return $hierarchy;
     }
 
     private function manageableRoleDepartmentOptions(): array
@@ -659,14 +707,8 @@ class EmployeesController extends AppController
         foreach ($departmentsQuery->all() as $department) {
             $departmentKey = (string)$department->id;
             $departmentIsManaged = $canAdminister || (int)$department->responsible_user_id === $userId;
-            $managedServices = [];
-            foreach ($department->services ?? [] as $service) {
-                if ($departmentIsManaged || (int)$service->responsible_user_id === $userId) {
-                    $managedServices[] = $service;
-                }
-            }
 
-            if (!$departmentIsManaged && $managedServices === []) {
+            if (!$departmentIsManaged) {
                 continue;
             }
 
@@ -686,7 +728,7 @@ class EmployeesController extends AppController
                 }
             }
 
-            foreach ($managedServices as $service) {
+            foreach ($department->services ?? [] as $service) {
                 $serviceKey = (string)$service->id;
                 $hierarchy[$departmentKey]['services'][$serviceKey] = [
                     'id' => (int)$service->id,

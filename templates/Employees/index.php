@@ -10,7 +10,9 @@
  * @var array<int, string> $roleDepartments
  * @var array<int, array{key:string,label:string}> $months
  * @var array<string, array> $employeeDiagnostics
+ * @var array<int, array{id:int,label:string,roles:array}> $manageableRoleHierarchy
  * @var array<string, array{id:int,label:string,canAddDirectTeam:bool,directTeams:array,services:array}> $manageableTeamHierarchy
+ * @var bool $canManageDepartment
  */
 
 $formatPercent = static function ($value): string {
@@ -83,6 +85,12 @@ foreach ($manageableTeamHierarchy ?? [] as $departmentBucket) {
         }
     }
 }
+$allManagedRoles = [];
+foreach ($manageableRoleHierarchy ?? [] as $departmentBucket) {
+    foreach ($departmentBucket['roles'] as $managedRole) {
+        $allManagedRoles[(int)$managedRole->id] = $managedRole;
+    }
+}
 ?>
 <div class="orbit-page-header">
     <div class="orbit-page-title">
@@ -97,6 +105,7 @@ foreach ($manageableTeamHierarchy ?? [] as $departmentBucket) {
     </div>
 </div>
 
+<?php if ($canManageDepartment) : ?>
 <div id="orbit-resource-modal" class="orbit-modal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="orbit-resource-modal-title">
     <button class="orbit-modal-backdrop" type="button" data-modal-close aria-label="<?= h(__('Fermer')) ?>"></button>
     <div class="orbit-modal-dialog">
@@ -127,6 +136,53 @@ foreach ($manageableTeamHierarchy ?? [] as $departmentBucket) {
     </div>
 </div>
 
+<div id="orbit-roles-modal" class="orbit-modal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="orbit-roles-modal-title">
+    <button class="orbit-modal-backdrop" type="button" data-modal-close aria-label="<?= h(__('Fermer')) ?>"></button>
+    <div class="orbit-modal-dialog orbit-modal-dialog-wide">
+        <div class="orbit-modal-header">
+            <h2 id="orbit-roles-modal-title"><?= h(__('Gérer les rôles')) ?></h2>
+            <button class="orbit-modal-close" type="button" data-modal-close aria-label="<?= h(__('Fermer')) ?>">x</button>
+        </div>
+        <div class="orbit-team-manager">
+            <?php if (($manageableRoleHierarchy ?? []) === []) : ?>
+                <p class="orbit-empty-state"><?= h(__('Aucun département en gestion pour l’utilisateur courant.')) ?></p>
+            <?php else : ?>
+                <div class="orbit-team-tree">
+                    <?php foreach ($manageableRoleHierarchy as $departmentBucket) : ?>
+                        <section class="orbit-team-department">
+                            <div class="orbit-team-tree-row orbit-team-tree-row-department">
+                                <h3><?= h(__('Département - {0}', $departmentBucket['label'])) ?></h3>
+                                <button class="orbit-command" type="button" data-modal-open="orbit-role-add-department-<?= h((string)$departmentBucket['id']) ?>"><span class="orbit-command-icon">+</span><span><?= h(__('Ajouter un rôle')) ?></span></button>
+                            </div>
+                            <?php foreach ($departmentBucket['roles'] as $managedRole) : ?>
+                                <div class="orbit-team-tree-row orbit-team-tree-row-team">
+                                    <span><?= h($managedRole->name) ?></span>
+                                    <div class="orbit-team-actions">
+                                        <button class="orbit-command" type="button" data-modal-open="orbit-role-edit-<?= h((string)$managedRole->id) ?>"><span class="orbit-command-icon">M</span><span><?= h(__('Modifier')) ?></span></button>
+                                        <?= $this->Form->postLink(
+                                            '<span class="orbit-command-icon">-</span><span>' . h(__('Supprimer')) . '</span>',
+                                            ['controller' => 'Roles', 'action' => 'delete', $managedRole->id],
+                                            [
+                                                'class' => 'orbit-command orbit-command-secondary',
+                                                'escape' => false,
+                                                'confirm' => __('Supprimer le rôle {0} ?', $managedRole->name),
+                                                'data' => ['return_url' => $this->request->getRequestTarget()],
+                                            ],
+                                        ) ?>
+                                    </div>
+                                </div>
+                            <?php endforeach; ?>
+                        </section>
+                    <?php endforeach; ?>
+                </div>
+            <?php endif; ?>
+        </div>
+        <div class="orbit-modal-footer">
+            <button class="button button-outline" type="button" data-modal-close><?= h(__('Fermer')) ?></button>
+        </div>
+    </div>
+</div>
+
 <div id="orbit-role-add-modal" class="orbit-modal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="orbit-role-add-modal-title">
     <button class="orbit-modal-backdrop" type="button" data-modal-close aria-label="<?= h(__('Fermer')) ?>"></button>
     <div class="orbit-modal-dialog">
@@ -147,6 +203,53 @@ foreach ($manageableTeamHierarchy ?? [] as $departmentBucket) {
         <?= $this->Form->end() ?>
     </div>
 </div>
+
+    <?php foreach ($manageableRoleHierarchy ?? [] as $departmentBucket) : ?>
+    <div id="orbit-role-add-department-<?= h((string)$departmentBucket['id']) ?>" class="orbit-modal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="orbit-role-add-department-<?= h((string)$departmentBucket['id']) ?>-title">
+        <button class="orbit-modal-backdrop" type="button" data-modal-close aria-label="<?= h(__('Fermer')) ?>"></button>
+        <div class="orbit-modal-dialog">
+            <div class="orbit-modal-header">
+                <h2 id="orbit-role-add-department-<?= h((string)$departmentBucket['id']) ?>-title"><?= h(__('Ajouter un rôle')) ?></h2>
+                <button class="orbit-modal-close" type="button" data-modal-close aria-label="<?= h(__('Fermer')) ?>">x</button>
+            </div>
+                <?= $this->Form->create($role, ['url' => ['controller' => 'Roles', 'action' => 'add'], 'class' => 'orbit-modal-form']) ?>
+                <?= $this->Form->hidden('return_url', ['value' => $this->request->getRequestTarget()]) ?>
+                <?= $this->Form->hidden('department_id', ['value' => $departmentBucket['id']]) ?>
+            <div class="orbit-modal-body orbit-modal-body-single">
+                <div class="orbit-form-context"><?= h(__('Département - {0}', $departmentBucket['label'])) ?></div>
+                    <?= $this->Form->control('name', ['label' => __('Nom du rôle')]) ?>
+            </div>
+            <div class="orbit-modal-footer">
+                <button class="button button-outline" type="button" data-modal-close><?= h(__('Annuler')) ?></button>
+                    <?= $this->Form->button(__('Créer le rôle'), ['class' => 'orbit-command orbit-command-primary']) ?>
+            </div>
+                <?= $this->Form->end() ?>
+        </div>
+    </div>
+    <?php endforeach; ?>
+
+    <?php foreach ($allManagedRoles as $managedRole) : ?>
+    <div id="orbit-role-edit-<?= h((string)$managedRole->id) ?>" class="orbit-modal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="orbit-role-edit-<?= h((string)$managedRole->id) ?>-title">
+        <button class="orbit-modal-backdrop" type="button" data-modal-close aria-label="<?= h(__('Fermer')) ?>"></button>
+        <div class="orbit-modal-dialog">
+            <div class="orbit-modal-header">
+                <h2 id="orbit-role-edit-<?= h((string)$managedRole->id) ?>-title"><?= h(__('Modifier un rôle')) ?></h2>
+                <button class="orbit-modal-close" type="button" data-modal-close aria-label="<?= h(__('Fermer')) ?>">x</button>
+            </div>
+                <?= $this->Form->create($managedRole, ['url' => ['controller' => 'Roles', 'action' => 'edit', $managedRole->id], 'class' => 'orbit-modal-form']) ?>
+                <?= $this->Form->hidden('return_url', ['value' => $this->request->getRequestTarget()]) ?>
+                <?= $this->Form->hidden('department_id', ['value' => $managedRole->department_id]) ?>
+            <div class="orbit-modal-body orbit-modal-body-single">
+                    <?= $this->Form->control('name', ['label' => __('Nom du rôle')]) ?>
+            </div>
+            <div class="orbit-modal-footer">
+                <button class="button button-outline" type="button" data-modal-close><?= h(__('Annuler')) ?></button>
+                    <?= $this->Form->button(__('Enregistrer'), ['class' => 'orbit-command orbit-command-primary']) ?>
+            </div>
+                <?= $this->Form->end() ?>
+        </div>
+    </div>
+    <?php endforeach; ?>
 
 <div id="orbit-teams-modal" class="orbit-modal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="orbit-teams-modal-title">
     <button class="orbit-modal-backdrop" type="button" data-modal-close aria-label="<?= h(__('Fermer')) ?>"></button>
@@ -221,8 +324,8 @@ foreach ($manageableTeamHierarchy ?? [] as $departmentBucket) {
     </div>
 </div>
 
-<?php foreach ($manageableTeamHierarchy ?? [] as $departmentBucket) : ?>
-    <?php if ($departmentBucket['canAddDirectTeam']) : ?>
+    <?php foreach ($manageableTeamHierarchy ?? [] as $departmentBucket) : ?>
+        <?php if ($departmentBucket['canAddDirectTeam']) : ?>
         <div id="orbit-team-add-department-<?= h((string)$departmentBucket['id']) ?>" class="orbit-modal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="orbit-team-add-department-<?= h((string)$departmentBucket['id']) ?>-title">
             <button class="orbit-modal-backdrop" type="button" data-modal-close aria-label="<?= h(__('Fermer')) ?>"></button>
             <div class="orbit-modal-dialog">
@@ -244,8 +347,8 @@ foreach ($manageableTeamHierarchy ?? [] as $departmentBucket) {
                 <?= $this->Form->end() ?>
             </div>
         </div>
-    <?php endif; ?>
-    <?php foreach ($departmentBucket['services'] as $serviceBucket) : ?>
+        <?php endif; ?>
+        <?php foreach ($departmentBucket['services'] as $serviceBucket) : ?>
         <div id="orbit-team-add-service-<?= h((string)$serviceBucket['id']) ?>" class="orbit-modal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="orbit-team-add-service-<?= h((string)$serviceBucket['id']) ?>-title">
             <button class="orbit-modal-backdrop" type="button" data-modal-close aria-label="<?= h(__('Fermer')) ?>"></button>
             <div class="orbit-modal-dialog">
@@ -267,10 +370,10 @@ foreach ($manageableTeamHierarchy ?? [] as $departmentBucket) {
                 <?= $this->Form->end() ?>
             </div>
         </div>
+        <?php endforeach; ?>
     <?php endforeach; ?>
-<?php endforeach; ?>
 
-<?php foreach ($allManagedTeams as $managedTeam) : ?>
+    <?php foreach ($allManagedTeams as $managedTeam) : ?>
     <div id="orbit-team-edit-<?= h((string)$managedTeam->id) ?>" class="orbit-modal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="orbit-team-edit-<?= h((string)$managedTeam->id) ?>-title">
         <button class="orbit-modal-backdrop" type="button" data-modal-close aria-label="<?= h(__('Fermer')) ?>"></button>
         <div class="orbit-modal-dialog">
@@ -278,21 +381,22 @@ foreach ($manageableTeamHierarchy ?? [] as $departmentBucket) {
                 <h2 id="orbit-team-edit-<?= h((string)$managedTeam->id) ?>-title"><?= h(__('Modifier une équipe')) ?></h2>
                 <button class="orbit-modal-close" type="button" data-modal-close aria-label="<?= h(__('Fermer')) ?>">x</button>
             </div>
-            <?= $this->Form->create($managedTeam, ['url' => ['controller' => 'Teams', 'action' => 'edit', $managedTeam->id], 'class' => 'orbit-modal-form']) ?>
-            <?= $this->Form->hidden('return_url', ['value' => $this->request->getRequestTarget()]) ?>
-            <?= $this->Form->hidden('department_id', ['value' => $managedTeam->department_id]) ?>
-            <?= $this->Form->hidden('service_id', ['value' => $managedTeam->service_id]) ?>
+                <?= $this->Form->create($managedTeam, ['url' => ['controller' => 'Teams', 'action' => 'edit', $managedTeam->id], 'class' => 'orbit-modal-form']) ?>
+                <?= $this->Form->hidden('return_url', ['value' => $this->request->getRequestTarget()]) ?>
+                <?= $this->Form->hidden('department_id', ['value' => $managedTeam->department_id]) ?>
+                <?= $this->Form->hidden('service_id', ['value' => $managedTeam->service_id]) ?>
             <div class="orbit-modal-body orbit-modal-body-single">
-                <?= $this->Form->control('name', ['label' => __('Nom de l’équipe')]) ?>
+                    <?= $this->Form->control('name', ['label' => __('Nom de l’équipe')]) ?>
             </div>
             <div class="orbit-modal-footer">
                 <button class="button button-outline" type="button" data-modal-close><?= h(__('Annuler')) ?></button>
-                <?= $this->Form->button(__('Enregistrer'), ['class' => 'orbit-command orbit-command-primary']) ?>
+                    <?= $this->Form->button(__('Enregistrer'), ['class' => 'orbit-command orbit-command-primary']) ?>
             </div>
-            <?= $this->Form->end() ?>
+                <?= $this->Form->end() ?>
         </div>
     </div>
-<?php endforeach; ?>
+    <?php endforeach; ?>
+<?php endif; ?>
 
 <div class="orbit-grid-shell">
     <table class="orbit-grid" data-orbit-employee-grid>
@@ -430,7 +534,7 @@ foreach ($manageableTeamHierarchy ?? [] as $departmentBucket) {
                                 ) ?>
                             <?php else : ?>
                                 <?= h($teamName) ?>
-                                <?php if ($assignment !== null && $showOccupation) : ?>
+                                <?php if ($canManageDepartment && $assignment !== null && $showOccupation) : ?>
                                     <button
                                         class="orbit-inline-danger"
                                         type="button"
@@ -460,7 +564,7 @@ foreach ($manageableTeamHierarchy ?? [] as $departmentBucket) {
                                 ) ?>
                             <?php else : ?>
                                 <?= h($roleName) ?>
-                                <?php if ($roleAssignment !== null && $assignment !== null) : ?>
+                                <?php if ($canManageDepartment && $roleAssignment !== null && $assignment !== null) : ?>
                                     <button
                                         class="orbit-inline-danger"
                                         type="button"
@@ -1026,19 +1130,21 @@ foreach ($manageableTeamHierarchy ?? [] as $departmentBucket) {
     grid.querySelectorAll('[data-occupation-input]').forEach((input) => {
         input.addEventListener('change', () => saveOccupation(input));
     });
-    grid.querySelectorAll('[data-delete-role-assignment]').forEach((button) => {
-        button.addEventListener('click', () => deleteAssignment(button, {
-            employee_id: button.dataset.employeeId,
-            employee_team_assignment_id: button.dataset.employeeTeamAssignmentId,
-            role_assignment_id: button.dataset.roleAssignmentId,
-        }));
-    });
-    grid.querySelectorAll('[data-delete-team-assignment]').forEach((button) => {
-        button.addEventListener('click', () => deleteAssignment(button, {
-            employee_id: button.dataset.employeeId,
-            employee_team_assignment_id: button.dataset.employeeTeamAssignmentId,
-        }));
-    });
+    <?php if ($canManageDepartment) : ?>
+        grid.querySelectorAll('[data-delete-role-assignment]').forEach((button) => {
+            button.addEventListener('click', () => deleteAssignment(button, {
+                employee_id: button.dataset.employeeId,
+                employee_team_assignment_id: button.dataset.employeeTeamAssignmentId,
+                role_assignment_id: button.dataset.roleAssignmentId,
+            }));
+        });
+        grid.querySelectorAll('[data-delete-team-assignment]').forEach((button) => {
+            button.addEventListener('click', () => deleteAssignment(button, {
+                employee_id: button.dataset.employeeId,
+                employee_team_assignment_id: button.dataset.employeeTeamAssignmentId,
+            }));
+        });
+    <?php endif; ?>
     refreshAllocationDiagnostics();
 
     const selectEmployee = (target) => {

@@ -60,6 +60,7 @@ class AppController extends Controller
             'orbitCurrentUser' => $this->currentUser(),
             'orbitCurrentPermission' => $this->currentPermission(),
             'orbitCanAdmin' => $this->canAdminister(),
+            'orbitCanManageDepartment' => $this->canManageAnyDepartment(),
         ]);
 
     }
@@ -151,13 +152,8 @@ class AppController extends Controller
 
     protected function canManageTeam(EntityInterface|array $team): bool
     {
-        $permission = $this->currentPermission();
-        if ($permission === null || $permission->role === 'admin') {
+        if ($this->canAdminister()) {
             return true;
-        }
-
-        if ($permission->role !== 'manager') {
-            return false;
         }
 
         $userId = $this->currentUserId();
@@ -168,27 +164,54 @@ class AppController extends Controller
         return $this->userManagesTeamScope($userId, $team);
     }
 
-    protected function canManageDepartmentRoles(int $departmentId): bool
+    protected function canManageAnyDepartment(): bool
     {
-        $permission = $this->currentPermission();
-        if ($permission === null || $permission->role === 'admin') {
+        if ($this->canAdminister()) {
             return true;
         }
 
-        if ($permission->role !== 'manager') {
+        $permission = $this->currentPermission();
+        $userId = $this->currentUserId();
+
+        if ($permission === null || $permission->role !== 'manager' || $userId === null) {
+            return false;
+        }
+
+        return $this->fetchTable('Departments')->exists(['responsible_user_id' => $userId]);
+    }
+
+    protected function canManageDepartmentRoles(int $departmentId): bool
+    {
+        if ($this->canAdminister()) {
+            return true;
+        }
+
+        if (!$this->canManageAnyDepartment()) {
             return false;
         }
 
         $userId = $this->currentUserId();
-        if ($userId === null) {
-            return false;
-        }
 
-        if ($this->fetchTable('Departments')->exists(['id' => $departmentId, 'responsible_user_id' => $userId])) {
+        return $userId !== null && $this->fetchTable('Departments')->exists([
+            'id' => $departmentId,
+            'responsible_user_id' => $userId,
+        ]);
+    }
+
+    protected function canFillResourceGrid(): bool
+    {
+        if ($this->canAdminister()) {
             return true;
         }
 
-        return $this->fetchTable('Services')->exists(['department_id' => $departmentId, 'responsible_user_id' => $userId]);
+        $permission = $this->currentPermission();
+        $userId = $this->currentUserId();
+        if ($permission === null || $permission->role !== 'manager' || $userId === null) {
+            return false;
+        }
+
+        return $this->fetchTable('Departments')->exists(['responsible_user_id' => $userId])
+            || $this->fetchTable('Services')->exists(['responsible_user_id' => $userId]);
     }
 
     protected function canViewProjectVersion(ProjectVersion $projectVersion): bool
@@ -416,8 +439,18 @@ class AppController extends Controller
                 contain: ['Departments']
             );
 
-            return (int)$service->responsible_user_id === $userId
-                || ($service->department !== null && (int)$service->department->responsible_user_id === $userId);
+            $department = $service instanceof EntityInterface
+                ? $service->get('department')
+                : ($service['department'] ?? null);
+            if ($department === null) {
+                return false;
+            }
+
+            $responsibleUserId = $department instanceof EntityInterface
+                ? $department->get('responsible_user_id')
+                : ($department['responsible_user_id'] ?? null);
+
+            return $responsibleUserId !== null && (int)$responsibleUserId === $userId;
         }
 
         if (!empty($data['department_id'])) {

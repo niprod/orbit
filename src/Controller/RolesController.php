@@ -71,20 +71,26 @@ class RolesController extends AppController
      */
     public function edit(?string $id = null)
     {
-        if ($response = $this->requireAdminAccess()) {
-            return $response;
-        }
         $role = $this->Roles->get($id, contain: []);
+        if (!$this->canManageDepartmentRoles((int)$role->department_id)) {
+            $this->Flash->error(__('Vous ne pouvez pas modifier ce rôle.'));
+
+            return $this->redirectAfterRoleChange();
+        }
         if ($this->request->is(['patch', 'post', 'put'])) {
             $role = $this->Roles->patchEntity($role, $this->request->getData());
-            if ($this->Roles->save($role)) {
-                $this->Flash->success(__('The role has been saved.'));
+            if (!$this->canManageDepartmentRoles((int)$role->department_id)) {
+                $this->Flash->error(__('Vous ne pouvez pas déplacer ce rôle dans ce département.'));
 
-                return $this->redirect(['action' => 'index']);
+                return $this->redirectAfterRoleChange();
+            } elseif ($this->Roles->save($role)) {
+                $this->Flash->success(__('Le rôle a été enregistré.'));
+
+                return $this->redirectAfterRoleChange();
             }
-            $this->Flash->error(__('The role could not be saved. Please, try again.'));
+            $this->Flash->error(__('Le rôle n’a pas pu être enregistré. Vérifiez le formulaire.'));
         }
-        $departments = $this->Roles->Departments->find('list', limit: 200)->all();
+        $departments = $this->manageableRoleDepartmentOptions();
         $this->set(compact('role', 'departments'));
     }
 
@@ -98,17 +104,16 @@ class RolesController extends AppController
     public function delete(?string $id = null)
     {
         $this->request->allowMethod(['post', 'delete']);
-        if ($response = $this->requireAdminAccess()) {
-            return $response;
-        }
         $role = $this->Roles->get($id);
-        if ($this->Roles->delete($role)) {
-            $this->Flash->success(__('The role has been deleted.'));
+        if (!$this->canManageDepartmentRoles((int)$role->department_id)) {
+            $this->Flash->error(__('Vous ne pouvez pas supprimer ce rôle.'));
+        } elseif ($this->Roles->delete($role)) {
+            $this->Flash->success(__('Le rôle a été supprimé.'));
         } else {
-            $this->Flash->error(__('The role could not be deleted. Please, try again.'));
+            $this->Flash->error(__('Le rôle n’a pas pu être supprimé. Il est peut-être utilisé par des charges ou des ressources.'));
         }
 
-        return $this->redirect(['action' => 'index']);
+        return $this->redirectAfterRoleChange();
     }
 
     private function redirectAfterRoleChange()
