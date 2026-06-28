@@ -18,7 +18,12 @@ class TeamsController extends AppController
     public function index()
     {
         $query = $this->Teams->find()
-            ->contain(['Departments', 'Services']);
+            ->contain(['Departments', 'Services' => ['Departments']])
+            ->orderBy([
+                'Departments.name' => 'ASC',
+                'Services.name' => 'ASC',
+                'Teams.name' => 'ASC',
+            ]);
         $teams = $this->paginate($query);
 
         $this->set(compact('teams'));
@@ -44,21 +49,21 @@ class TeamsController extends AppController
      */
     public function add()
     {
-        if ($response = $this->requireAdminAccess()) {
-            return $response;
-        }
         $team = $this->Teams->newEmptyEntity();
         if ($this->request->is('post')) {
             $team = $this->Teams->patchEntity($team, $this->request->getData());
-            if ($this->Teams->save($team)) {
-                $this->Flash->success(__('The team has been saved.'));
+            if (!$this->canManageTeam($team)) {
+                $this->Flash->error(__('Vous ne pouvez pas gérer une équipe dans ce périmètre.'));
+            } elseif ($this->Teams->save($team)) {
+                $this->Flash->success(__('L’équipe a été enregistrée.'));
 
-                return $this->redirect(['action' => 'index']);
+                return $this->redirectAfterTeamChange();
+            } else {
+                $this->Flash->error(__('L’équipe n’a pas pu être enregistrée. Vérifiez le formulaire.'));
             }
-            $this->Flash->error(__('The team could not be saved. Please, try again.'));
         }
-        $departments = $this->Teams->Departments->find('list', limit: 200)->all();
-        $services = $this->Teams->Services->find('list', limit: 200)->all();
+        $departments = $this->manageableDepartmentOptions();
+        $services = $this->manageableServiceOptions();
         $this->set(compact('team', 'departments', 'services'));
     }
 
@@ -71,21 +76,26 @@ class TeamsController extends AppController
      */
     public function edit(?string $id = null)
     {
-        if ($response = $this->requireAdminAccess()) {
-            return $response;
+        $team = $this->Teams->get($id, contain: ['Departments', 'Services' => ['Departments']]);
+        if (!$this->canManageTeam($team)) {
+            $this->Flash->error(__('Vous ne pouvez pas gérer cette équipe.'));
+
+            return $this->redirectAfterTeamChange();
         }
-        $team = $this->Teams->get($id, contain: []);
         if ($this->request->is(['patch', 'post', 'put'])) {
             $team = $this->Teams->patchEntity($team, $this->request->getData());
-            if ($this->Teams->save($team)) {
-                $this->Flash->success(__('The team has been saved.'));
+            if (!$this->canManageTeam($team)) {
+                $this->Flash->error(__('Vous ne pouvez pas déplacer cette équipe dans ce périmètre.'));
+            } elseif ($this->Teams->save($team)) {
+                $this->Flash->success(__('L’équipe a été enregistrée.'));
 
-                return $this->redirect(['action' => 'index']);
+                return $this->redirectAfterTeamChange();
+            } else {
+                $this->Flash->error(__('L’équipe n’a pas pu être enregistrée. Vérifiez le formulaire.'));
             }
-            $this->Flash->error(__('The team could not be saved. Please, try again.'));
         }
-        $departments = $this->Teams->Departments->find('list', limit: 200)->all();
-        $services = $this->Teams->Services->find('list', limit: 200)->all();
+        $departments = $this->manageableDepartmentOptions();
+        $services = $this->manageableServiceOptions();
         $this->set(compact('team', 'departments', 'services'));
     }
 
@@ -99,16 +109,59 @@ class TeamsController extends AppController
     public function delete(?string $id = null)
     {
         $this->request->allowMethod(['post', 'delete']);
-        if ($response = $this->requireAdminAccess()) {
-            return $response;
-        }
-        $team = $this->Teams->get($id);
-        if ($this->Teams->delete($team)) {
-            $this->Flash->success(__('The team has been deleted.'));
+        $team = $this->Teams->get($id, contain: ['Departments', 'Services' => ['Departments']]);
+        if (!$this->canManageTeam($team)) {
+            $this->Flash->error(__('Vous ne pouvez pas supprimer cette équipe.'));
+        } elseif ($this->Teams->delete($team)) {
+            $this->Flash->success(__('L’équipe a été supprimée.'));
         } else {
-            $this->Flash->error(__('The team could not be deleted. Please, try again.'));
+            $this->Flash->error(__('L’équipe n’a pas pu être supprimée. Elle est peut-être utilisée par des projets ou des affectations.'));
+        }
+
+        return $this->redirectAfterTeamChange();
+    }
+
+    private function redirectAfterTeamChange()
+    {
+        $returnUrl = (string)$this->request->getData('return_url', '');
+        if ($returnUrl !== '') {
+            return $this->redirect($returnUrl);
         }
 
         return $this->redirect(['action' => 'index']);
+    }
+
+    private function manageableDepartmentOptions(): array
+    {
+        $options = [];
+        $departments = $this->Teams->Departments->find()
+            ->orderBy(['Departments.name' => 'ASC'])
+            ->all();
+
+        foreach ($departments as $department) {
+            if ($this->canManageTeam(['department_id' => (int)$department->id, 'service_id' => null])) {
+                $options[(int)$department->id] = $department->name;
+            }
+        }
+
+        return $options;
+    }
+
+    private function manageableServiceOptions(): array
+    {
+        $options = [];
+        $services = $this->Teams->Services->find()
+            ->contain(['Departments'])
+            ->orderBy(['Departments.name' => 'ASC', 'Services.name' => 'ASC'])
+            ->all();
+
+        foreach ($services as $service) {
+            if ($this->canManageTeam(['department_id' => null, 'service_id' => (int)$service->id, 'service' => $service])) {
+                $departmentName = $service->department !== null ? $service->department->name . ' - ' : '';
+                $options[(int)$service->id] = $departmentName . $service->name;
+            }
+        }
+
+        return $options;
     }
 }

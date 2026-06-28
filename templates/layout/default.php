@@ -66,14 +66,14 @@ $currentRole = $orbitCurrentPermission !== null ? $orbitCurrentPermission->role 
             <?= $this->Html->link(
                 '<span class="orbit-brand-mark">O</span><span>Orbit</span>',
                 ['controller' => 'Projects', 'action' => 'index'],
-                ['class' => 'orbit-brand', 'escape' => false]
+                ['class' => 'orbit-brand', 'escape' => false],
             ) ?>
             <div class="orbit-topbar-user">
                 <div class="orbit-current-user">
                     <strong><?= h($currentUserName) ?></strong>
                     <span><?= h((string)$currentRole) ?></span>
                 </div>
-                <?php if (!empty($orbitCurrentUser)): ?>
+                <?php if (!empty($orbitCurrentUser)) : ?>
                     <?= $this->Form->postLink(__('Clear'), ['controller' => 'Session', 'action' => 'clearUser'], ['class' => 'orbit-clear-user']) ?>
                 <?php endif; ?>
                 <?= $this->Form->create(null, ['url' => ['controller' => 'Session', 'action' => 'switchUser'], 'class' => 'orbit-user-switch']) ?>
@@ -94,9 +94,12 @@ $currentRole = $orbitCurrentPermission !== null ? $orbitCurrentPermission->role 
                 <?= $this->Html->link(__('Administration'), ['controller' => 'UserPermissions', 'action' => 'index'], ['class' => 'orbit-tab' . ($activeTab === 'administration' ? ' is-active' : '')]) ?>
             </div>
             <div class="orbit-ribbon-commands">
-                <?php if ($activeTab === 'employees'): ?>
+                <?php if ($activeTab === 'employees') : ?>
                     <div class="orbit-command-group">
                         <button class="orbit-command orbit-command-primary" type="button" data-modal-open="orbit-resource-modal"><span class="orbit-command-icon">+</span><span><?= h(__('Ajouter une ressource')) ?></span></button>
+                        <?php if ($controller === 'Employees' && $action === 'index') : ?>
+                            <button class="orbit-command" type="button" data-modal-open="orbit-teams-modal"><span class="orbit-command-icon">E</span><span><?= h(__('Gérer les équipes')) ?></span></button>
+                        <?php endif; ?>
                         <button class="orbit-command orbit-command-secondary" type="button" data-employee-delete-button data-delete-url-template="<?= h($this->Url->build(['controller' => 'Employees', 'action' => 'delete', '__ID__'])) ?>" disabled><span class="orbit-command-icon">-</span><span><?= h(__('Supprimer')) ?></span></button>
                         <?= $this->Form->create(null, [
                             'url' => ['controller' => 'Employees', 'action' => 'delete', 0],
@@ -105,28 +108,28 @@ $currentRole = $orbitCurrentPermission !== null ? $orbitCurrentPermission->role 
                         ]) ?>
                         <?= $this->Form->end() ?>
                     </div>
-                <?php elseif ($activeTab === 'projects'): ?>
+                <?php elseif ($activeTab === 'projects') : ?>
                     <div class="orbit-command-group">
                         <?= $this->Html->link('<span class="orbit-command-icon">+</span><span>' . __('Nouveau projet') . '</span>', ['controller' => 'Projects', 'action' => 'add'], ['class' => 'orbit-command orbit-command-primary', 'escape' => false]) ?>
                         <?= $this->Html->link('<span class="orbit-command-icon">C</span><span>' . __('Capacité') . '</span>', ['controller' => 'Capacity', 'action' => 'index'], ['class' => 'orbit-command', 'escape' => false]) ?>
                     </div>
-                <?php elseif ($activeTab === 'service'): ?>
+                <?php elseif ($activeTab === 'service') : ?>
                     <div class="orbit-command-group">
                         <?= $this->Html->link('<span class="orbit-command-icon">+</span><span>' . __('Nouveau projet') . '</span>', ['controller' => 'Projects', 'action' => 'add'], ['class' => 'orbit-command orbit-command-primary', 'escape' => false]) ?>
                         <?= $this->Html->link('<span class="orbit-command-icon">P</span><span>' . __('Projets') . '</span>', ['controller' => 'Projects', 'action' => 'index'], ['class' => 'orbit-command', 'escape' => false]) ?>
                     </div>
-                <?php elseif ($activeTab === 'department'): ?>
+                <?php elseif ($activeTab === 'department') : ?>
                     <div class="orbit-command-group">
                         <?= $this->Html->link('<span class="orbit-command-icon">C</span><span>' . __('Capacité') . '</span>', ['controller' => 'Capacity', 'action' => 'index'], ['class' => 'orbit-command orbit-command-primary', 'escape' => false]) ?>
                         <?= $this->Html->link('<span class="orbit-command-icon">P</span><span>' . __('Projets') . '</span>', ['controller' => 'Projects', 'action' => 'index'], ['class' => 'orbit-command', 'escape' => false]) ?>
                     </div>
-                <?php elseif ($activeTab === 'society'): ?>
+                <?php elseif ($activeTab === 'society') : ?>
                     <div class="orbit-command-group">
                         <?= $this->Html->link('<span class="orbit-command-icon">+</span><span>' . __('Nouveau projet') . '</span>', ['controller' => 'Projects', 'action' => 'add'], ['class' => 'orbit-command orbit-command-primary', 'escape' => false]) ?>
                         <?= $this->Html->link('<span class="orbit-command-icon">C</span><span>' . __('Capacité') . '</span>', ['controller' => 'Capacity', 'action' => 'index'], ['class' => 'orbit-command', 'escape' => false]) ?>
                         <?= $this->Html->link('<span class="orbit-command-icon">P</span><span>' . __('Projets') . '</span>', ['controller' => 'Projects', 'action' => 'index'], ['class' => 'orbit-command', 'escape' => false]) ?>
                     </div>
-                <?php else: ?>
+                <?php else : ?>
                     <div class="orbit-command-group">
                         <button class="orbit-command orbit-command-primary" type="button" data-modal-open="admin-user-add"><span class="orbit-command-icon">+</span><span><?= h(__('Ajouter un Utilisateur')) ?></span></button>
                         <button class="orbit-command" type="button" data-modal-open="admin-service-add"><span class="orbit-command-icon">+</span><span><?= h(__('Ajouter un Service')) ?></span></button>
@@ -149,7 +152,9 @@ $currentRole = $orbitCurrentPermission !== null ? $orbitCurrentPermission->role 
         const closeModal = (modal) => {
             modal.classList.remove('is-open');
             modal.setAttribute('aria-hidden', 'true');
-            document.body.classList.remove('orbit-modal-active');
+            if (!document.querySelector('.orbit-modal.is-open')) {
+                document.body.classList.remove('orbit-modal-active');
+            }
         };
 
         openButtons.forEach((button) => {
@@ -163,6 +168,32 @@ $currentRole = $orbitCurrentPermission !== null ? $orbitCurrentPermission->role 
                 modal.setAttribute('aria-hidden', 'false');
                 document.body.classList.add('orbit-modal-active');
                 modal.querySelector('input, select, textarea, button, a')?.focus();
+            });
+        });
+
+        document.querySelectorAll('[data-team-department-select]').forEach((select) => {
+            select.addEventListener('change', () => {
+                if (select.value === '') {
+                    return;
+                }
+                const form = select.closest('form');
+                const serviceSelect = form?.querySelector('[data-team-service-select]');
+                if (serviceSelect) {
+                    serviceSelect.value = '';
+                }
+            });
+        });
+
+        document.querySelectorAll('[data-team-service-select]').forEach((select) => {
+            select.addEventListener('change', () => {
+                if (select.value === '') {
+                    return;
+                }
+                const form = select.closest('form');
+                const departmentSelect = form?.querySelector('[data-team-department-select]');
+                if (departmentSelect) {
+                    departmentSelect.value = '';
+                }
             });
         });
 
@@ -183,7 +214,7 @@ $currentRole = $orbitCurrentPermission !== null ? $orbitCurrentPermission->role 
             document.querySelectorAll('.orbit-modal.is-open').forEach(closeModal);
         });
 
-        <?php if ($activeTab === 'employees'): ?>
+        <?php if ($activeTab === 'employees') : ?>
             const deleteButton = document.querySelector('[data-employee-delete-button]');
             const deleteForm = document.getElementById('orbit-employee-delete-form');
             if (!deleteButton || !deleteForm) {

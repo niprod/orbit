@@ -141,6 +141,23 @@ class AppController extends Controller
         return $this->canAccessProject($project, true);
     }
 
+    protected function canManageTeam(EntityInterface|array $team): bool
+    {
+        $permission = $this->currentPermission();
+        if ($permission === null || $permission->role === 'admin' || $permission->manager_visibility === 'global') {
+            return true;
+        }
+
+        if ($permission->role !== 'manager') {
+            return false;
+        }
+
+        $teamPath = $this->teamScopePath($team);
+        $permissionPath = $this->permissionScopePath($permission);
+
+        return $teamPath !== [] && $permissionPath !== [] && $this->pathStartsWith($teamPath, $permissionPath);
+    }
+
     protected function canViewProjectVersion(ProjectVersion $projectVersion): bool
     {
         $project = $projectVersion->project ?? $this->fetchTable('Projects')->get(
@@ -312,6 +329,45 @@ class AppController extends Controller
                     ['level' => 'team', 'id' => (int)$team->id],
                 ];
             }
+        }
+
+        return [];
+    }
+
+    private function teamScopePath(EntityInterface|array $team): array
+    {
+        $data = $team instanceof EntityInterface ? $team->toArray() : $team;
+
+        if (!empty($data['service_id'])) {
+            $service = $data['service'] ?? $this->fetchTable('Services')->get(
+                (int)$data['service_id'],
+                contain: ['Departments']
+            );
+            $departmentId = $service->department_id !== null ? (int)$service->department_id : null;
+            if ($departmentId !== null) {
+                $path = [
+                    ['level' => 'society', 'id' => null],
+                    ['level' => 'department', 'id' => $departmentId],
+                    ['level' => 'service', 'id' => (int)$data['service_id']],
+                ];
+                if (!empty($data['id'])) {
+                    $path[] = ['level' => 'team', 'id' => (int)$data['id']];
+                }
+
+                return $path;
+            }
+        }
+
+        if (!empty($data['department_id'])) {
+            $path = [
+                ['level' => 'society', 'id' => null],
+                ['level' => 'department', 'id' => (int)$data['department_id']],
+            ];
+            if (!empty($data['id'])) {
+                $path[] = ['level' => 'team', 'id' => (int)$data['id']];
+            }
+
+            return $path;
         }
 
         return [];

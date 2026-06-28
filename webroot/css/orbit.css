@@ -382,6 +382,10 @@ textarea {
     overflow: hidden;
 }
 
+.orbit-modal-dialog-wide {
+    width: min(920px, 100%);
+}
+
 .orbit-modal-header,
 .orbit-modal-footer {
     display: flex;
@@ -465,6 +469,108 @@ textarea {
 .orbit-modal-body input,
 .orbit-modal-body select {
     width: 100%;
+}
+
+.orbit-team-manager {
+    min-height: 0;
+    overflow: auto;
+    padding: 16px;
+}
+
+.orbit-team-manager-toolbar {
+    display: flex;
+    justify-content: flex-end;
+    margin-bottom: 14px;
+}
+
+.orbit-team-tree {
+    display: grid;
+    gap: 14px;
+}
+
+.orbit-team-department {
+    border: 1px solid var(--orbit-border);
+    border-radius: 6px;
+    background: #ffffff;
+    overflow: hidden;
+}
+
+.orbit-team-department h3 {
+    margin: 0;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--orbit-border);
+    background: var(--orbit-surface-muted);
+    font-size: 15px;
+    line-height: 1.25;
+}
+
+.orbit-team-service {
+    padding: 12px;
+    border-top: 1px solid var(--orbit-border);
+}
+
+.orbit-team-service:first-of-type {
+    border-top: 0;
+}
+
+.orbit-team-service h4 {
+    margin: 0 0 8px;
+    color: var(--orbit-muted);
+    font-size: 12px;
+    line-height: 1.25;
+    text-transform: uppercase;
+}
+
+.orbit-team-list {
+    display: grid;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.orbit-team-list li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 48px;
+    border: 1px solid var(--orbit-border);
+    border-radius: 6px;
+    background: var(--orbit-surface-muted);
+    padding: 8px 10px;
+}
+
+.orbit-team-list strong,
+.orbit-team-list span {
+    display: block;
+}
+
+.orbit-team-list strong {
+    font-size: 13px;
+    line-height: 1.25;
+}
+
+.orbit-team-list span {
+    margin-top: 3px;
+    color: var(--orbit-muted);
+    font-size: 12px;
+}
+
+.orbit-team-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+.orbit-empty-state {
+    margin: 0;
+    border: 1px solid var(--orbit-border);
+    border-radius: 6px;
+    background: var(--orbit-surface-muted);
+    color: var(--orbit-muted);
+    padding: 14px;
 }
 
 .orbit-page-header {

@@ -57,6 +57,10 @@ class EmployeesControllerTest extends TestCase
         $this->assertResponseContains('data-modal-open="orbit-resource-modal"');
         $this->assertResponseContains('data-modal-close');
         $this->assertResponseContains('Créer la ressource');
+        $this->assertResponseContains('Gérer les équipes');
+        $this->assertResponseContains('orbit-teams-modal');
+        $this->assertResponseContains('orbit-team-add-modal');
+        $this->assertResponseContains('Créer l’équipe');
         $this->assertResponseNotContains('name="created_at"');
         $this->assertResponseNotContains('name="updated_at"');
     }

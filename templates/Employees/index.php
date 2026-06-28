@@ -3,8 +3,12 @@
  * @var \App\View\AppView $this
  * @var iterable<\App\Model\Entity\Employee> $employees
  * @var \App\Model\Entity\Employee $employee
+ * @var \App\Model\Entity\Team $team
  * @var array<int, array{key:string,label:string}> $months
  * @var array<string, array> $employeeDiagnostics
+ * @var array<string, array{label:string,directTeams:array,services:array}> $manageableTeams
+ * @var array<int, string> $manageableDepartments
+ * @var array<int, string> $manageableServices
  */
 
 $formatPercent = static function ($value): string {
@@ -65,6 +69,17 @@ $diagnosticMessage = static function (?array $diagnostic): ?string {
 
     return (string)$diagnostic['message'];
 };
+
+$teamScopeLabel = static function ($team): string {
+    if ($team->service !== null) {
+        return (string)__('Service {0}', $team->service->name);
+    }
+    if ($team->department !== null) {
+        return (string)__('Département {0}', $team->department->name);
+    }
+
+    return (string)__('Périmètre non défini');
+};
 ?>
 <div class="orbit-page-header">
     <div class="orbit-page-title">
@@ -103,6 +118,139 @@ $diagnosticMessage = static function (?array $diagnostic): ?string {
     </div>
 </div>
 
+<div id="orbit-teams-modal" class="orbit-modal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="orbit-teams-modal-title">
+    <button class="orbit-modal-backdrop" type="button" data-modal-close aria-label="<?= h(__('Fermer')) ?>"></button>
+    <div class="orbit-modal-dialog orbit-modal-dialog-wide">
+        <div class="orbit-modal-header">
+            <h2 id="orbit-teams-modal-title"><?= h(__('Gérer les équipes')) ?></h2>
+            <button class="orbit-modal-close" type="button" data-modal-close aria-label="<?= h(__('Fermer')) ?>">x</button>
+        </div>
+        <div class="orbit-team-manager">
+            <div class="orbit-team-manager-toolbar">
+                <button class="orbit-command orbit-command-primary" type="button" data-modal-open="orbit-team-add-modal"><span class="orbit-command-icon">+</span><span><?= h(__('Ajouter une équipe')) ?></span></button>
+            </div>
+            <?php if (($manageableTeams ?? []) === []) : ?>
+                <p class="orbit-empty-state"><?= h(__('Aucune équipe en gestion pour l’utilisateur courant.')) ?></p>
+            <?php else : ?>
+                <div class="orbit-team-tree">
+                    <?php foreach ($manageableTeams as $departmentBucket) : ?>
+                        <section class="orbit-team-department">
+                            <h3><?= h($departmentBucket['label']) ?></h3>
+                            <?php if ($departmentBucket['directTeams'] !== []) : ?>
+                                <div class="orbit-team-service">
+                                    <h4><?= h(__('Équipes rattachées au département')) ?></h4>
+                                    <ul class="orbit-team-list">
+                                        <?php foreach ($departmentBucket['directTeams'] as $managedTeam) : ?>
+                                            <li>
+                                                <div>
+                                                    <strong><?= h($managedTeam->name) ?></strong>
+                                                    <span><?= h($teamScopeLabel($managedTeam)) ?></span>
+                                                </div>
+                                                <div class="orbit-team-actions">
+                                                    <button class="orbit-command" type="button" data-modal-open="orbit-team-edit-<?= h((string)$managedTeam->id) ?>"><span class="orbit-command-icon">M</span><span><?= h(__('Modifier')) ?></span></button>
+                                                    <?= $this->Form->postLink(
+                                                        '<span class="orbit-command-icon">-</span><span>' . h(__('Supprimer')) . '</span>',
+                                                        ['controller' => 'Teams', 'action' => 'delete', $managedTeam->id],
+                                                        [
+                                                            'class' => 'orbit-command orbit-command-secondary',
+                                                            'escape' => false,
+                                                            'confirm' => __('Supprimer l’équipe {0} ?', $managedTeam->name),
+                                                            'data' => ['return_url' => $this->request->getRequestTarget()],
+                                                        ],
+                                                    ) ?>
+                                                </div>
+                                            </li>
+                                        <?php endforeach; ?>
+                                    </ul>
+                                </div>
+                            <?php endif; ?>
+                            <?php foreach ($departmentBucket['services'] as $serviceBucket) : ?>
+                                <div class="orbit-team-service">
+                                    <h4><?= h($serviceBucket['label']) ?></h4>
+                                    <ul class="orbit-team-list">
+                                        <?php foreach ($serviceBucket['teams'] as $managedTeam) : ?>
+                                            <li>
+                                                <div>
+                                                    <strong><?= h($managedTeam->name) ?></strong>
+                                                    <span><?= h($teamScopeLabel($managedTeam)) ?></span>
+                                                </div>
+                                                <div class="orbit-team-actions">
+                                                    <button class="orbit-command" type="button" data-modal-open="orbit-team-edit-<?= h((string)$managedTeam->id) ?>"><span class="orbit-command-icon">M</span><span><?= h(__('Modifier')) ?></span></button>
+                                                    <?= $this->Form->postLink(
+                                                        '<span class="orbit-command-icon">-</span><span>' . h(__('Supprimer')) . '</span>',
+                                                        ['controller' => 'Teams', 'action' => 'delete', $managedTeam->id],
+                                                        [
+                                                            'class' => 'orbit-command orbit-command-secondary',
+                                                            'escape' => false,
+                                                            'confirm' => __('Supprimer l’équipe {0} ?', $managedTeam->name),
+                                                            'data' => ['return_url' => $this->request->getRequestTarget()],
+                                                        ],
+                                                    ) ?>
+                                                </div>
+                                            </li>
+                                        <?php endforeach; ?>
+                                    </ul>
+                                </div>
+                            <?php endforeach; ?>
+                        </section>
+                    <?php endforeach; ?>
+                </div>
+            <?php endif; ?>
+        </div>
+        <div class="orbit-modal-footer">
+            <button class="button button-outline" type="button" data-modal-close><?= h(__('Fermer')) ?></button>
+        </div>
+    </div>
+</div>
+
+<div id="orbit-team-add-modal" class="orbit-modal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="orbit-team-add-modal-title">
+    <button class="orbit-modal-backdrop" type="button" data-modal-close aria-label="<?= h(__('Fermer')) ?>"></button>
+    <div class="orbit-modal-dialog">
+        <div class="orbit-modal-header">
+            <h2 id="orbit-team-add-modal-title"><?= h(__('Ajouter une équipe')) ?></h2>
+            <button class="orbit-modal-close" type="button" data-modal-close aria-label="<?= h(__('Fermer')) ?>">x</button>
+        </div>
+        <?= $this->Form->create($team, ['url' => ['controller' => 'Teams', 'action' => 'add'], 'class' => 'orbit-modal-form']) ?>
+        <?= $this->Form->hidden('return_url', ['value' => $this->request->getRequestTarget()]) ?>
+        <div class="orbit-modal-body">
+            <?= $this->Form->control('department_id', ['label' => __('Département'), 'options' => $manageableDepartments ?? [], 'empty' => __('Aucun département direct'), 'data-team-department-select' => true]) ?>
+            <?= $this->Form->control('service_id', ['label' => __('Service'), 'options' => $manageableServices ?? [], 'empty' => __('Aucun service'), 'data-team-service-select' => true]) ?>
+            <?= $this->Form->control('name', ['label' => __('Nom de l’équipe')]) ?>
+        </div>
+        <div class="orbit-modal-footer">
+            <button class="button button-outline" type="button" data-modal-close><?= h(__('Annuler')) ?></button>
+            <?= $this->Form->button(__('Créer l’équipe'), ['class' => 'orbit-command orbit-command-primary']) ?>
+        </div>
+        <?= $this->Form->end() ?>
+    </div>
+</div>
+
+<?php foreach ($manageableTeams ?? [] as $departmentBucket) : ?>
+    <?php foreach (array_merge($departmentBucket['directTeams'], ...array_map(static fn($serviceBucket) => $serviceBucket['teams'], $departmentBucket['services'])) as $managedTeam) : ?>
+        <div id="orbit-team-edit-<?= h((string)$managedTeam->id) ?>" class="orbit-modal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="orbit-team-edit-<?= h((string)$managedTeam->id) ?>-title">
+            <button class="orbit-modal-backdrop" type="button" data-modal-close aria-label="<?= h(__('Fermer')) ?>"></button>
+            <div class="orbit-modal-dialog">
+                <div class="orbit-modal-header">
+                    <h2 id="orbit-team-edit-<?= h((string)$managedTeam->id) ?>-title"><?= h(__('Modifier une équipe')) ?></h2>
+                    <button class="orbit-modal-close" type="button" data-modal-close aria-label="<?= h(__('Fermer')) ?>">x</button>
+                </div>
+                <?= $this->Form->create($managedTeam, ['url' => ['controller' => 'Teams', 'action' => 'edit', $managedTeam->id], 'class' => 'orbit-modal-form']) ?>
+                <?= $this->Form->hidden('return_url', ['value' => $this->request->getRequestTarget()]) ?>
+                <div class="orbit-modal-body">
+                    <?= $this->Form->control('department_id', ['label' => __('Département'), 'options' => $manageableDepartments ?? [], 'empty' => __('Aucun département direct'), 'data-team-department-select' => true]) ?>
+                    <?= $this->Form->control('service_id', ['label' => __('Service'), 'options' => $manageableServices ?? [], 'empty' => __('Aucun service'), 'data-team-service-select' => true]) ?>
+                    <?= $this->Form->control('name', ['label' => __('Nom de l’équipe')]) ?>
+                </div>
+                <div class="orbit-modal-footer">
+                    <button class="button button-outline" type="button" data-modal-close><?= h(__('Annuler')) ?></button>
+                    <?= $this->Form->button(__('Enregistrer'), ['class' => 'orbit-command orbit-command-primary']) ?>
+                </div>
+                <?= $this->Form->end() ?>
+            </div>
+        </div>
+    <?php endforeach; ?>
+<?php endforeach; ?>
+
 <div class="orbit-grid-shell">
     <table class="orbit-grid" data-orbit-employee-grid>
         <thead>
@@ -110,14 +258,14 @@ $diagnosticMessage = static function (?array $diagnostic): ?string {
                 <th class="orbit-sticky-col orbit-col-employee"><?= h(__('Nom de la ressource')) ?></th>
                 <th class="orbit-sticky-col-2 orbit-col-team"><?= h(__('Équipe')) ?></th>
                 <th class="orbit-sticky-col-3 orbit-col-role"><?= h(__('Rôle')) ?></th>
-                <?php foreach ($months as $month): ?>
+                <?php foreach ($months as $month) : ?>
                     <th class="orbit-month-col"><?= h($month['label']) ?><span class="orbit-col-hint"><?= h(__('Alloc. %')) ?></span></th>
                 <?php endforeach; ?>
                 <th><?= h(__('État')) ?></th>
             </tr>
         </thead>
         <tbody>
-            <?php foreach ($employees as $employee): ?>
+            <?php foreach ($employees as $employee) : ?>
                 <?php
                 $assignments = $employee->employee_team_assignments ?? [];
                 $rows = [];
@@ -174,7 +322,7 @@ $diagnosticMessage = static function (?array $diagnostic): ?string {
                 $employeeName = trim($employee->first_name . ' ' . $employee->last_name);
                 $employeeLabel = $employeeName !== '' ? $employeeName : __('Sans nom');
                 ?>
-                <?php foreach ($rows as $index => $row): ?>
+                <?php foreach ($rows as $index => $row) : ?>
                     <?php
                     $roleAssignment = $row['roleAssignment'];
                     $assignment = $row['assignment'];
@@ -210,20 +358,20 @@ $diagnosticMessage = static function (?array $diagnostic): ?string {
                     $rowDiagnosticMessages = array_values(array_unique($rowDiagnosticMessages));
                     ?>
                     <tr class="<?= $isAction ? 'orbit-action-row' : '' ?>" data-employee-row data-employee-id="<?= h((string)$employee->id) ?>" data-employee-name="<?= h($employeeLabel) ?>">
-                        <?php if ($index === 0): ?>
+                        <?php if ($index === 0) : ?>
                             <td class="orbit-sticky-col orbit-col-employee orbit-employee-cell" rowspan="<?= h((string)$rowspan) ?>" data-employee-select data-employee-id="<?= h((string)$employee->id) ?>" data-employee-name="<?= h($employeeLabel) ?>" tabindex="0">
                                 <span class="orbit-employee-name"><?= h($employeeLabel) ?></span>
                                 <span class="orbit-employee-meta"><?= h($employee->email) ?></span>
-                                <?php if ($employee->end_date !== null): ?>
+                                <?php if ($employee->end_date !== null) : ?>
                                     <span class="orbit-employee-meta"><?= h(__('Départ {0}', $employee->end_date)) ?></span>
                                 <?php endif; ?>
-                                <?php foreach (($employeeDiagnostics['employeeSummary'][(string)$employee->id] ?? []) as $summaryMessage): ?>
+                                <?php foreach (($employeeDiagnostics['employeeSummary'][(string)$employee->id] ?? []) as $summaryMessage) : ?>
                                     <span class="orbit-cell-note" data-employee-diagnostic-summary><?= h($summaryMessage) ?></span>
                                 <?php endforeach; ?>
                             </td>
                         <?php endif; ?>
                         <td class="orbit-sticky-col-2 orbit-col-team">
-                            <?php if ($row['actionType'] === 'team'): ?>
+                            <?php if ($row['actionType'] === 'team') : ?>
                                 <?= $this->Html->link(
                                     __('+ ajouter à une équipe'),
                                     [
@@ -235,11 +383,11 @@ $diagnosticMessage = static function (?array $diagnostic): ?string {
                                             'occupation_percent' => 100,
                                         ],
                                     ],
-                                    ['class' => 'orbit-action-link']
+                                    ['class' => 'orbit-action-link'],
                                 ) ?>
-                            <?php else: ?>
+                            <?php else : ?>
                                 <?= h($teamName) ?>
-                                <?php if ($assignment !== null && $showOccupation): ?>
+                                <?php if ($assignment !== null && $showOccupation) : ?>
                                     <button
                                         class="orbit-inline-danger"
                                         type="button"
@@ -253,7 +401,7 @@ $diagnosticMessage = static function (?array $diagnostic): ?string {
                             <?php endif; ?>
                         </td>
                         <td class="orbit-sticky-col-3 orbit-col-role">
-                            <?php if ($row['actionType'] === 'role' && $assignment !== null): ?>
+                            <?php if ($row['actionType'] === 'role' && $assignment !== null) : ?>
                                 <?= $this->Html->link(
                                     __('+ ajouter un rôle'),
                                     [
@@ -265,11 +413,11 @@ $diagnosticMessage = static function (?array $diagnostic): ?string {
                                             'allocation_percent' => 100,
                                         ],
                                     ],
-                                    ['class' => 'orbit-action-link']
+                                    ['class' => 'orbit-action-link'],
                                 ) ?>
-                            <?php else: ?>
+                            <?php else : ?>
                                 <?= h($roleName) ?>
-                                <?php if ($roleAssignment !== null && $assignment !== null): ?>
+                                <?php if ($roleAssignment !== null && $assignment !== null) : ?>
                                     <button
                                         class="orbit-inline-danger"
                                         type="button"
@@ -283,7 +431,7 @@ $diagnosticMessage = static function (?array $diagnostic): ?string {
                                 <?php endif; ?>
                             <?php endif; ?>
                         </td>
-                        <?php foreach ($months as $month): ?>
+                        <?php foreach ($months as $month) : ?>
                             <?php
                             $activeAssignment = $assignment !== null && $monthIsActive($assignment, $month['key']);
                             $activeRole = $roleAssignment !== null && $monthIsActive($roleAssignment, $month['key']);
@@ -316,8 +464,8 @@ $diagnosticMessage = static function (?array $diagnostic): ?string {
                                 data-active-assignment="<?= $activeAssignment ? '1' : '0' ?>"
                                 data-occupation-percent="<?= h($assignmentPercent !== null ? (string)$assignmentPercent : '') ?>"
                             >
-                                <?php if ($isAction): ?>
-                                    <?php if ($showOccupation && $activeAssignment): ?>
+                                <?php if ($isAction) : ?>
+                                    <?php if ($showOccupation && $activeAssignment) : ?>
                                         <label class="orbit-cell-mini-label">
                                             <span><?= h(__('Occ. équipe')) ?></span>
                                             <input
@@ -335,8 +483,8 @@ $diagnosticMessage = static function (?array $diagnostic): ?string {
                                     <?php endif; ?>
                                     &nbsp;
                                     <span class="orbit-cell-note" data-cell-diagnostic<?= $cellDiagnosticMessage === '' ? ' hidden' : '' ?>><?= h($cellDiagnosticMessage) ?></span>
-                                <?php elseif ($activeAssignment && $activeRole): ?>
-                                    <?php if ($showOccupation): ?>
+                                <?php elseif ($activeAssignment && $activeRole) : ?>
+                                    <?php if ($showOccupation) : ?>
                                         <label class="orbit-cell-mini-label">
                                             <span><?= h(__('Occ. équipe')) ?></span>
                                             <input
@@ -373,8 +521,8 @@ $diagnosticMessage = static function (?array $diagnostic): ?string {
                                         data-total-team-role="<?= h($teamRoleKey($teamName, $roleName)) ?>"
                                     >
                                     <span class="orbit-cell-note" data-cell-diagnostic<?= $cellDiagnosticMessage === '' ? ' hidden' : '' ?>><?= h($cellDiagnosticMessage) ?></span>
-                                <?php else: ?>
-                                    <?php if ($showOccupation && $activeAssignment): ?>
+                                <?php else : ?>
+                                    <?php if ($showOccupation && $activeAssignment) : ?>
                                         <label class="orbit-cell-mini-label">
                                             <span><?= h(__('Occ. équipe')) ?></span>
                                             <input
@@ -396,13 +544,13 @@ $diagnosticMessage = static function (?array $diagnostic): ?string {
                             </td>
                         <?php endforeach; ?>
                         <td class="orbit-row-status">
-                            <?php if ($isAction): ?>
+                            <?php if ($isAction) : ?>
                                 <?= h(__('Action')) ?>
-                            <?php elseif ($rowIsIncomplete): ?>
+                            <?php elseif ($rowIsIncomplete) : ?>
                                 <span class="orbit-pill orbit-pill-danger" data-row-status><?= h(__('Allocation à compléter')) ?></span>
-                            <?php elseif ($rowDiagnosticMessages !== []): ?>
+                            <?php elseif ($rowDiagnosticMessages !== []) : ?>
                                 <span class="orbit-pill orbit-pill-danger" data-row-status><?= h($rowDiagnosticMessages[0]) ?></span>
-                            <?php else: ?>
+                            <?php else : ?>
                                 <span class="orbit-pill" data-row-status><?= h(__('Synchronisé')) ?></span>
                             <?php endif; ?>
                         </td>
@@ -413,40 +561,40 @@ $diagnosticMessage = static function (?array $diagnostic): ?string {
                 <td class="orbit-sticky-col orbit-col-employee"><?= h(__('Total global')) ?></td>
                 <td class="orbit-sticky-col-2 orbit-col-team"><?= h(__('Toutes équipes')) ?></td>
                 <td class="orbit-sticky-col-3 orbit-col-role"><?= h(__('Tous rôles')) ?></td>
-                <?php foreach ($months as $month): ?>
+                <?php foreach ($months as $month) : ?>
                     <td class="orbit-month-col" data-total-month="<?= h($month['key']) ?>"><?= h($formatPercent($globalTotals[$month['key']])) ?></td>
                 <?php endforeach; ?>
                 <td><?= h(__('Capacité %')) ?></td>
             </tr>
-            <?php foreach ($teamTotals as $teamName => $totals): ?>
+            <?php foreach ($teamTotals as $teamName => $totals) : ?>
                 <tr class="orbit-total-row orbit-subtotal-row" data-total-row="team" data-total-key="<?= h($teamName) ?>">
                     <td class="orbit-sticky-col orbit-col-employee"><?= h(__('Total équipe')) ?></td>
                     <td class="orbit-sticky-col-2 orbit-col-team"><?= h($teamName) ?></td>
                     <td class="orbit-sticky-col-3 orbit-col-role"><?= h(__('Tous rôles')) ?></td>
-                    <?php foreach ($months as $month): ?>
+                    <?php foreach ($months as $month) : ?>
                         <td class="orbit-month-col" data-total-month="<?= h($month['key']) ?>"><?= h($formatPercent($totals[$month['key']])) ?></td>
                     <?php endforeach; ?>
                     <td><?= h(__('Capacité %')) ?></td>
                 </tr>
             <?php endforeach; ?>
-            <?php foreach ($roleTotals as $roleName => $totals): ?>
+            <?php foreach ($roleTotals as $roleName => $totals) : ?>
                 <tr class="orbit-total-row orbit-subtotal-row" data-total-row="role" data-total-key="<?= h($roleName) ?>">
                     <td class="orbit-sticky-col orbit-col-employee"><?= h(__('Total rôle')) ?></td>
                     <td class="orbit-sticky-col-2 orbit-col-team"><?= h(__('Toutes équipes')) ?></td>
                     <td class="orbit-sticky-col-3 orbit-col-role"><?= h($roleName) ?></td>
-                    <?php foreach ($months as $month): ?>
+                    <?php foreach ($months as $month) : ?>
                         <td class="orbit-month-col" data-total-month="<?= h($month['key']) ?>"><?= h($formatPercent($totals[$month['key']])) ?></td>
                     <?php endforeach; ?>
                     <td><?= h(__('Capacité %')) ?></td>
                 </tr>
             <?php endforeach; ?>
-            <?php foreach ($teamRoleTotals as $teamRoleName => $totals): ?>
+            <?php foreach ($teamRoleTotals as $teamRoleName => $totals) : ?>
                 <?php [$teamName, $roleName] = array_map('rawurldecode', explode('|', $teamRoleName, 2)); ?>
                 <tr class="orbit-total-row orbit-subtotal-row" data-total-row="team-role" data-total-key="<?= h($teamRoleName) ?>">
                     <td class="orbit-sticky-col orbit-col-employee"><?= h(__('Total équipe/rôle')) ?></td>
                     <td class="orbit-sticky-col-2 orbit-col-team"><?= h($teamName) ?></td>
                     <td class="orbit-sticky-col-3 orbit-col-role"><?= h($roleName) ?></td>
-                    <?php foreach ($months as $month): ?>
+                    <?php foreach ($months as $month) : ?>
                         <td class="orbit-month-col" data-total-month="<?= h($month['key']) ?>"><?= h($formatPercent($totals[$month['key']])) ?></td>
                     <?php endforeach; ?>
                     <td><?= h(__('Capacité %')) ?></td>

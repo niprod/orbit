@@ -38,8 +38,21 @@ class EmployeesController extends AppController
         }
         $employeeDiagnostics = $this->buildEmployeeDiagnostics($employees, $months);
         $employee = $this->Employees->newEmptyEntity();
+        $team = $this->fetchTable('Teams')->newEmptyEntity();
+        $manageableTeams = $this->manageableTeamsHierarchy();
+        $manageableDepartments = $this->manageableDepartmentOptions();
+        $manageableServices = $this->manageableServiceOptions();
 
-        $this->set(compact('employees', 'months', 'employeeDiagnostics', 'employee'));
+        $this->set(compact(
+            'employees',
+            'months',
+            'employeeDiagnostics',
+            'employee',
+            'team',
+            'manageableTeams',
+            'manageableDepartments',
+            'manageableServices'
+        ));
     }
 
     /**
@@ -497,6 +510,84 @@ class EmployeesController extends AppController
         }
 
         return $end === '' || $monthKey <= $end;
+    }
+
+    private function manageableTeamsHierarchy(): array
+    {
+        $hierarchy = [];
+        $teams = $this->fetchTable('Teams')->find()
+            ->contain(['Departments', 'Services' => ['Departments']])
+            ->orderBy([
+                'Departments.name' => 'ASC',
+                'Services.name' => 'ASC',
+                'Teams.name' => 'ASC',
+            ])
+            ->all();
+
+        foreach ($teams as $team) {
+            if (!$this->canManageTeam($team)) {
+                continue;
+            }
+
+            $department = $team->service?->department ?? $team->department ?? null;
+            $departmentKey = $department !== null ? (string)$department->id : 'none';
+            if (!isset($hierarchy[$departmentKey])) {
+                $hierarchy[$departmentKey] = [
+                    'label' => $department !== null ? (string)$department->name : (string)__('Sans département'),
+                    'directTeams' => [],
+                    'services' => [],
+                ];
+            }
+
+            if ($team->service !== null) {
+                $serviceKey = (string)$team->service->id;
+                if (!isset($hierarchy[$departmentKey]['services'][$serviceKey])) {
+                    $hierarchy[$departmentKey]['services'][$serviceKey] = [
+                        'label' => (string)$team->service->name,
+                        'teams' => [],
+                    ];
+                }
+                $hierarchy[$departmentKey]['services'][$serviceKey]['teams'][] = $team;
+            } else {
+                $hierarchy[$departmentKey]['directTeams'][] = $team;
+            }
+        }
+
+        return $hierarchy;
+    }
+
+    private function manageableDepartmentOptions(): array
+    {
+        $options = [];
+        $departments = $this->fetchTable('Departments')->find()
+            ->orderBy(['Departments.name' => 'ASC'])
+            ->all();
+
+        foreach ($departments as $department) {
+            if ($this->canManageTeam(['department_id' => (int)$department->id, 'service_id' => null])) {
+                $options[(int)$department->id] = $department->name;
+            }
+        }
+
+        return $options;
+    }
+
+    private function manageableServiceOptions(): array
+    {
+        $options = [];
+        $services = $this->fetchTable('Services')->find()
+            ->contain(['Departments'])
+            ->orderBy(['Departments.name' => 'ASC', 'Services.name' => 'ASC'])
+            ->all();
+
+        foreach ($services as $service) {
+            if ($this->canManageTeam(['department_id' => null, 'service_id' => (int)$service->id, 'service' => $service])) {
+                $departmentName = $service->department !== null ? $service->department->name . ' - ' : '';
+                $options[(int)$service->id] = $departmentName . $service->name;
+            }
+        }
+
+        return $options;
     }
 
     /**
