@@ -50,8 +50,6 @@ $renderUserFields = function ($user): void {
     echo $this->Form->control('first_name', ['label' => __('Prénom')]);
     echo $this->Form->control('last_name', ['label' => __('Nom')]);
     echo $this->Form->control('email', ['label' => __('Email')]);
-    echo $this->Form->control('start_date', ['label' => __('Date d’arrivée'), 'empty' => true]);
-    echo $this->Form->control('end_date', ['label' => __('Date de départ'), 'empty' => true]);
 };
 
 $renderDepartmentFields = function ($department): void {

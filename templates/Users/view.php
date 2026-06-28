@@ -39,14 +39,6 @@
                     <td><?= $this->Number->format($user->id) ?></td>
                 </tr>
                 <tr>
-                    <th><?= __('Start Date') ?></th>
-                    <td><?= h($user->start_date) ?></td>
-                </tr>
-                <tr>
-                    <th><?= __('End Date') ?></th>
-                    <td><?= h($user->end_date) ?></td>
-                </tr>
-                <tr>
                     <th><?= __('Created At') ?></th>
                     <td><?= h($user->created_at) ?></td>
                 </tr>

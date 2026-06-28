@@ -25,8 +25,6 @@
                     echo $this->Form->control('first_name');
                     echo $this->Form->control('last_name');
                     echo $this->Form->control('email');
-                    echo $this->Form->control('start_date', ['empty' => true]);
-                    echo $this->Form->control('end_date', ['empty' => true]);
                 ?>
             </fieldset>
             <?= $this->Form->button(__('Submit')) ?>
