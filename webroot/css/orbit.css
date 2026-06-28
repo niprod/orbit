@@ -285,6 +285,18 @@ textarea {
     color: #ffffff;
 }
 
+.orbit-command-danger {
+    border-color: var(--orbit-danger);
+    background: var(--orbit-danger);
+    color: #ffffff;
+}
+
+.orbit-command-danger:hover {
+    border-color: #7a1d22;
+    background: #7a1d22;
+    color: #ffffff;
+}
+
 .orbit-command:disabled,
 .orbit-command:disabled:hover {
     border-color: var(--orbit-border);
@@ -427,6 +439,10 @@ textarea {
     gap: 12px;
     padding: 16px;
     overflow: auto;
+}
+
+.orbit-modal-body-single {
+    grid-template-columns: 1fr;
 }
 
 .orbit-modal-body .input {
@@ -1081,6 +1097,48 @@ textarea {
     font-size: 12px;
     font-weight: 700;
     text-decoration: underline;
+}
+
+.orbit-admin-action-button {
+    margin-right: 8px;
+    color: var(--orbit-accent);
+}
+
+.orbit-admin-row-actions .orbit-admin-action-button {
+    color: var(--orbit-accent);
+}
+
+.orbit-admin-row-actions .orbit-admin-action-button:hover {
+    color: var(--orbit-accent-dark);
+    background: transparent;
+}
+
+.orbit-admin-row-actions .orbit-admin-action-danger,
+.orbit-admin-row-actions .orbit-admin-action-danger:hover {
+    color: var(--orbit-danger);
+}
+
+.orbit-delete-warning {
+    border: 1px solid #f3b8bd;
+    border-radius: 6px;
+    background: var(--orbit-danger-bg);
+    color: var(--orbit-text);
+    padding: 12px;
+}
+
+.orbit-delete-warning strong {
+    display: block;
+    margin-bottom: 6px;
+    color: var(--orbit-danger);
+}
+
+.orbit-delete-warning p {
+    margin: 0 0 8px;
+}
+
+.orbit-delete-warning ul {
+    margin: 0;
+    padding-left: 18px;
 }
 
 .orbit-version-cockpit {

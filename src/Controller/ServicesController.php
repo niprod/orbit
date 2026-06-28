@@ -87,6 +87,10 @@ class ServicesController extends AppController
             if ($this->Services->save($service)) {
                 $this->Flash->success(__('The service has been saved.'));
 
+                if ($returnUrl = (string)$this->request->getData('return_url')) {
+                    return $this->redirect($returnUrl);
+                }
+
                 return $this->redirect(['action' => 'index']);
             }
             $this->Flash->error(__('The service could not be saved. Please, try again.'));
@@ -113,6 +117,10 @@ class ServicesController extends AppController
             $service = $this->Services->patchEntity($service, $this->request->getData());
             if ($this->Services->save($service)) {
                 $this->Flash->success(__('The service has been saved.'));
+
+                if ($returnUrl = (string)$this->request->getData('return_url')) {
+                    return $this->redirect($returnUrl);
+                }
 
                 return $this->redirect(['action' => 'index']);
             }
@@ -141,6 +149,10 @@ class ServicesController extends AppController
             $this->Flash->success(__('The service has been deleted.'));
         } else {
             $this->Flash->error(__('The service could not be deleted. Please, try again.'));
+        }
+
+        if ($returnUrl = (string)$this->request->getData('return_url')) {
+            return $this->redirect($returnUrl);
         }
 
         return $this->redirect(['action' => 'index']);

@@ -114,6 +114,10 @@ class DepartmentsController extends AppController
             if ($this->Departments->save($department)) {
                 $this->Flash->success(__('The department has been saved.'));
 
+                if ($returnUrl = (string)$this->request->getData('return_url')) {
+                    return $this->redirect($returnUrl);
+                }
+
                 return $this->redirect(['action' => 'index']);
             }
             $this->Flash->error(__('The department could not be saved. Please, try again.'));
@@ -138,6 +142,10 @@ class DepartmentsController extends AppController
             $department = $this->Departments->patchEntity($department, $this->request->getData());
             if ($this->Departments->save($department)) {
                 $this->Flash->success(__('The department has been saved.'));
+
+                if ($returnUrl = (string)$this->request->getData('return_url')) {
+                    return $this->redirect($returnUrl);
+                }
 
                 return $this->redirect(['action' => 'index']);
             }
@@ -164,6 +172,10 @@ class DepartmentsController extends AppController
             $this->Flash->success(__('The department has been deleted.'));
         } else {
             $this->Flash->error(__('The department could not be deleted. Please, try again.'));
+        }
+
+        if ($returnUrl = (string)$this->request->getData('return_url')) {
+            return $this->redirect($returnUrl);
         }
 
         return $this->redirect(['action' => 'index']);

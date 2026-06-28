@@ -53,6 +53,10 @@ class UsersController extends AppController
             if ($this->Users->save($user)) {
                 $this->Flash->success(__('The user has been saved.'));
 
+                if ($returnUrl = (string)$this->request->getData('return_url')) {
+                    return $this->redirect($returnUrl);
+                }
+
                 return $this->redirect(['action' => 'index']);
             }
             $this->Flash->error(__('The user could not be saved. Please, try again.'));
@@ -77,6 +81,10 @@ class UsersController extends AppController
             $user = $this->Users->patchEntity($user, $this->request->getData());
             if ($this->Users->save($user)) {
                 $this->Flash->success(__('The user has been saved.'));
+
+                if ($returnUrl = (string)$this->request->getData('return_url')) {
+                    return $this->redirect($returnUrl);
+                }
 
                 return $this->redirect(['action' => 'index']);
             }
@@ -103,6 +111,10 @@ class UsersController extends AppController
             $this->Flash->success(__('The user has been deleted.'));
         } else {
             $this->Flash->error(__('The user could not be deleted. Please, try again.'));
+        }
+
+        if ($returnUrl = (string)$this->request->getData('return_url')) {
+            return $this->redirect($returnUrl);
         }
 
         return $this->redirect(['action' => 'index']);

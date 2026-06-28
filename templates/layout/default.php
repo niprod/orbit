@@ -128,9 +128,10 @@ $currentRole = $orbitCurrentPermission !== null ? $orbitCurrentPermission->role 
                     </div>
                 <?php else: ?>
                     <div class="orbit-command-group">
-                        <?= $this->Html->link('<span class="orbit-command-icon">U</span><span>' . __('Utilisateur') . '</span>', ['controller' => 'Users', 'action' => 'add'], ['class' => 'orbit-command orbit-command-primary', 'escape' => false]) ?>
-                        <?= $this->Html->link('<span class="orbit-command-icon">D</span><span>' . __('Département') . '</span>', ['controller' => 'Departments', 'action' => 'add'], ['class' => 'orbit-command', 'escape' => false]) ?>
-                        <?= $this->Html->link('<span class="orbit-command-icon">S</span><span>' . __('Service') . '</span>', ['controller' => 'Services', 'action' => 'add'], ['class' => 'orbit-command', 'escape' => false]) ?>
+                        <button class="orbit-command orbit-command-primary" type="button" data-modal-open="admin-user-add"><span class="orbit-command-icon">+</span><span><?= h(__('Ajouter un Utilisateur')) ?></span></button>
+                        <button class="orbit-command" type="button" data-modal-open="admin-service-add"><span class="orbit-command-icon">+</span><span><?= h(__('Ajouter un Service')) ?></span></button>
+                        <button class="orbit-command" type="button" data-modal-open="admin-department-add"><span class="orbit-command-icon">+</span><span><?= h(__('Ajouter un Département')) ?></span></button>
+                        <button class="orbit-command" type="button" data-modal-open="admin-permission-add"><span class="orbit-command-icon">+</span><span><?= h(__('Créer un Droit')) ?></span></button>
                     </div>
                 <?php endif; ?>
             </div>
@@ -143,47 +144,47 @@ $currentRole = $orbitCurrentPermission !== null ? $orbitCurrentPermission->role 
             </section>
         </main>
     </div>
-    <?php if ($activeTab === 'employees'): ?>
-        <script>
-        (() => {
-            const openButtons = document.querySelectorAll('[data-modal-open]');
-            const closeModal = (modal) => {
-                modal.classList.remove('is-open');
-                modal.setAttribute('aria-hidden', 'true');
-                document.body.classList.remove('orbit-modal-active');
-            };
+    <script>
+    (() => {
+        const openButtons = document.querySelectorAll('[data-modal-open]');
+        const closeModal = (modal) => {
+            modal.classList.remove('is-open');
+            modal.setAttribute('aria-hidden', 'true');
+            document.body.classList.remove('orbit-modal-active');
+        };
 
-            openButtons.forEach((button) => {
-                button.addEventListener('click', () => {
-                    const modal = document.getElementById(button.dataset.modalOpen);
-                    if (!modal) {
-                        return;
-                    }
-
-                    modal.classList.add('is-open');
-                    modal.setAttribute('aria-hidden', 'false');
-                    document.body.classList.add('orbit-modal-active');
-                    modal.querySelector('input, select, textarea, button, a')?.focus();
-                });
-            });
-
-            document.querySelectorAll('[data-modal-close]').forEach((button) => {
-                button.addEventListener('click', () => {
-                    const modal = button.closest('.orbit-modal');
-                    if (modal) {
-                        closeModal(modal);
-                    }
-                });
-            });
-
-            document.addEventListener('keydown', (event) => {
-                if (event.key !== 'Escape') {
+        openButtons.forEach((button) => {
+            button.addEventListener('click', () => {
+                const modal = document.getElementById(button.dataset.modalOpen);
+                if (!modal) {
                     return;
                 }
 
-                document.querySelectorAll('.orbit-modal.is-open').forEach(closeModal);
+                modal.classList.add('is-open');
+                modal.setAttribute('aria-hidden', 'false');
+                document.body.classList.add('orbit-modal-active');
+                modal.querySelector('input, select, textarea, button, a')?.focus();
             });
+        });
 
+        document.querySelectorAll('[data-modal-close]').forEach((button) => {
+            button.addEventListener('click', () => {
+                const modal = button.closest('.orbit-modal');
+                if (modal) {
+                    closeModal(modal);
+                }
+            });
+        });
+
+        document.addEventListener('keydown', (event) => {
+            if (event.key !== 'Escape') {
+                return;
+            }
+
+            document.querySelectorAll('.orbit-modal.is-open').forEach(closeModal);
+        });
+
+        <?php if ($activeTab === 'employees'): ?>
             const deleteButton = document.querySelector('[data-employee-delete-button]');
             const deleteForm = document.getElementById('orbit-employee-delete-form');
             if (!deleteButton || !deleteForm) {
@@ -212,8 +213,8 @@ $currentRole = $orbitCurrentPermission !== null ? $orbitCurrentPermission->role 
                 deleteForm.action = deleteButton.dataset.deleteUrlTemplate.replace('__ID__', selectedEmployee.employeeId);
                 deleteForm.submit();
             });
-        })();
-        </script>
-    <?php endif; ?>
+        <?php endif; ?>
+    })();
+    </script>
 </body>
 </html>
