@@ -28,8 +28,6 @@
                     echo $this->Form->control('role_id', ['options' => $roles]);
                     echo $this->Form->control('month_key');
                     echo $this->Form->control('load_value');
-                    echo $this->Form->control('created_at');
-                    echo $this->Form->control('updated_at');
                 ?>
             </fieldset>
             <?= $this->Form->button(__('Submit')) ?>

@@ -25,7 +25,6 @@
                     echo $this->Form->control('related_project_id');
                     echo $this->Form->control('related_activity_id');
                     echo $this->Form->control('related_milestone_stable_key');
-                    echo $this->Form->control('created_at');
                 ?>
             </fieldset>
             <?= $this->Form->button(__('Submit')) ?>

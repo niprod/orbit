@@ -27,8 +27,6 @@
                     echo $this->Form->control('department_id', ['options' => $departments, 'empty' => true]);
                     echo $this->Form->control('service_id', ['options' => $services, 'empty' => true]);
                     echo $this->Form->control('name');
-                    echo $this->Form->control('created_at');
-                    echo $this->Form->control('updated_at');
                 ?>
             </fieldset>
             <?= $this->Form->button(__('Submit')) ?>

@@ -79,12 +79,12 @@ $diagnosticMessage = static function (?array $diagnostic): ?string {
     </div>
 </div>
 
-<div id="orbit-resource-modal" class="orbit-modal" role="dialog" aria-modal="true" aria-labelledby="orbit-resource-modal-title">
-    <a class="orbit-modal-backdrop" href="#" aria-label="<?= h(__('Fermer')) ?>"></a>
+<div id="orbit-resource-modal" class="orbit-modal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="orbit-resource-modal-title">
+    <button class="orbit-modal-backdrop" type="button" data-modal-close aria-label="<?= h(__('Fermer')) ?>"></button>
     <div class="orbit-modal-dialog">
         <div class="orbit-modal-header">
             <h2 id="orbit-resource-modal-title"><?= h(__('Ajouter une ressource')) ?></h2>
-            <?= $this->Html->link('x', '#', ['class' => 'orbit-modal-close', 'aria-label' => __('Fermer')]) ?>
+            <button class="orbit-modal-close" type="button" data-modal-close aria-label="<?= h(__('Fermer')) ?>">x</button>
         </div>
         <?= $this->Form->create($employee, ['url' => ['controller' => 'Employees', 'action' => 'add'], 'class' => 'orbit-modal-form']) ?>
         <?= $this->Form->hidden('return_url', ['value' => $this->request->getRequestTarget()]) ?>
@@ -96,7 +96,7 @@ $diagnosticMessage = static function (?array $diagnostic): ?string {
             <?= $this->Form->control('end_date', ['label' => __('Date de départ'), 'empty' => true]) ?>
         </div>
         <div class="orbit-modal-footer">
-            <?= $this->Html->link(__('Annuler'), '#', ['class' => 'button button-outline']) ?>
+            <button class="button button-outline" type="button" data-modal-close><?= h(__('Annuler')) ?></button>
             <?= $this->Form->button(__('Créer la ressource'), ['class' => 'orbit-command orbit-command-primary']) ?>
         </div>
         <?= $this->Form->end() ?>

@@ -30,8 +30,6 @@
                     echo $this->Form->control('fixed_date', ['empty' => true]);
                     echo $this->Form->control('activity_id', ['options' => $activities, 'empty' => true]);
                     echo $this->Form->control('linked_program_milestone_id', ['options' => $linkedProgramMilestones, 'empty' => true]);
-                    echo $this->Form->control('created_at');
-                    echo $this->Form->control('updated_at');
                 ?>
             </fieldset>
             <?= $this->Form->button(__('Submit')) ?>

@@ -26,8 +26,6 @@
                     echo $this->Form->control('title');
                     echo $this->Form->control('summary');
                     echo $this->Form->control('comment');
-                    echo $this->Form->control('created_at');
-                    echo $this->Form->control('updated_at');
                 ?>
             </fieldset>
             <?= $this->Form->button(__('Submit')) ?>

@@ -22,8 +22,6 @@
                     echo $this->Form->control('activity_id', ['options' => $activities]);
                     echo $this->Form->control('source_project_id', ['options' => $sourceProjects]);
                     echo $this->Form->control('milestone_stable_key');
-                    echo $this->Form->control('created_at');
-                    echo $this->Form->control('updated_at');
                 ?>
             </fieldset>
             <?= $this->Form->button(__('Submit')) ?>

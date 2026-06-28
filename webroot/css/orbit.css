@@ -334,7 +334,7 @@ textarea {
     padding: 24px;
 }
 
-.orbit-modal:target {
+.orbit-modal.is-open {
     display: flex;
 }
 
@@ -343,6 +343,15 @@ textarea {
     inset: 0;
     background: rgba(15, 23, 42, 0.34);
     backdrop-filter: blur(3px);
+    border: 0;
+    border-radius: 0;
+    padding: 0;
+    cursor: default;
+}
+
+body.orbit-modal-active .orbit-ribbon,
+body.orbit-modal-active .orbit-main {
+    filter: blur(1.5px);
 }
 
 .orbit-modal-dialog {
@@ -392,6 +401,7 @@ textarea {
     background: #ffffff;
     color: var(--orbit-text);
     font-weight: 700;
+    padding: 0;
 }
 
 .orbit-modal-close:hover {
