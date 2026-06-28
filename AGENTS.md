@@ -11,6 +11,9 @@ Strict rules:
 - Create exactly one new SQL file per logical database change set.
 - Name SQL files with the next integer: `1.sql`, `2.sql`, `3.sql`, etc.
 - Never edit, reorder, rename, or delete an existing numbered SQL file.
+- Preserve existing database data. When a schema or behavior change requires
+  transforming stored data, include the SQL statements needed to migrate current
+  data to the new format so it remains available after the update.
 - Do not commit `sql/current.ini`; it is environment-local state.
 - If a change needs no database update, say so explicitly in the final response.
 - Run or mention the update path after adding SQL: `http://orbit.local/update.php`.
