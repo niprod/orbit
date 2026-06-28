@@ -20,8 +20,21 @@ class UserPermissionsController extends AppController
         $query = $this->UserPermissions->find()
             ->contain(['Users', 'Departments', 'Services']);
         $userPermissions = $this->paginate($query);
+        $users = $this->fetchTable('Users')->find()
+            ->orderBy(['Users.last_name' => 'ASC', 'Users.first_name' => 'ASC'])
+            ->limit(12)
+            ->all();
+        $departments = $this->fetchTable('Departments')->find()
+            ->orderBy(['Departments.name' => 'ASC'])
+            ->limit(12)
+            ->all();
+        $services = $this->fetchTable('Services')->find()
+            ->contain(['Departments'])
+            ->orderBy(['Services.name' => 'ASC'])
+            ->limit(12)
+            ->all();
 
-        $this->set(compact('userPermissions'));
+        $this->set(compact('userPermissions', 'users', 'departments', 'services'));
     }
 
     /**

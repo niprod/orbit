@@ -86,7 +86,7 @@ $currentRole = $orbitCurrentPermission !== null ? $orbitCurrentPermission->role 
 
         <nav class="orbit-ribbon" aria-label="<?= h(__('Main navigation')) ?>">
             <div class="orbit-tabs">
-                <?= $this->Html->link(__('Salariés'), ['controller' => 'Employees', 'action' => 'index'], ['class' => 'orbit-tab' . ($activeTab === 'employees' ? ' is-active' : '')]) ?>
+                <?= $this->Html->link(__('Ressources'), ['controller' => 'Employees', 'action' => 'index'], ['class' => 'orbit-tab' . ($activeTab === 'employees' ? ' is-active' : '')]) ?>
                 <?= $this->Html->link(__('Projets'), ['controller' => 'Projects', 'action' => 'index'], ['class' => 'orbit-tab' . ($activeTab === 'projects' ? ' is-active' : '')]) ?>
                 <?= $this->Html->link(__('Service'), ['controller' => 'Services', 'action' => 'index'], ['class' => 'orbit-tab' . ($activeTab === 'service' ? ' is-active' : '')]) ?>
                 <?= $this->Html->link(__('Département'), ['controller' => 'Capacity', 'action' => 'index'], ['class' => 'orbit-tab' . ($activeTab === 'department' ? ' is-active' : '')]) ?>
@@ -96,7 +96,7 @@ $currentRole = $orbitCurrentPermission !== null ? $orbitCurrentPermission->role 
             <div class="orbit-ribbon-commands">
                 <?php if ($activeTab === 'employees'): ?>
                     <div class="orbit-command-group">
-                        <?= $this->Html->link('<span class="orbit-command-icon">+</span><span>' . __('Ajouter un salarié') . '</span>', ['controller' => 'Employees', 'action' => 'add'], ['class' => 'orbit-command orbit-command-primary', 'escape' => false]) ?>
+                        <?= $this->Html->link('<span class="orbit-command-icon">+</span><span>' . __('Ajouter une ressource') . '</span>', '#orbit-resource-modal', ['class' => 'orbit-command orbit-command-primary', 'escape' => false]) ?>
                         <button class="orbit-command orbit-command-secondary" type="button" data-employee-delete-button data-delete-url-template="<?= h($this->Url->build(['controller' => 'Employees', 'action' => 'delete', '__ID__'])) ?>" disabled><span class="orbit-command-icon">-</span><span><?= h(__('Supprimer')) ?></span></button>
                         <?= $this->Form->create(null, [
                             'url' => ['controller' => 'Employees', 'action' => 'delete', 0],
@@ -128,7 +128,9 @@ $currentRole = $orbitCurrentPermission !== null ? $orbitCurrentPermission->role 
                     </div>
                 <?php else: ?>
                     <div class="orbit-command-group">
-                        <?= $this->Html->link('<span class="orbit-command-icon">P</span><span>' . __('Projets') . '</span>', ['controller' => 'Projects', 'action' => 'index'], ['class' => 'orbit-command', 'escape' => false]) ?>
+                        <?= $this->Html->link('<span class="orbit-command-icon">U</span><span>' . __('Utilisateur') . '</span>', ['controller' => 'Users', 'action' => 'add'], ['class' => 'orbit-command orbit-command-primary', 'escape' => false]) ?>
+                        <?= $this->Html->link('<span class="orbit-command-icon">D</span><span>' . __('Département') . '</span>', ['controller' => 'Departments', 'action' => 'add'], ['class' => 'orbit-command', 'escape' => false]) ?>
+                        <?= $this->Html->link('<span class="orbit-command-icon">S</span><span>' . __('Service') . '</span>', ['controller' => 'Services', 'action' => 'add'], ['class' => 'orbit-command', 'escape' => false]) ?>
                     </div>
                 <?php endif; ?>
             </div>

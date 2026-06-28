@@ -52,6 +52,9 @@ class EmployeesControllerTest extends TestCase
         $this->assertResponseContains('data-delete-team-assignment');
         $this->assertResponseContains('Supprimer le rôle');
         $this->assertResponseContains('Supprimer l’équipe');
+        $this->assertResponseContains('Ressources');
+        $this->assertResponseContains('orbit-resource-modal');
+        $this->assertResponseContains('Créer la ressource');
     }
 
     public function testUpdateRoleAllocationReturnsRecalculatedDiagnostics(): void

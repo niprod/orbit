@@ -2,6 +2,7 @@
 /**
  * @var \App\View\AppView $this
  * @var iterable<\App\Model\Entity\Employee> $employees
+ * @var \App\Model\Entity\Employee $employee
  * @var array<int, array{key:string,label:string}> $months
  * @var array<string, array> $employeeDiagnostics
  */
@@ -67,7 +68,7 @@ $diagnosticMessage = static function (?array $diagnostic): ?string {
 ?>
 <div class="orbit-page-header">
     <div class="orbit-page-title">
-        <h1><?= h(__('Salariés')) ?></h1>
+        <h1><?= h(__('Ressources')) ?></h1>
         <p><?= h(__('Autosave réel sur l’occupation équipe et les allocations de rôle. Les totaux affichent la capacité calculée: occupation équipe x allocation rôle.')) ?></p>
     </div>
     <div class="orbit-status-row">
@@ -78,11 +79,35 @@ $diagnosticMessage = static function (?array $diagnostic): ?string {
     </div>
 </div>
 
+<div id="orbit-resource-modal" class="orbit-modal" role="dialog" aria-modal="true" aria-labelledby="orbit-resource-modal-title">
+    <a class="orbit-modal-backdrop" href="#" aria-label="<?= h(__('Fermer')) ?>"></a>
+    <div class="orbit-modal-dialog">
+        <div class="orbit-modal-header">
+            <h2 id="orbit-resource-modal-title"><?= h(__('Ajouter une ressource')) ?></h2>
+            <?= $this->Html->link('x', '#', ['class' => 'orbit-modal-close', 'aria-label' => __('Fermer')]) ?>
+        </div>
+        <?= $this->Form->create($employee, ['url' => ['controller' => 'Employees', 'action' => 'add'], 'class' => 'orbit-modal-form']) ?>
+        <?= $this->Form->hidden('return_url', ['value' => $this->request->getRequestTarget()]) ?>
+        <div class="orbit-modal-body">
+            <?= $this->Form->control('first_name', ['label' => __('Prénom')]) ?>
+            <?= $this->Form->control('last_name', ['label' => __('Nom')]) ?>
+            <?= $this->Form->control('email', ['label' => __('Email')]) ?>
+            <?= $this->Form->control('start_date', ['label' => __('Date d’arrivée'), 'empty' => true]) ?>
+            <?= $this->Form->control('end_date', ['label' => __('Date de départ'), 'empty' => true]) ?>
+        </div>
+        <div class="orbit-modal-footer">
+            <?= $this->Html->link(__('Annuler'), '#', ['class' => 'button button-outline']) ?>
+            <?= $this->Form->button(__('Créer la ressource'), ['class' => 'orbit-command orbit-command-primary']) ?>
+        </div>
+        <?= $this->Form->end() ?>
+    </div>
+</div>
+
 <div class="orbit-grid-shell">
     <table class="orbit-grid" data-orbit-employee-grid>
         <thead>
             <tr>
-                <th class="orbit-sticky-col orbit-col-employee"><?= h(__('Nom du salarié')) ?></th>
+                <th class="orbit-sticky-col orbit-col-employee"><?= h(__('Nom de la ressource')) ?></th>
                 <th class="orbit-sticky-col-2 orbit-col-team"><?= h(__('Équipe')) ?></th>
                 <th class="orbit-sticky-col-3 orbit-col-role"><?= h(__('Rôle')) ?></th>
                 <?php foreach ($months as $month): ?>

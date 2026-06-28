@@ -22,7 +22,7 @@ Le MVP doit être exploitable rapidement par un petit groupe d'utilisateurs pilo
 - rattacher une équipe à un service ou directement à un département
 - gérer les utilisateurs
 - gérer les rôles
-- affecter les utilisateurs à une équipe avec un pourcentage d'occupation
+- affecter les ressources à une équipe avec un pourcentage d'occupation
 - autoriser plusieurs affectations d'équipe sur le même mois pour un utilisateur
 - répartir l'occupation de chaque affectation d'équipe entre des rôles
 - historiser la répartition des rôles des utilisateurs par période mensuelle
@@ -30,8 +30,8 @@ Le MVP doit être exploitable rapidement par un petit groupe d'utilisateurs pilo
 - gérer trois rôles applicatifs : `Viewer Only`, `Manager`, `Admin`
 - définir un périmètre de droit au niveau service, département ou société
 - définir la portée de visibilité d'un `Manager`
-- fournir une vue `Salariés` en tableur pour gérer les affectations équipe / rôle par mois
-- permettre l'ajout et la suppression d'un salarié depuis le bandeau d'actions
+- fournir une vue `Ressources` en tableur pour gérer les affectations équipe / rôle par mois
+- permettre l'ajout et la suppression d'une ressource depuis le bandeau d'actions
 - permettre la gestion des rôles et des équipes depuis des interfaces modales
 - afficher les totaux par équipe, par rôle et par couple équipe / rôle
 - enregistrer automatiquement les modifications de cellule sans bouton de sauvegarde global
@@ -47,6 +47,11 @@ Le MVP doit être exploitable rapidement par un petit groupe d'utilisateurs pilo
 - autoriser les sauts de niveau uniquement avec validation explicite
 - stocker un saut de niveau avec un simple indicateur booléen
 - afficher les projets dans les vues métier
+- utiliser une même logique de tableur projet pour les vues `Projet`, `Service`, `Département` et `Société`
+- afficher un seul projet dans `Projet`
+- afficher tous les projets d'un service dans `Service`
+- afficher tous les projets d'un département et de ses services dans `Département`
+- afficher tous les projets et programmes dans `Société`
 - gérer les statuts projet `draft`, `active` et `archived`
 - créer une version de planning de travail pour un projet
 - autoriser plusieurs versions de travail en parallèle pour un projet
@@ -101,8 +106,8 @@ Le MVP doit être exploitable rapidement par un petit groupe d'utilisateurs pilo
 - afficher en vert si charge = capacité
 - afficher en bleu si charge < capacité
 - ne pas appliquer de seuil
-- signaler un salarié à temps partiel sans le considérer comme une erreur
-- afficher une erreur visible si un salarié dépasse 100 %
+- signaler une ressource à temps partiel sans la considérer comme une erreur
+- afficher une erreur visible si une ressource dépasse 100 %
 - alerter sans bloquer si une répartition de rôles est incomplète ou dépasse 100 %
 
 ### Jalons
@@ -130,12 +135,15 @@ Le MVP doit être exploitable rapidement par un petit groupe d'utilisateurs pilo
 - barre haute avec nom de l'application, icône et utilisateur connecté
 - sélecteur temporaire d'utilisateur connecté dans la barre haute, avec bouton de changement
 - bandeau d'onglets avec actions contextuelles
-- vue salariés
+- vue ressources
 - vue projet
 - vue service - projet
 - vue département - projet
 - vue société
-- vue administration
+- vue administration avec CRUD utilisateurs, départements et services
+- formulaires de création et modification ouverts en modale depuis les vues tableur
+- actions globales regroupées dans le ruban Office-like
+- boutons dans le tableur limités aux actions associées à une ligne ou une cellule
 
 ## Ce que le MVP ne doit pas faire
 
@@ -144,7 +152,7 @@ Le MVP doit être exploitable rapidement par un petit groupe d'utilisateurs pilo
 - versioning complet des rattachements de projet
 - planification intra-mensuelle
 - déplacement automatique des activités à partir des dépendances de jalons
-- affectation nominative d'un salarié à une activité
+- affectation nominative d'une ressource à une activité
 - intégration email, export avancé, ou reporting complexe
 - notifications temps réel
 - gestion avancée des congés et absences
@@ -157,7 +165,7 @@ Le MVP doit être exploitable rapidement par un petit groupe d'utilisateurs pilo
 Les fonctions indispensables pour faire tourner le produit :
 
 - shell Office Web / Fluent Design
-- vue salariés en tableur
+- vue ressources en tableur
 - structure organisationnelle
 - projets
 - activités
@@ -196,11 +204,11 @@ Les fonctions à repousser :
 6. affecter les utilisateurs aux équipes
 7. répartir l'occupation de chaque affectation d'équipe entre les rôles
 
-### Gestion des salariés
+### Gestion des ressources
 
-1. ouvrir l'onglet `Salariés`
-2. ajouter un salarié depuis le bandeau d'actions
-3. ajouter le salarié à une équipe
+1. ouvrir l'onglet `Ressources`
+2. ajouter une ressource depuis le bandeau d'actions
+3. ajouter la ressource à une équipe
 4. ajouter un ou plusieurs rôles dans cette équipe
 5. saisir les valeurs mensuelles directement dans la grille
 6. laisser chaque cellule s'enregistrer automatiquement
@@ -239,7 +247,7 @@ Les fonctions à repousser :
 - départements de l'entreprise
 - services rattachés
 - équipes de base
-- salariés pilotes
+- ressources pilotes
 - rôles métiers principaux
 - un ou deux programmes
 - quelques projets liés
@@ -251,7 +259,7 @@ Les fonctions à repousser :
 Le MVP est réussi si l'on peut :
 
 - représenter l'organisation réelle de l'entreprise
-- gérer les salariés, équipes et rôles depuis une vue tableur dédiée
+- gérer les ressources, équipes et rôles depuis une vue tableur dédiée
 - modifier une cellule et voir la donnée enregistrée sans bouton de sauvegarde
 - suivre plusieurs projets liés à un programme
 - voir les activités sous forme d'arbre

@@ -23,12 +23,14 @@ L'interface doit permettre à la fois :
 - la navigation doit combiner une barre haute d'application, un bandeau d'onglets et une zone de travail principale
 - la zone de travail principale doit se comporter comme un grand tableur métier
 - chaque vue doit rester orientée métier
-- les actions fréquentes doivent être accessibles sans navigation lourde
+- les actions fréquentes doivent être accessibles dans le ruban Office-like, sauf les actions attachées à une ligne de tableur
 - les vues mensuelles doivent rester lisibles
 - les écarts charge/capacité doivent être visibles immédiatement
 - les vues projet doivent aussi permettre de naviguer dans les activités
 - l'édition inline doit être privilégiée pour les cellules métier courantes
 - une modification de cellule doit enregistrer automatiquement la donnée, sans bouton de sauvegarde global
+- les formulaires de création et de modification doivent s'ouvrir en modale lorsque l'utilisateur part d'une vue tableur
+- une modale doit griser et flouter légèrement le fond, puis afficher une fausse popup de type Bootstrap modal
 
 ## Navigation principale
 
@@ -43,7 +45,7 @@ La navigation principale doit reprendre une logique Office Web :
 
 Onglets principaux proposés :
 
-- Salariés
+- Ressources
 - Projets
 - Service
 - Département
@@ -76,37 +78,76 @@ Donner une vision rapide de l'état global.
 - ouvrir une vue département
 - créer un projet
 
-## Vue salariés
+## Règle générale des actions
+
+Les boutons d'action globaux doivent être regroupés dans le ruban Office-like.
+
+Exemples :
+
+- ajouter une ressource
+- créer un projet
+- gérer les rôles
+- gérer les équipes
+- créer un utilisateur
+- créer un département
+- créer un service
+
+Les seuls boutons autorisés dans la zone tableur sont ceux qui sont directement associés à une ligne ou à une cellule.
+
+Exemples :
+
+- supprimer une affectation équipe sur la ligne concernée
+- supprimer un rôle sur la ligne concernée
+- ouvrir le projet porté par une ligne
+- ajouter un rôle sous une affectation existante
+
+## Modales de saisie
+
+Les formulaires de création et de modification déclenchés depuis une vue tableur doivent s'afficher en modale.
+
+La modale attendue :
+
+- grise le fond
+- floute légèrement la zone de travail derrière elle
+- centre une boîte de dialogue visuelle de type Bootstrap modal
+- conserve le ruban et le tableur en arrière-plan
+- contient le formulaire, ses boutons de validation et son bouton d'annulation
+
+Les écrans de formulaire pleine page restent possibles pour les accès directs ou les cas d'administration avancée, mais ils ne doivent pas être le comportement principal depuis les vues métier.
+
+## Vue ressources
 
 ### But
 
-Permettre à un responsable de département de gérer les salariés, leurs équipes, leurs rôles et leur capacité mensuelle dans une interface de type tableur.
+Permettre à un responsable de département de gérer les ressources, leurs équipes, leurs rôles et leur capacité mensuelle dans une interface de type tableur.
 
 ### Bandeau d'actions
 
-L'onglet `Salariés` doit proposer :
+L'onglet `Ressources` doit proposer :
 
-- ajouter un salarié
-- supprimer le salarié sélectionné
+- ajouter une ressource
+- supprimer la ressource sélectionnée
 - gérer les rôles
 - gérer les équipes
 
 `Gérer les rôles` ouvre une interface modale de gestion des rôles disponibles dans le département.
 `Gérer les équipes` ouvre une interface modale de gestion des équipes disponibles dans le périmètre.
 
-La suppression d'un salarié doit demander une confirmation explicite :
+L'ajout d'une ressource doit ouvrir une modale depuis le ruban, sans charger une nouvelle page.
+
+La suppression d'une ressource doit demander une confirmation explicite :
 
 ```text
-Êtes-vous sûr de vouloir supprimer le salarié <nom> ?
+Êtes-vous sûr de vouloir supprimer la ressource <nom> ?
 ```
 
 ### Structure du tableur
 
 Colonnes fixes :
 
-- Nom du salarié
-- Équipe du salarié
-- Rôle du salarié
+- Nom de la ressource
+- Équipe de la ressource
+- Rôle de la ressource
 
 Colonnes mensuelles :
 
@@ -120,20 +161,20 @@ Le format doit rester cohérent sur toutes les vues mensuelles.
 
 ### Structure des lignes
 
-Chaque salarié est représenté par un groupe de lignes.
+Chaque ressource est représentée par un groupe de lignes.
 
 Le groupe contient :
 
-- une ligne par couple équipe / rôle actif du salarié
+- une ligne par couple équipe / rôle actif de la ressource
 - une ligne d'action `+ ajouter un rôle` sous chaque équipe
-- une ligne d'action `+ ajouter à une équipe` sous le salarié
+- une ligne d'action `+ ajouter à une équipe` sous la ressource
 
-Quand un salarié appartient à plusieurs équipes ou possède plusieurs rôles, la cellule `Nom du salarié` doit être visuellement fusionnée sur toutes les lignes du même salarié.
+Quand une ressource appartient à plusieurs équipes ou possède plusieurs rôles, la cellule `Nom de la ressource` doit être visuellement fusionnée sur toutes les lignes de la même ressource.
 
 Exemple :
 
 ```text
-Nom du salarié | Équipe   | Rôle        | 1-26 | 2-26 | 3-26
+Nom de la ressource | Équipe   | Rôle        | 1-26 | 2-26 | 3-26
 Alice Martin   | Équipe A | Développeur | 1,0  | 0,8  | 0,8
                |          | Manager     | 0,0  | 0,2  | 0,2
                |          | + ajouter un rôle
@@ -159,8 +200,8 @@ Il ne doit pas y avoir de bouton `Sauvegarder` pour les modifications de cellule
 
 Une ligne correspondant à un rôle peut être supprimée.
 
-Cette action supprime le rôle du salarié dans l'équipe concernée.
-Si le salarié n'a plus aucun rôle dans cette équipe, il sort automatiquement de l'équipe.
+Cette action supprime le rôle de la ressource dans l'équipe concernée.
+Si la ressource n'a plus aucun rôle dans cette équipe, elle sort automatiquement de l'équipe.
 
 Les suppressions structurantes doivent demander une confirmation lorsque la perte de données est significative.
 
@@ -182,17 +223,39 @@ Dès qu'une erreur concerne une cellule, cette cellule doit apparaître sur fond
 
 Exemples d'erreurs :
 
-- occupation totale d'un salarié supérieure à 100 %
+- occupation totale d'une ressource supérieure à 100 %
 - répartition des rôles différente de 100 % pour une affectation d'équipe
 - valeur non numérique
 - valeur hors période autorisée
 - échec d'enregistrement serveur
 
+## Vues projet, service, département et société
+
+### Principe commun
+
+Les vues `Projet`, `Service`, `Département` et `Société` ont le même but : afficher les projets et leur planning sous forme de tableur, avec des niveaux d'agrégation différents.
+
+- `Projet` affiche un projet précis, ses activités, ses charges, ses jalons et ses totaux
+- `Service` affiche tous les projets du service, avec leurs activités et les totaux du service
+- `Département` affiche tous les projets du département et des services rattachés, avec les totaux du département
+- `Société` affiche tous les projets et programmes de la société, avec une vision consolidée
+
+La granularité doit varier selon la vue, mais la structure visuelle doit rester cohérente :
+
+- lignes de synthèse de capacité et charge en haut
+- colonnes fixes à gauche
+- mois en colonnes
+- séparation visuelle des années
+- lignes de projet et d'activité hiérarchiques
+- cellules colorées selon l'écart charge/capacité
+
+Les vues doivent reprendre l'esprit des anciens tableurs Excel : une lecture horizontale par mois, avec totaux, charges possibles, charges restantes et lignes de travail.
+
 ## Vue projet
 
 ### But
 
-Travailler sur un projet précis avec son arbre d'activités et ses jalons.
+Travailler sur un projet précis avec son arbre d'activités, ses charges mensuelles, ses jalons et ses totaux.
 
 ### Contenu
 
@@ -268,7 +331,7 @@ Gérer finement une activité et ses charges.
 
 ### But
 
-Voir tous les projets du service avec leurs charges et activités.
+Voir tous les projets du service avec leurs charges, activités, capacités et écarts.
 
 ### Contenu
 
@@ -304,12 +367,12 @@ Voir les équipes du service et leur charge mois par mois.
 - capacité de chaque équipe
 - charge consommée par les projets
 - écarts mensuels
-- salariés à temps partiel
+- ressources à temps partiel
 
 ### Actions
 
 - ouvrir une équipe
-- consulter les affectations des salariés
+- consulter les affectations des ressources
 - visualiser les écarts charge/capacité
 
 ## Vue département - projet
@@ -350,26 +413,28 @@ Voir les équipes du département et leur charge mois par mois.
 
 - toutes les équipes du département
 - capacité mensuelle de chaque équipe
-- affectations des salariés
+- affectations des ressources
 - comparaison capacité / charge
 
 ### Actions
 
 - ouvrir une équipe
-- consulter un salarié
+- consulter une ressource
 - visualiser les écarts mensuels
 
 ## Vue société
 
 ### But
 
-Avoir une vue consolidée de toute l'entreprise sans entrer dans le détail des activités.
+Avoir une vue consolidée de toute l'entreprise, de ses programmes et de ses projets.
 
 ### Contenu
 
 - tous les projets
 - tous les programmes
 - synthèse de charge par mois
+- synthèse de capacité par mois
+- charges restantes et charges possibles
 - alertes majeures
 - jalons principaux
 
@@ -387,7 +452,7 @@ Consulter une équipe et ses ressources.
 
 ### Contenu
 
-- salariés de l'équipe
+- ressources de l'équipe
 - occupations mensuelles
 - rôles
 - temps partiels
@@ -396,30 +461,37 @@ Consulter une équipe et ses ressources.
 ### Actions
 
 - modifier une affectation
-- déplacer un salarié vers une autre équipe
+- déplacer une ressource vers une autre équipe
 - consulter l'historique
 
 ## Vue administration
 
 ### But
 
-Gérer les données de structure, les utilisateurs et les droits applicatifs.
+Gérer les données de structure, les utilisateurs et les droits applicatifs depuis un écran central.
 
 ### Contenu
 
 - départements
 - services
-- équipes
-- rôles
 - utilisateurs
+- droits utilisateurs
+- liens vers les CRUD complémentaires : équipes, rôles et permissions détaillées
+
+### Actions prioritaires
+
+- créer, consulter, modifier et supprimer les utilisateurs du site
+- créer, consulter, modifier et supprimer les départements
+- créer, consulter, modifier et supprimer les services
+
+### Actions complémentaires
+
+- accéder à la gestion des équipes
+- accéder à la gestion des rôles
 - droits utilisateurs
 - affectations des utilisateurs à un rôle applicatif
 - rattachements d'un droit à un département, un service ou un périmètre société
 
-### Actions
-
-- créer
-- modifier
 - archiver si nécessaire
 - attribuer un rôle applicatif : `Viewer Only`, `Manager`, `Admin`
 - définir le périmètre et la visibilité d'un `Manager`
@@ -474,14 +546,14 @@ L'administration peut utiliser des modales ou des panneaux dédiés, mais elle d
 - vert : charge = capacité
 - bleu : charge < capacité
 - rouge sur jalon : jalon projet après jalon programme
-- avertissement sur salarié : occupation > 100 %
+- avertissement sur ressource : occupation > 100 %
 
 ## Priorité MVP
 
 Pour une première version, les écrans prioritaires sont :
 
 1. accueil
-2. vue salariés
+2. vue ressources
 3. vue projet
 4. vue département - projet
 5. vue service - projet
@@ -494,7 +566,7 @@ Les autres vues peuvent venir ensuite si elles ne sont pas indispensables au pre
 
 - quel niveau de fidélité Fluent Design faut-il viser au départ ?
 - faut-il prévoir un vrai ruban Office complet ou un bandeau d'actions plus simple ?
-- faut-il figer les colonnes salarié, équipe et rôle pendant le défilement horizontal ?
+- faut-il figer les colonnes ressource, équipe et rôle pendant le défilement horizontal ?
 - faut-il afficher les mois sur 26 mois glissants ou sur une année civile sélectionnée ?
 - faut-il afficher les activités en arbre repliable par défaut ?
 

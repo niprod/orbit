@@ -35,7 +35,15 @@ class UserPermissionsControllerTest extends TestCase
      */
     public function testIndex(): void
     {
-        $this->markTestIncomplete('Not implemented yet.');
+        $this->get('/user-permissions');
+
+        $this->assertResponseOk();
+        $this->assertResponseContains('Administration');
+        $this->assertResponseContains('Utilisateurs');
+        $this->assertResponseContains('Départements');
+        $this->assertResponseContains('Services');
+        $this->assertResponseContains('CRUD utilisateurs');
+        $this->assertResponseContains('Créer un droit');
     }
 
     /**

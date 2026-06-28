@@ -9,7 +9,7 @@ Le système doit permettre de :
 - structurer l'organisation de l'entreprise
 - créer des projets et des programmes
 - décomposer les projets en activités hiérarchiques
-- affecter des charges par rôle, sans assigner les salariés individuellement
+- affecter des charges par rôle, sans assigner les ressources individuellement
 - visualiser les écarts charge/capacité par mois
 - suivre des jalons de projet et de programme
 
@@ -21,7 +21,7 @@ L'entreprise est structurée en plusieurs niveaux :
 - département
 - service
 - équipe
-- salarié
+- ressource
 
 ### Départements
 
@@ -37,17 +37,19 @@ L'entreprise est structurée en plusieurs niveaux :
 
 ### Équipes
 
-- Une équipe contient plusieurs salariés
+- Une équipe contient plusieurs ressources
 - Une équipe peut être rattachée à un service
 - Une équipe peut aussi être rattachée directement à un département si aucun service n'est utilisé
 - Si une équipe est rattachée à un service, son département est déduit du service
-- Un salarié peut être affecté à plusieurs équipes sur un même mois
-- Un salarié peut avoir plusieurs rôles
-- Un salarié peut changer d'équipe au cours du temps
+- Une ressource peut être affectée à plusieurs équipes sur un même mois
+- Une ressource peut avoir plusieurs rôles
+- Une ressource peut changer d'équipe au cours du temps
 
-### Salariés
+### Ressources
 
-Chaque salarié possède :
+Une ressource représente une personne disponible dans l'organisation.
+
+Chaque ressource possède :
 
 - une date d'arrivée
 - une date de départ
@@ -55,7 +57,7 @@ Chaque salarié possède :
 - une affectation à une équipe
 
 L'affectation et le pourcentage d'occupation peuvent varier dans le temps.
-Un salarié peut avoir plusieurs affectations d'équipe actives sur le même mois, tant que la somme de ses occupations ne dépasse pas 100 %.
+Une ressource peut avoir plusieurs affectations d'équipe actives sur le même mois, tant que la somme de ses occupations ne dépasse pas 100 %.
 Si cette somme dépasse 100 %, le système ne bloque pas l'enregistrement mais affiche une erreur visible.
 
 ## Gestion des rôles
@@ -123,6 +125,15 @@ En interface, un projet doit aussi pouvoir jouer le rôle de conteneur visuel :
 - afficher les projets rattachés
 - permettre une lecture agrégée à l'échelle d'un département ou d'un service
 - faciliter la navigation entre projets et activités au même endroit
+
+Les vues `Projet`, `Service`, `Département` et `Société` partagent donc la même logique fonctionnelle :
+
+- `Projet` affiche un projet précis
+- `Service` affiche tous les projets du service
+- `Département` affiche tous les projets du département et des services rattachés
+- `Société` affiche tous les projets et programmes de la société
+
+Elles doivent toutes présenter un tableur mensuel cohérent avec les anciens fichiers Excel : lignes de capacité et de charge en haut, projets et activités en dessous, années séparées visuellement, mois en colonnes et écarts charge/capacité immédiatement lisibles.
 
 Il faut donc distinguer :
 
@@ -314,7 +325,7 @@ Une activité parente ne peut pas porter de charge directement.
 
 L’affectation fonctionne en charge et non en affectation nominative :
 
-- on ne choisit pas un salarié précis
+- on ne choisit pas une ressource précise
 - on choisit une charge par rôle
 - cette charge est exprimée mois par mois
 - les valeurs décimales sont autorisées
@@ -328,41 +339,41 @@ Cette règle évite de compter deux fois une charge entre une activité parente 
 
 ## Capacité et occupation
 
-La capacité d'une équipe se calcule comme la somme des occupations des salariés présents dans l'équipe, mois par mois.
+La capacité d'une équipe se calcule comme la somme des occupations des ressources présentes dans l'équipe, mois par mois.
 Elle doit aussi pouvoir être calculée par rôle.
 
 Exemples :
 
-- un salarié à 100 % apporte `1,0`
-- un salarié à 80 % apporte `0,8`
-- un salarié peut avoir plusieurs rôles
-- un salarié peut être à temps partiel
+- une ressource à 100 % apporte `1,0`
+- une ressource à 80 % apporte `0,8`
+- une ressource peut avoir plusieurs rôles
+- une ressource peut être à temps partiel
 
 Pour comparer charge et capacité, le système utilise la capacité disponible sur le rôle demandé.
-Quand un salarié possède plusieurs rôles, son occupation doit être répartie entre ces rôles.
+Quand une ressource possède plusieurs rôles, son occupation doit être répartie entre ces rôles.
 Cette répartition peut varier dans le temps, mois par mois.
 Elle peut aussi être différente selon l'équipe d'affectation.
 
 Exemples :
 
-- un salarié à 100 % réparti à 70 % développeur et 30 % manager apporte `0,7` développeur et `0,3` manager
-- un salarié à 80 % réparti à 50 % développeur et 50 % manager apporte `0,4` développeur et `0,4` manager
+- une ressource à 100 % répartie à 70 % développeur et 30 % manager apporte `0,7` développeur et `0,3` manager
+- une ressource à 80 % répartie à 50 % développeur et 50 % manager apporte `0,4` développeur et `0,4` manager
 - la somme des répartitions de rôles d'une affectation d'équipe doit normalement représenter 100 % de l'occupation de cette affectation
 - si cette somme est différente de 100 %, le système ne bloque pas l'enregistrement mais affiche une erreur
-- un salarié peut être réparti à 70 % développeur et 30 % manager en 2026, puis à 40 % développeur et 60 % manager en 2027
-- un salarié affecté à 60 % dans une équipe A peut y être 100 % développeur, et affecté à 40 % dans une équipe B peut y être 100 % manager
+- une ressource peut être répartie à 70 % développeur et 30 % manager en 2026, puis à 40 % développeur et 60 % manager en 2027
+- une ressource affectée à 60 % dans une équipe A peut y être 100 % développeur, et affectée à 40 % dans une équipe B peut y être 100 % manager
 
 Exemple :
 
 - si une activité consomme `2,5` développeurs sur un mois
-- le système compare cette charge à la capacité disponible des salariés portant le rôle développeur
+- le système compare cette charge à la capacité disponible des ressources portant le rôle développeur
 - l'indicateur de charge est donc calculé par rôle, puis agrégé aux niveaux équipe, service et département
 
 Le système doit :
 
-- afficher qu'un salarié est à temps partiel si son occupation totale est inférieure à 100 %
+- afficher qu'une ressource est à temps partiel si son occupation totale est inférieure à 100 %
 - considérer une occupation totale inférieure à 100 % comme valide
-- afficher une erreur si la somme des occupations d'un salarié dépasse 100 %
+- afficher une erreur si la somme des occupations d'une ressource dépasse 100 %
 - afficher une erreur si la répartition des rôles d'une affectation d'équipe est différente de 100 %
 
 La charge et la capacité restent des valeurs mensuelles uniquement.
@@ -378,21 +389,21 @@ Toutes les vues principales doivent s'inscrire dans un shell inspiré de Microso
 Les cellules éditables doivent s'enregistrer automatiquement après modification.
 Une cellule en erreur doit apparaître sur fond rouge pâle.
 
-### Vue salariés
+### Vue ressources
 
 - vue dédiée aux responsables de département
-- tableur des salariés, équipes, rôles et mois
-- colonnes fixes : nom du salarié, équipe, rôle
+- tableur des ressources, équipes, rôles et mois
+- colonnes fixes : nom de la ressource, équipe, rôle
 - colonnes mensuelles au format court, par exemple `1-26`, `2-26`, `3-26`
-- groupe de lignes par salarié
-- nom du salarié visuellement fusionné sur les lignes du même salarié
-- ligne `+ ajouter à une équipe` sous chaque salarié
-- ligne `+ ajouter un rôle` sous chaque équipe du salarié
+- groupe de lignes par ressource
+- nom de la ressource visuellement fusionné sur les lignes de la même ressource
+- ligne `+ ajouter à une équipe` sous chaque ressource
+- ligne `+ ajouter un rôle` sous chaque équipe de la ressource
 - suppression d'une ligne de rôle possible
-- sortie automatique d'une équipe si le salarié n'y porte plus aucun rôle
+- sortie automatique d'une équipe si la ressource n'y porte plus aucun rôle
 - totaux par rôle, par équipe et par couple équipe / rôle
-- bouton d'ajout de salarié dans le bandeau d'actions
-- bouton de suppression du salarié sélectionné avec confirmation nominative
+- bouton d'ajout de ressource dans le bandeau d'actions
+- bouton de suppression de la ressource sélectionnée avec confirmation nominative
 - gestion des rôles et des équipes via interfaces modales
 
 ### Vue projet
@@ -541,7 +552,7 @@ Si un jalon de projet est positionné après le jalon de programme associé, il 
 
 - Quelle est la différence exacte entre équipe, service et département dans l’héritage des responsabilités ?
 - Un projet est-il toujours rattaché à un seul périmètre principal, avec des liens vers d'autres projets ?
-- Le pourcentage d’occupation du salarié peut-il varier dans le temps ?
+- Le pourcentage d’occupation de la ressource peut-il varier dans le temps ?
 - Les rôles sont-ils uniquement définis au niveau département, ou hérités vers les services et équipes ?
 - Un projet peut-il contenir des projets liés et des activités en même temps sans ambiguïté ?
 - Faut-il gérer les capacités et les charges uniquement au mois, sans granularité plus fine ?
@@ -550,6 +561,6 @@ Si un jalon de projet est positionné après le jalon de programme associé, il 
 ## Risques de conception
 
 - Le modèle peut devenir trop complexe si on mélange arborescence de projets et arborescence d'activités sans règles strictes.
-- Il faut éviter de confondre capacité réelle d’une équipe et charge théorique issue des salariés.
+- Il faut éviter de confondre capacité réelle d’une équipe et charge théorique issue des ressources.
 - La notion de projet "au niveau société" doit être formalisée pour ne pas créer un cas particulier difficile à maintenir.
 - Les vues de synthèse doivent être conçues à partir du même modèle de données, sinon le système deviendra incohérent.

@@ -37,8 +37,9 @@ class EmployeesController extends AppController
             ];
         }
         $employeeDiagnostics = $this->buildEmployeeDiagnostics($employees, $months);
+        $employee = $this->Employees->newEmptyEntity();
 
-        $this->set(compact('employees', 'months', 'employeeDiagnostics'));
+        $this->set(compact('employees', 'months', 'employeeDiagnostics', 'employee'));
     }
 
     /**
@@ -422,11 +423,16 @@ class EmployeesController extends AppController
         if ($this->request->is('post')) {
             $employee = $this->Employees->patchEntity($employee, $this->request->getData());
             if ($this->Employees->save($employee)) {
-                $this->Flash->success(__('The employee has been saved.'));
+                $this->Flash->success(__('La ressource a été enregistrée.'));
+
+                $returnUrl = (string)$this->request->getData('return_url', '');
+                if ($returnUrl !== '') {
+                    return $this->redirect($returnUrl);
+                }
 
                 return $this->redirect(['action' => 'index']);
             }
-            $this->Flash->error(__('The employee could not be saved. Please, try again.'));
+            $this->Flash->error(__('La ressource n’a pas pu être enregistrée. Vérifiez le formulaire.'));
         }
         $this->set(compact('employee'));
     }
