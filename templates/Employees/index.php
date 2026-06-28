@@ -102,12 +102,11 @@ $modalReturnUrl = function (string $modalId): string {
 <div class="orbit-page-header">
     <div class="orbit-page-title">
         <h1><?= h(__('Ressources')) ?></h1>
-        <p><?= h(__('Autosave réel sur l’occupation équipe et les allocations de rôle. Les totaux affichent la capacité calculée: occupation équipe x allocation rôle.')) ?></p>
+        <p><?= h(__('Autosave réel sur l’occupation des rôles. Les totaux affichent la charge mensuelle par ressource, équipe et rôle.')) ?></p>
     </div>
     <div class="orbit-status-row">
         <span class="orbit-pill"><?= h(__('2026')) ?></span>
-        <span class="orbit-pill"><?= h(__('Occupation équipe éditable')) ?></span>
-        <span class="orbit-pill"><?= h(__('Allocation rôle éditable')) ?></span>
+        <span class="orbit-pill"><?= h(__('Occupation rôle éditable')) ?></span>
         <span class="orbit-pill"><?= h(__('Erreur serveur visible')) ?></span>
     </div>
 </div>
@@ -130,8 +129,8 @@ $modalReturnUrl = function (string $modalId): string {
             <button class="button button-outline orbit-modal-inline-action" type="button" data-modal-open="orbit-role-add-modal"><?= h(__('Créer un rôle')) ?></button>
             <?= $this->Form->control('assignment_start_month', ['label' => __('Mois de début'), 'value' => $firstMonth, 'placeholder' => __('AAAA-MM')]) ?>
             <?= $this->Form->control('assignment_end_month', ['label' => __('Mois de fin'), 'placeholder' => __('AAAA-MM'), 'empty' => true]) ?>
-            <?= $this->Form->control('occupation_percent', ['label' => __('Occupation équipe (%)'), 'type' => 'number', 'min' => 0, 'max' => 100, 'step' => 1, 'value' => 100]) ?>
-            <?= $this->Form->control('allocation_percent', ['label' => __('Allocation rôle (%)'), 'type' => 'number', 'min' => 0, 'max' => 100, 'step' => 1, 'value' => 100]) ?>
+            <?= $this->Form->hidden('occupation_percent', ['value' => 100]) ?>
+            <?= $this->Form->control('allocation_percent', ['label' => __('Occupation rôle (%)'), 'type' => 'number', 'min' => 0, 'max' => 100, 'step' => 1, 'value' => 100]) ?>
             <?= $this->Form->control('start_date', ['label' => __('Date d’arrivée'), 'empty' => true]) ?>
             <?= $this->Form->control('end_date', ['label' => __('Date de départ'), 'empty' => true]) ?>
         </div>
@@ -413,7 +412,7 @@ $modalReturnUrl = function (string $modalId): string {
                 <th class="orbit-sticky-col-2 orbit-col-team"><?= h(__('Équipe')) ?></th>
                 <th class="orbit-sticky-col-3 orbit-col-role"><?= h(__('Rôle')) ?></th>
                 <?php foreach ($months as $month) : ?>
-                    <th class="orbit-month-col"><?= h($month['label']) ?><span class="orbit-col-hint"><?= h(__('Alloc. %')) ?></span></th>
+                    <th class="orbit-month-col"><?= h($month['label']) ?><span class="orbit-col-hint"><?= h(__('Occ. rôle %')) ?></span></th>
                 <?php endforeach; ?>
                 <th><?= h(__('État')) ?></th>
             </tr>
@@ -481,15 +480,18 @@ $modalReturnUrl = function (string $modalId): string {
                     $roleAssignment = $row['roleAssignment'];
                     $assignment = $row['assignment'];
                     $isAction = $row['isAction'];
-                    $showOccupation = (bool)($row['showOccupation'] ?? false);
                     $allocation = $roleAssignment !== null ? $roleAssignment->allocation_percent : null;
-                    $assignmentPercent = $assignment !== null ? $assignment->occupation_percent : null;
                     $rowIsIncomplete = $roleAssignment !== null && (float)$allocation <= 0;
                     $teamName = (string)$row['team'];
                     $roleName = (string)$row['role'];
                     $rowDiagnosticMessages = [];
                     foreach ($months as $rowMonth) {
-                        if ($assignment === null || !$monthIsActive($assignment, $rowMonth['key'])) {
+                        if (
+                            $assignment === null
+                            || $roleAssignment === null
+                            || !$monthIsActive($assignment, $rowMonth['key'])
+                            || !$monthIsActive($roleAssignment, $rowMonth['key'])
+                        ) {
                             continue;
                         }
 
@@ -497,16 +499,6 @@ $modalReturnUrl = function (string $modalId): string {
                         $employeeMessage = $diagnosticMessage($employeeMonthDiagnostic);
                         if ($employeeMessage !== null) {
                             $rowDiagnosticMessages[] = $employeeMessage;
-                        }
-
-                        if ($roleAssignment === null || !$monthIsActive($roleAssignment, $rowMonth['key'])) {
-                            continue;
-                        }
-
-                        $assignmentMonthDiagnostic = $employeeDiagnostics['assignmentMonths'][(string)$assignment->id][$rowMonth['key']] ?? null;
-                        $assignmentMessage = $diagnosticMessage($assignmentMonthDiagnostic);
-                        if ($assignmentMessage !== null) {
-                            $rowDiagnosticMessages[] = $assignmentMessage;
                         }
                     }
                     $rowDiagnosticMessages = array_values(array_unique($rowDiagnosticMessages));
@@ -541,7 +533,7 @@ $modalReturnUrl = function (string $modalId): string {
                                 ) ?>
                             <?php else : ?>
                                 <?= h($teamName) ?>
-                                <?php if ($canManageDepartment && $assignment !== null && $showOccupation) : ?>
+                                <?php if ($canManageDepartment && $assignment !== null) : ?>
                                     <button
                                         class="orbit-inline-danger"
                                         type="button"
@@ -590,16 +582,12 @@ $modalReturnUrl = function (string $modalId): string {
                             $activeAssignment = $assignment !== null && $monthIsActive($assignment, $month['key']);
                             $activeRole = $roleAssignment !== null && $monthIsActive($roleAssignment, $month['key']);
                             $employeeMonthDiagnostic = $employeeDiagnostics['employeeMonths'][(string)$employee->id][$month['key']] ?? null;
-                            $assignmentMonthDiagnostic = $assignment !== null
-                                ? ($employeeDiagnostics['assignmentMonths'][(string)$assignment->id][$month['key']] ?? null)
-                                : null;
                             $cellMessages = array_values(array_filter([
-                                $activeAssignment ? $diagnosticMessage($employeeMonthDiagnostic) : null,
-                                $activeRole ? $diagnosticMessage($assignmentMonthDiagnostic) : null,
+                                $activeRole ? $diagnosticMessage($employeeMonthDiagnostic) : null,
                             ]));
                             $cellDiagnosticMessage = implode(' ', array_unique($cellMessages));
                             $capacityValue = $activeAssignment && $activeRole
-                                ? ((float)$assignmentPercent * (float)$allocation / 100)
+                                ? (float)$allocation
                                 : null;
                             if ($capacityValue !== null) {
                                 $globalTotals[$month['key']] += $capacityValue;
@@ -616,59 +604,22 @@ $modalReturnUrl = function (string $modalId): string {
                                 data-employee-id="<?= h((string)$employee->id) ?>"
                                 data-employee-team-assignment-id="<?= h($assignment !== null ? (string)$assignment->id : '') ?>"
                                 data-active-assignment="<?= $activeAssignment ? '1' : '0' ?>"
-                                data-occupation-percent="<?= h($assignmentPercent !== null ? (string)$assignmentPercent : '') ?>"
                             >
                                 <?php if ($isAction) : ?>
-                                    <?php if ($showOccupation && $activeAssignment) : ?>
-                                        <label class="orbit-cell-mini-label">
-                                            <span><?= h(__('Occ. équipe')) ?></span>
-                                            <input
-                                                class="orbit-cell-input orbit-cell-input-occupation"
-                                                type="text"
-                                                value="<?= h($formatPercent($assignmentPercent)) ?>"
-                                                aria-label="<?= h(__('Occupation équipe {0} {1} {2}', $employeeLabel, $teamName, $month['label'])) ?>"
-                                                data-occupation-input
-                                                data-update-url="<?= h($this->Url->build(['controller' => 'Employees', 'action' => 'updateTeamOccupation', $assignment->id])) ?>"
-                                                data-employee-id="<?= h((string)$employee->id) ?>"
-                                                data-employee-team-assignment-id="<?= h((string)$assignment->id) ?>"
-                                                data-month="<?= h($month['key']) ?>"
-                                            >
-                                        </label>
-                                    <?php endif; ?>
                                     &nbsp;
                                     <span class="orbit-cell-note" data-cell-diagnostic<?= $cellDiagnosticMessage === '' ? ' hidden' : '' ?>><?= h($cellDiagnosticMessage) ?></span>
                                 <?php elseif ($activeAssignment && $activeRole) : ?>
-                                    <?php if ($showOccupation) : ?>
-                                        <label class="orbit-cell-mini-label">
-                                            <span><?= h(__('Occ. équipe')) ?></span>
-                                            <input
-                                                class="orbit-cell-input orbit-cell-input-occupation"
-                                                type="text"
-                                                value="<?= h($formatPercent($assignmentPercent)) ?>"
-                                                aria-label="<?= h(__('Occupation équipe {0} {1} {2}', $employeeLabel, $teamName, $month['label'])) ?>"
-                                                data-occupation-input
-                                                data-update-url="<?= h($this->Url->build(['controller' => 'Employees', 'action' => 'updateTeamOccupation', $assignment->id])) ?>"
-                                                data-employee-id="<?= h((string)$employee->id) ?>"
-                                                data-employee-team-assignment-id="<?= h((string)$assignment->id) ?>"
-                                                data-month="<?= h($month['key']) ?>"
-                                            >
-                                        </label>
-                                    <?php endif; ?>
-                                    <div class="orbit-cell-mini-label">
-                                        <span><?= h(__('Alloc. rôle')) ?></span>
-                                    </div>
                                     <input
                                         class="orbit-cell-input"
                                         type="text"
                                         value="<?= h($formatPercent($allocation)) ?>"
-                                        aria-label="<?= h(__('Allocation {0} {1} {2}', $employeeLabel, $roleName, $month['label'])) ?>"
+                                        aria-label="<?= h(__('Occupation rôle {0} {1} {2}', $employeeLabel, $roleName, $month['label'])) ?>"
                                         data-allocation-input
                                         data-update-url="<?= h($this->Url->build(['controller' => 'Employees', 'action' => 'updateRoleAllocation', $roleAssignment->id])) ?>"
                                         data-employee-id="<?= h((string)$employee->id) ?>"
                                         data-employee-team-assignment-id="<?= h((string)$assignment->id) ?>"
                                         data-role-assignment-id="<?= h((string)$roleAssignment->id) ?>"
                                         data-month="<?= h($month['key']) ?>"
-                                        data-occupation-percent="<?= h((string)$assignmentPercent) ?>"
                                         data-capacity-percent="<?= h($formatPercent($capacityValue)) ?>"
                                         data-total-team="<?= h($teamName) ?>"
                                         data-total-role="<?= h($roleName) ?>"
@@ -676,22 +627,6 @@ $modalReturnUrl = function (string $modalId): string {
                                     >
                                     <span class="orbit-cell-note" data-cell-diagnostic<?= $cellDiagnosticMessage === '' ? ' hidden' : '' ?>><?= h($cellDiagnosticMessage) ?></span>
                                 <?php else : ?>
-                                    <?php if ($showOccupation && $activeAssignment) : ?>
-                                        <label class="orbit-cell-mini-label">
-                                            <span><?= h(__('Occ. équipe')) ?></span>
-                                            <input
-                                                class="orbit-cell-input orbit-cell-input-occupation"
-                                                type="text"
-                                                value="<?= h($formatPercent($assignmentPercent)) ?>"
-                                                aria-label="<?= h(__('Occupation équipe {0} {1} {2}', $employeeLabel, $teamName, $month['label'])) ?>"
-                                                data-occupation-input
-                                                data-update-url="<?= h($this->Url->build(['controller' => 'Employees', 'action' => 'updateTeamOccupation', $assignment->id])) ?>"
-                                                data-employee-id="<?= h((string)$employee->id) ?>"
-                                                data-employee-team-assignment-id="<?= h((string)$assignment->id) ?>"
-                                                data-month="<?= h($month['key']) ?>"
-                                            >
-                                        </label>
-                                    <?php endif; ?>
                                     <span class="orbit-muted-cell"><?= h(__('Hors période')) ?></span>
                                     <span class="orbit-cell-note" data-cell-diagnostic<?= $cellDiagnosticMessage === '' ? ' hidden' : '' ?>><?= h($cellDiagnosticMessage) ?></span>
                                 <?php endif; ?>
@@ -701,7 +636,7 @@ $modalReturnUrl = function (string $modalId): string {
                             <?php if ($isAction) : ?>
                                 <?= h(__('Action')) ?>
                             <?php elseif ($rowIsIncomplete) : ?>
-                                <span class="orbit-pill orbit-pill-danger" data-row-status><?= h(__('Allocation à compléter')) ?></span>
+                                <span class="orbit-pill orbit-pill-danger" data-row-status><?= h(__('Occupation à compléter')) ?></span>
                             <?php elseif ($rowDiagnosticMessages !== []) : ?>
                                 <span class="orbit-pill orbit-pill-danger" data-row-status><?= h($rowDiagnosticMessages[0]) ?></span>
                             <?php else : ?>
@@ -796,7 +731,6 @@ $modalReturnUrl = function (string $modalId): string {
     const formatDiagnosticPercent = (value) => formatPercent(value);
 
     const employeeOccupationMessage = (value) => `Occupation totale ${formatDiagnosticPercent(value)} %, maximum 100 %.`;
-    const roleAllocationMessage = (value) => `Répartition rôles ${formatDiagnosticPercent(value)} %, attendu 100 %.`;
 
     const setCellState = (input, state, message) => {
         const cell = input.closest('td');
@@ -818,45 +752,18 @@ $modalReturnUrl = function (string $modalId): string {
     };
 
     const collectAllocationDiagnostics = () => {
-        const employeeAssignments = new Map();
-        const assignmentAllocations = new Map();
-        const assignmentEmployees = new Map();
-
-        grid.querySelectorAll('[data-diagnostic-cell][data-active-assignment="1"]').forEach((cell) => {
-            const employeeId = cell.dataset.employeeId || '';
-            const assignmentId = cell.dataset.employeeTeamAssignmentId || '';
-            const month = cell.dataset.month || '';
-            const occupation = parsePercent(cell.dataset.occupationPercent || '0') || 0;
-            if (!employeeId || !assignmentId || !month) {
-                return;
-            }
-
-            employeeAssignments.set(`${employeeId}|${month}|${assignmentId}`, {
-                employeeId,
-                month,
-                occupation,
-            });
-            assignmentEmployees.set(assignmentId, employeeId);
-        });
+        const employeeTotals = new Map();
 
         grid.querySelectorAll('[data-allocation-input]').forEach((input) => {
             const employeeId = input.dataset.employeeId || '';
-            const assignmentId = input.dataset.employeeTeamAssignmentId || '';
             const month = input.dataset.month || '';
             const allocation = parsePercent(input.value);
-            if (!employeeId || !assignmentId || !month || allocation === null || Number.isNaN(allocation)) {
+            if (!employeeId || !month || allocation === null || Number.isNaN(allocation)) {
                 return;
             }
 
-            assignmentEmployees.set(assignmentId, employeeId);
-            const assignmentKey = `${assignmentId}|${month}`;
-            assignmentAllocations.set(assignmentKey, (assignmentAllocations.get(assignmentKey) || 0) + allocation);
-        });
-
-        const employeeTotals = new Map();
-        employeeAssignments.forEach((entry) => {
-            const key = `${entry.employeeId}|${entry.month}`;
-            employeeTotals.set(key, (employeeTotals.get(key) || 0) + entry.occupation);
+            const key = `${employeeId}|${month}`;
+            employeeTotals.set(key, (employeeTotals.get(key) || 0) + allocation);
         });
 
         const employeeMonths = new Map();
@@ -866,14 +773,7 @@ $modalReturnUrl = function (string $modalId): string {
             }
         });
 
-        const assignmentMonths = new Map();
-        assignmentAllocations.forEach((total, key) => {
-            if (Math.abs(total - 100) > 0.01) {
-                assignmentMonths.set(key, roleAllocationMessage(total));
-            }
-        });
-
-        return {employeeMonths, assignmentMonths, assignmentEmployees};
+        return {employeeMonths};
     };
 
     const refreshEmployeeDiagnosticSummary = (diagnostics) => {
@@ -888,14 +788,6 @@ $modalReturnUrl = function (string $modalId): string {
         diagnostics.employeeMonths.forEach((message, key) => {
             const [employeeId] = key.split('|');
             addMessage(employeeId, message);
-        });
-
-        diagnostics.assignmentMonths.forEach((message, key) => {
-            const [assignmentId] = key.split('|');
-            const employeeId = diagnostics.assignmentEmployees.get(assignmentId);
-            if (employeeId) {
-                addMessage(employeeId, message);
-            }
         });
 
         grid.querySelectorAll('[data-employee-select]').forEach((cell) => {
@@ -917,15 +809,10 @@ $modalReturnUrl = function (string $modalId): string {
         grid.querySelectorAll('[data-diagnostic-cell]').forEach((cell) => {
             const messages = [];
             const employeeId = cell.dataset.employeeId || '';
-            const assignmentId = cell.dataset.employeeTeamAssignmentId || '';
             const month = cell.dataset.month || '';
             const employeeMessage = diagnostics.employeeMonths.get(`${employeeId}|${month}`);
-            const assignmentMessage = diagnostics.assignmentMonths.get(`${assignmentId}|${month}`);
             if (employeeMessage) {
                 messages.push(employeeMessage);
-            }
-            if (assignmentMessage && !messages.includes(assignmentMessage)) {
-                messages.push(assignmentMessage);
             }
 
             const note = cell.querySelector('[data-cell-diagnostic]');
@@ -947,7 +834,7 @@ $modalReturnUrl = function (string $modalId): string {
                 .map((node) => node.textContent.trim());
             const zeroAllocation = Array.from(row.querySelectorAll('[data-allocation-input]'))
                 .some((input) => (parsePercent(input.value) || 0) <= 0);
-            const message = rowMessages[0] || (zeroAllocation ? 'Allocation à compléter' : 'Synchronisé');
+            const message = rowMessages[0] || (zeroAllocation ? 'Occupation à compléter' : 'Synchronisé');
             status.textContent = message;
             status.classList.toggle('orbit-pill-danger', message !== 'Synchronisé');
         });
@@ -958,35 +845,7 @@ $modalReturnUrl = function (string $modalId): string {
     const updateMirroredCells = (sourceInput, allocation) => {
         grid.querySelectorAll(`[data-role-assignment-id="${sourceInput.dataset.roleAssignmentId}"]`).forEach((input) => {
             input.value = formatPercent(allocation);
-            const occupation = parsePercent(input.dataset.occupationPercent || '0') || 0;
-            input.dataset.capacityPercent = String(occupation * allocation / 100);
-        });
-    };
-
-    const updateMirroredOccupationCells = (sourceInput, occupation) => {
-        const assignmentId = sourceInput.dataset.employeeTeamAssignmentId || '';
-        if (!assignmentId) {
-            return;
-        }
-
-        grid.querySelectorAll(`[data-employee-team-assignment-id="${assignmentId}"]`).forEach((node) => {
-            if (node.dataset) {
-                node.dataset.occupationPercent = String(occupation);
-            }
-        });
-
-        grid.querySelectorAll(`[data-occupation-input][data-employee-team-assignment-id="${assignmentId}"]`).forEach((input) => {
-            input.value = formatPercent(occupation);
-        });
-
-        grid.querySelectorAll(`[data-allocation-input][data-employee-team-assignment-id="${assignmentId}"]`).forEach((input) => {
-            const allocation = parsePercent(input.value);
-            if (allocation === null || Number.isNaN(allocation)) {
-                return;
-            }
-
-            input.dataset.occupationPercent = String(occupation);
-            input.dataset.capacityPercent = String(occupation * allocation / 100);
+            input.dataset.capacityPercent = String(allocation);
         });
     };
 
@@ -1000,12 +859,11 @@ $modalReturnUrl = function (string $modalId): string {
         grid.querySelectorAll('[data-allocation-input]').forEach((input) => {
             const month = input.dataset.month || '';
             const allocation = parsePercent(input.value);
-            const occupation = parsePercent(input.dataset.occupationPercent || '0') || 0;
             if (!month || allocation === null || Number.isNaN(allocation)) {
                 return;
             }
 
-            const capacity = occupation * allocation / 100;
+            const capacity = allocation;
             addTotal('global', '', month, capacity);
             addTotal('team', input.dataset.totalTeam || '', month, capacity);
             addTotal('role', input.dataset.totalRole || '', month, capacity);
@@ -1024,7 +882,7 @@ $modalReturnUrl = function (string $modalId): string {
     const saveAllocation = async (input) => {
         const allocation = parsePercent(input.value);
         if (allocation === null || Number.isNaN(allocation) || allocation < 0 || allocation > 100) {
-            setCellState(input, 'error', 'Allocation 0-100 requise');
+            setCellState(input, 'error', 'Occupation rôle 0-100 requise');
             return;
         }
 
@@ -1053,44 +911,6 @@ $modalReturnUrl = function (string $modalId): string {
             updateMirroredCells(input, Number(payload.allocation_percent));
             recalculateTotals();
             setCellState(input, 'saved', payload.message || 'Enregistré');
-            refreshAllocationDiagnostics();
-        } catch (error) {
-            setCellState(input, 'error', error.message || 'Erreur serveur');
-        }
-    };
-
-    const saveOccupation = async (input) => {
-        const occupation = parsePercent(input.value);
-        if (occupation === null || Number.isNaN(occupation) || occupation < 0 || occupation > 100) {
-            setCellState(input, 'error', 'Occupation équipe 0-100 requise');
-            return;
-        }
-
-        setCellState(input, 'saving', 'Enregistrement...');
-
-        try {
-            const response = await fetch(input.dataset.updateUrl, {
-                method: 'PATCH',
-                headers: {
-                    'Accept': 'application/json',
-                    'Content-Type': 'application/json',
-                    'X-CSRF-Token': csrfToken,
-                },
-                body: JSON.stringify({
-                    employee_id: input.dataset.employeeId,
-                    employee_team_assignment_id: input.dataset.employeeTeamAssignmentId,
-                    occupation_percent: occupation,
-                    month: input.dataset.month,
-                }),
-            });
-            const payload = await response.json();
-            if (!response.ok || !payload.success) {
-                throw new Error(payload.message || 'Erreur serveur');
-            }
-
-            updateMirroredOccupationCells(input, Number(payload.occupation_percent));
-            recalculateTotals();
-            setCellState(input, 'saved', payload.message || 'Occupation équipe enregistrée');
             refreshAllocationDiagnostics();
         } catch (error) {
             setCellState(input, 'error', error.message || 'Erreur serveur');
@@ -1133,9 +953,6 @@ $modalReturnUrl = function (string $modalId): string {
 
     grid.querySelectorAll('[data-allocation-input]').forEach((input) => {
         input.addEventListener('change', () => saveAllocation(input));
-    });
-    grid.querySelectorAll('[data-occupation-input]').forEach((input) => {
-        input.addEventListener('change', () => saveOccupation(input));
     });
     <?php if ($canManageDepartment) : ?>
         grid.querySelectorAll('[data-delete-role-assignment]').forEach((button) => {

@@ -43,12 +43,14 @@ class EmployeesControllerTest extends TestCase
         $this->get('/employees');
 
         $this->assertResponseOk();
-        $this->assertResponseContains('Occupation totale 120 %, maximum 100 %.');
-        $this->assertResponseContains('Répartition rôles 60 %, attendu 100 %.');
+        $this->assertResponseContains('Occupation totale 160 %, maximum 100 %.');
         $this->assertResponseContains('data-diagnostic-cell');
         $this->assertResponseContains('orbit-diagnostic-error');
-        $this->assertResponseContains('data-occupation-input');
-        $this->assertResponseContains('Occ. équipe');
+        $this->assertResponseContains('Occupation rôle éditable');
+        $this->assertResponseContains('Occ. rôle %');
+        $this->assertResponseNotContains('data-occupation-input');
+        $this->assertResponseNotContains('Occ. équipe');
+        $this->assertResponseNotContains('Alloc. rôle');
         $this->assertResponseContains('data-delete-role-assignment');
         $this->assertResponseContains('data-delete-team-assignment');
         $this->assertResponseContains('Supprimer le rôle');
@@ -88,7 +90,6 @@ class EmployeesControllerTest extends TestCase
             'team_id' => 1,
             'role_id' => 1,
             'assignment_start_month' => '2026-01',
-            'occupation_percent' => 80,
             'allocation_percent' => 100,
             'return_url' => '/employees',
         ]);
@@ -104,7 +105,7 @@ class EmployeesControllerTest extends TestCase
             ->where(['employee_id' => $employee->id, 'team_id' => 1])
             ->firstOrFail();
         $this->assertSame('2026-01', $teamAssignment->start_month);
-        $this->assertEquals(80.0, (float)$teamAssignment->occupation_percent);
+        $this->assertEquals(100.0, (float)$teamAssignment->occupation_percent);
 
         $roleAssignment = $this->getTableLocator()->get('EmployeeRoleAssignments')->find()
             ->where(['employee_team_assignment_id' => $teamAssignment->id, 'role_id' => 1])
@@ -202,13 +203,10 @@ class EmployeesControllerTest extends TestCase
         $this->assertTrue($payload['success']);
         $this->assertEquals(40.0, $payload['allocation_percent']);
         $this->assertSame(
-            'Répartition rôles 70 %, attendu 100 %.',
-            $payload['diagnostics']['assignmentMonths']['10']['2026-01']['message']
-        );
-        $this->assertSame(
-            'Occupation totale 120 %, maximum 100 %.',
+            'Occupation totale 170 %, maximum 100 %.',
             $payload['diagnostics']['employeeMonths']['10']['2026-01']['message']
         );
+        $this->assertArrayNotHasKey('10', $payload['diagnostics']['assignmentMonths']);
     }
 
     public function testUpdateTeamOccupationReturnsRecalculatedDiagnostics(): void
@@ -231,10 +229,10 @@ class EmployeesControllerTest extends TestCase
         $this->assertTrue($payload['success']);
         $this->assertEquals(40.0, $payload['occupation_percent']);
         $this->assertSame(
-            'Répartition rôles 60 %, attendu 100 %.',
-            $payload['diagnostics']['assignmentMonths']['10']['2026-01']['message']
+            'Occupation totale 160 %, maximum 100 %.',
+            $payload['diagnostics']['employeeMonths']['10']['2026-01']['message']
         );
-        $this->assertArrayNotHasKey('10', $payload['diagnostics']['employeeMonths']);
+        $this->assertArrayNotHasKey('10', $payload['diagnostics']['assignmentMonths']);
 
         $assignment = $this->getTableLocator()->get('EmployeeTeamAssignments')->get(10);
         $this->assertEquals(40.0, (float)$assignment->occupation_percent);

@@ -90,7 +90,7 @@ class EmployeesController extends AppController
         if ($allocation === null || $allocation === '' || !is_numeric((string)$allocation)) {
             return $this->jsonResponse([
                 'success' => false,
-                'message' => __('Enter a numeric allocation percent.'),
+                'message' => __('Saisissez une occupation rôle numérique.'),
             ], 422);
         }
 
@@ -98,7 +98,7 @@ class EmployeesController extends AppController
         if ($allocation < 0 || $allocation > 100) {
             return $this->jsonResponse([
                 'success' => false,
-                'message' => __('The allocation percent must be between 0 and 100.'),
+                'message' => __('L’occupation rôle doit être comprise entre 0 et 100 %.'),
             ], 422);
         }
 
@@ -148,12 +148,12 @@ class EmployeesController extends AppController
         if (!$roleAssignments->save($roleAssignment)) {
             return $this->jsonResponse([
                 'success' => false,
-                'message' => __('The allocation could not be saved.'),
+                'message' => __('L’occupation rôle n’a pas pu être enregistrée.'),
                 'errors' => $roleAssignment->getErrors(),
             ], 422);
         }
 
-        $capacityPercent = (float)$teamAssignment->occupation_percent * (float)$roleAssignment->allocation_percent / 100.0;
+        $capacityPercent = (float)$roleAssignment->allocation_percent;
         $employee = $this->Employees->get($employeeId, contain: [
             'EmployeeTeamAssignments' => [
                 'EmployeeRoleAssignments',
@@ -165,7 +165,7 @@ class EmployeesController extends AppController
 
         return $this->jsonResponse([
             'success' => true,
-            'message' => __('Saved.'),
+            'message' => __('Occupation rôle enregistrée.'),
             'allocation_percent' => (float)$roleAssignment->allocation_percent,
             'capacity_percent' => $capacityPercent,
             'diagnostics' => $diagnostics,
@@ -207,7 +207,7 @@ class EmployeesController extends AppController
         if ($occupation < 0 || $occupation > 100) {
             return $this->jsonResponse([
                 'success' => false,
-                'message' => __('L’occupation équipe doit être comprise entre 0 et 100 %.'),
+                'message' => __('L’occupation doit être comprise entre 0 et 100 %.'),
             ], 422);
         }
 
@@ -259,7 +259,7 @@ class EmployeesController extends AppController
         if (!$teamAssignments->save($teamAssignment)) {
             return $this->jsonResponse([
                 'success' => false,
-                'message' => __('L’occupation équipe n’a pas pu être enregistrée.'),
+                'message' => __('L’occupation n’a pas pu être enregistrée.'),
                 'errors' => $teamAssignment->getErrors(),
             ], 422);
         }
@@ -275,7 +275,7 @@ class EmployeesController extends AppController
 
         return $this->jsonResponse([
             'success' => true,
-            'message' => __('Occupation équipe enregistrée.'),
+            'message' => __('Occupation enregistrée.'),
             'occupation_percent' => (float)$teamAssignment->occupation_percent,
             'diagnostics' => $diagnostics,
         ]);
@@ -771,28 +771,12 @@ class EmployeesController extends AppController
                         continue;
                     }
 
-                    $employeeOccupation += (float)$assignment->occupation_percent;
-                    $activeRoleCount = 0;
-                    $roleAllocation = 0.0;
                     foreach ($assignment->employee_role_assignments ?? [] as $roleAssignment) {
                         if (!$this->monthIsActive($roleAssignment, $monthKey)) {
                             continue;
                         }
 
-                        $activeRoleCount++;
-                        $roleAllocation += (float)$roleAssignment->allocation_percent;
-                    }
-
-                    if ($activeRoleCount > 0 && abs($roleAllocation - 100.0) > 0.01) {
-                        $assignmentId = (string)$assignment->id;
-                        $message = __('Répartition rôles {0} %, attendu 100 %.', $this->formatDiagnosticPercent($roleAllocation));
-                        $diagnostics['assignmentMonths'][$assignmentId][$monthKey] = [
-                            'type' => 'role_allocation',
-                            'severity' => 'error',
-                            'total' => $roleAllocation,
-                            'message' => $message,
-                        ];
-                        $diagnostics['employeeSummary'][$employeeId][] = $message;
+                        $employeeOccupation += (float)$roleAssignment->allocation_percent;
                     }
                 }
 
