@@ -91,6 +91,13 @@ foreach ($manageableRoleHierarchy ?? [] as $departmentBucket) {
         $allManagedRoles[(int)$managedRole->id] = $managedRole;
     }
 }
+$modalReturnUrl = function (string $modalId): string {
+    return $this->Url->build([
+        'controller' => 'Employees',
+        'action' => 'index',
+        '?' => ['open_modal' => $modalId],
+    ]);
+};
 ?>
 <div class="orbit-page-header">
     <div class="orbit-page-title">
@@ -166,7 +173,7 @@ foreach ($manageableRoleHierarchy ?? [] as $departmentBucket) {
                                                 'class' => 'orbit-command orbit-command-secondary',
                                                 'escape' => false,
                                                 'confirm' => __('Supprimer le rôle {0} ?', $managedRole->name),
-                                                'data' => ['return_url' => $this->request->getRequestTarget()],
+                                                'data' => ['return_url' => $modalReturnUrl('orbit-roles-modal')],
                                             ],
                                         ) ?>
                                     </div>
@@ -191,7 +198,7 @@ foreach ($manageableRoleHierarchy ?? [] as $departmentBucket) {
             <button class="orbit-modal-close" type="button" data-modal-close aria-label="<?= h(__('Fermer')) ?>">x</button>
         </div>
         <?= $this->Form->create($role, ['url' => ['controller' => 'Roles', 'action' => 'add'], 'class' => 'orbit-modal-form']) ?>
-        <?= $this->Form->hidden('return_url', ['value' => $this->request->getRequestTarget()]) ?>
+        <?= $this->Form->hidden('return_url', ['value' => $modalReturnUrl('orbit-resource-modal')]) ?>
         <div class="orbit-modal-body">
             <?= $this->Form->control('department_id', ['label' => __('Département'), 'options' => $roleDepartments ?? [], 'empty' => __('Choisir un département')]) ?>
             <?= $this->Form->control('name', ['label' => __('Nom du rôle')]) ?>
@@ -213,7 +220,7 @@ foreach ($manageableRoleHierarchy ?? [] as $departmentBucket) {
                 <button class="orbit-modal-close" type="button" data-modal-close aria-label="<?= h(__('Fermer')) ?>">x</button>
             </div>
                 <?= $this->Form->create($role, ['url' => ['controller' => 'Roles', 'action' => 'add'], 'class' => 'orbit-modal-form']) ?>
-                <?= $this->Form->hidden('return_url', ['value' => $this->request->getRequestTarget()]) ?>
+                <?= $this->Form->hidden('return_url', ['value' => $modalReturnUrl('orbit-roles-modal')]) ?>
                 <?= $this->Form->hidden('department_id', ['value' => $departmentBucket['id']]) ?>
             <div class="orbit-modal-body orbit-modal-body-single">
                 <div class="orbit-form-context"><?= h(__('Département - {0}', $departmentBucket['label'])) ?></div>
@@ -237,7 +244,7 @@ foreach ($manageableRoleHierarchy ?? [] as $departmentBucket) {
                 <button class="orbit-modal-close" type="button" data-modal-close aria-label="<?= h(__('Fermer')) ?>">x</button>
             </div>
                 <?= $this->Form->create($managedRole, ['url' => ['controller' => 'Roles', 'action' => 'edit', $managedRole->id], 'class' => 'orbit-modal-form']) ?>
-                <?= $this->Form->hidden('return_url', ['value' => $this->request->getRequestTarget()]) ?>
+                <?= $this->Form->hidden('return_url', ['value' => $modalReturnUrl('orbit-roles-modal')]) ?>
                 <?= $this->Form->hidden('department_id', ['value' => $managedRole->department_id]) ?>
             <div class="orbit-modal-body orbit-modal-body-single">
                     <?= $this->Form->control('name', ['label' => __('Nom du rôle')]) ?>
@@ -283,7 +290,7 @@ foreach ($manageableRoleHierarchy ?? [] as $departmentBucket) {
                                                 'class' => 'orbit-command orbit-command-secondary',
                                                 'escape' => false,
                                                 'confirm' => __('Supprimer l’équipe {0} ?', $managedTeam->name),
-                                                'data' => ['return_url' => $this->request->getRequestTarget()],
+                                                'data' => ['return_url' => $modalReturnUrl('orbit-teams-modal')],
                                             ],
                                         ) ?>
                                     </div>
@@ -306,7 +313,7 @@ foreach ($manageableRoleHierarchy ?? [] as $departmentBucket) {
                                                     'class' => 'orbit-command orbit-command-secondary',
                                                     'escape' => false,
                                                     'confirm' => __('Supprimer l’équipe {0} ?', $managedTeam->name),
-                                                    'data' => ['return_url' => $this->request->getRequestTarget()],
+                                                    'data' => ['return_url' => $modalReturnUrl('orbit-teams-modal')],
                                                 ],
                                             ) ?>
                                         </div>
@@ -334,7 +341,7 @@ foreach ($manageableRoleHierarchy ?? [] as $departmentBucket) {
                     <button class="orbit-modal-close" type="button" data-modal-close aria-label="<?= h(__('Fermer')) ?>">x</button>
                 </div>
                 <?= $this->Form->create($team, ['url' => ['controller' => 'Teams', 'action' => 'add'], 'class' => 'orbit-modal-form']) ?>
-                <?= $this->Form->hidden('return_url', ['value' => $this->request->getRequestTarget()]) ?>
+                <?= $this->Form->hidden('return_url', ['value' => $modalReturnUrl('orbit-teams-modal')]) ?>
                 <?= $this->Form->hidden('department_id', ['value' => $departmentBucket['id']]) ?>
                 <div class="orbit-modal-body orbit-modal-body-single">
                     <div class="orbit-form-context"><?= h(__('Département - {0}', $departmentBucket['label'])) ?></div>
@@ -357,7 +364,7 @@ foreach ($manageableRoleHierarchy ?? [] as $departmentBucket) {
                     <button class="orbit-modal-close" type="button" data-modal-close aria-label="<?= h(__('Fermer')) ?>">x</button>
                 </div>
                 <?= $this->Form->create($team, ['url' => ['controller' => 'Teams', 'action' => 'add'], 'class' => 'orbit-modal-form']) ?>
-                <?= $this->Form->hidden('return_url', ['value' => $this->request->getRequestTarget()]) ?>
+                <?= $this->Form->hidden('return_url', ['value' => $modalReturnUrl('orbit-teams-modal')]) ?>
                 <?= $this->Form->hidden('service_id', ['value' => $serviceBucket['id']]) ?>
                 <div class="orbit-modal-body orbit-modal-body-single">
                     <div class="orbit-form-context"><?= h(__('Service {0}', $serviceBucket['label'])) ?></div>
@@ -382,7 +389,7 @@ foreach ($manageableRoleHierarchy ?? [] as $departmentBucket) {
                 <button class="orbit-modal-close" type="button" data-modal-close aria-label="<?= h(__('Fermer')) ?>">x</button>
             </div>
                 <?= $this->Form->create($managedTeam, ['url' => ['controller' => 'Teams', 'action' => 'edit', $managedTeam->id], 'class' => 'orbit-modal-form']) ?>
-                <?= $this->Form->hidden('return_url', ['value' => $this->request->getRequestTarget()]) ?>
+                <?= $this->Form->hidden('return_url', ['value' => $modalReturnUrl('orbit-teams-modal')]) ?>
                 <?= $this->Form->hidden('department_id', ['value' => $managedTeam->department_id]) ?>
                 <?= $this->Form->hidden('service_id', ['value' => $managedTeam->service_id]) ?>
             <div class="orbit-modal-body orbit-modal-body-single">

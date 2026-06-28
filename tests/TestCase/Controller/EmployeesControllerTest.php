@@ -65,10 +65,14 @@ class EmployeesControllerTest extends TestCase
         $this->assertResponseNotContains('name="email"');
         $this->assertResponseContains('Gérer les rôles');
         $this->assertResponseContains('orbit-roles-modal');
+        $this->assertResponseContains('open_modal=orbit-resource-modal');
+        $this->assertResponseContains('open_modal=orbit-roles-modal');
         $this->assertResponseContains('Gérer les équipes');
         $this->assertResponseContains('orbit-teams-modal');
+        $this->assertResponseContains('open_modal=orbit-teams-modal');
         $this->assertResponseContains('orbit-team-add-service-1');
         $this->assertResponseContains('Créer l’équipe');
+        $this->assertResponseContains('URLSearchParams(window.location.search).get');
         $this->assertResponseNotContains('name="created_at"');
         $this->assertResponseNotContains('name="updated_at"');
     }

@@ -154,6 +154,19 @@ $currentRole = $orbitCurrentPermission !== null ? $orbitCurrentPermission->role 
     <script>
     (() => {
         const openButtons = document.querySelectorAll('[data-modal-open]');
+        const openModal = (modalId) => {
+            const modal = document.getElementById(modalId);
+            if (!modal) {
+                return false;
+            }
+
+            modal.classList.add('is-open');
+            modal.setAttribute('aria-hidden', 'false');
+            document.body.classList.add('orbit-modal-active');
+            modal.querySelector('input, select, textarea, button, a')?.focus();
+
+            return true;
+        };
         const closeModal = (modal) => {
             modal.classList.remove('is-open');
             modal.setAttribute('aria-hidden', 'true');
@@ -164,17 +177,16 @@ $currentRole = $orbitCurrentPermission !== null ? $orbitCurrentPermission->role 
 
         openButtons.forEach((button) => {
             button.addEventListener('click', () => {
-                const modal = document.getElementById(button.dataset.modalOpen);
-                if (!modal) {
-                    return;
-                }
-
-                modal.classList.add('is-open');
-                modal.setAttribute('aria-hidden', 'false');
-                document.body.classList.add('orbit-modal-active');
-                modal.querySelector('input, select, textarea, button, a')?.focus();
+                openModal(button.dataset.modalOpen);
             });
         });
+
+        const requestedModal = new URLSearchParams(window.location.search).get('open_modal');
+        if (requestedModal && openModal(requestedModal)) {
+            const cleanUrl = new URL(window.location.href);
+            cleanUrl.searchParams.delete('open_modal');
+            window.history.replaceState({}, '', cleanUrl);
+        }
 
         document.querySelectorAll('[data-team-department-select]').forEach((select) => {
             select.addEventListener('change', () => {
