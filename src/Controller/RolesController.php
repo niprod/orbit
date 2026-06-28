@@ -44,20 +44,21 @@ class RolesController extends AppController
      */
     public function add()
     {
-        if ($response = $this->requireAdminAccess()) {
-            return $response;
-        }
         $role = $this->Roles->newEmptyEntity();
         if ($this->request->is('post')) {
             $role = $this->Roles->patchEntity($role, $this->request->getData());
-            if ($this->Roles->save($role)) {
-                $this->Flash->success(__('The role has been saved.'));
+            if (!$this->canManageDepartmentRoles((int)$role->department_id)) {
+                $this->Flash->error(__('Vous ne pouvez pas créer un rôle dans ce département.'));
 
-                return $this->redirect(['action' => 'index']);
+                return $this->redirectAfterRoleChange();
+            } elseif ($this->Roles->save($role)) {
+                $this->Flash->success(__('Le rôle a été enregistré.'));
+
+                return $this->redirectAfterRoleChange();
             }
-            $this->Flash->error(__('The role could not be saved. Please, try again.'));
+            $this->Flash->error(__('Le rôle n’a pas pu être enregistré. Vérifiez le formulaire.'));
         }
-        $departments = $this->Roles->Departments->find('list', limit: 200)->all();
+        $departments = $this->manageableRoleDepartmentOptions();
         $this->set(compact('role', 'departments'));
     }
 
@@ -108,5 +109,31 @@ class RolesController extends AppController
         }
 
         return $this->redirect(['action' => 'index']);
+    }
+
+    private function redirectAfterRoleChange()
+    {
+        $returnUrl = (string)$this->request->getData('return_url', '');
+        if ($returnUrl !== '') {
+            return $this->redirect($returnUrl);
+        }
+
+        return $this->redirect(['action' => 'index']);
+    }
+
+    private function manageableRoleDepartmentOptions(): array
+    {
+        $options = [];
+        $departments = $this->Roles->Departments->find()
+            ->orderBy(['Departments.name' => 'ASC'])
+            ->all();
+
+        foreach ($departments as $department) {
+            if ($this->canManageDepartmentRoles((int)$department->id)) {
+                $options[(int)$department->id] = $department->name;
+            }
+        }
+
+        return $options;
     }
 }

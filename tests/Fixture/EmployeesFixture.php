@@ -18,7 +18,7 @@ class EmployeesFixture extends TestFixture
             ->addColumn('id', ['type' => 'biginteger', 'unsigned' => true, 'null' => false])
             ->addColumn('first_name', ['type' => 'string', 'length' => 120, 'null' => false])
             ->addColumn('last_name', ['type' => 'string', 'length' => 120, 'null' => false])
-            ->addColumn('email', ['type' => 'string', 'length' => 190, 'null' => false])
+            ->addColumn('email', ['type' => 'string', 'length' => 190, 'null' => true])
             ->addColumn('start_date', ['type' => 'date', 'null' => true])
             ->addColumn('end_date', ['type' => 'date', 'null' => true])
             ->addColumn('created_at', ['type' => 'datetime', 'null' => false])

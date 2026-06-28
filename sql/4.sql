@@ -1,0 +1,2 @@
+ALTER TABLE employees
+    MODIFY email VARCHAR(190) NULL;

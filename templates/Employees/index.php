@@ -4,6 +4,10 @@
  * @var iterable<\App\Model\Entity\Employee> $employees
  * @var \App\Model\Entity\Employee $employee
  * @var \App\Model\Entity\Team $team
+ * @var \App\Model\Entity\Role $role
+ * @var array<int, string> $teamOptions
+ * @var array<int, string> $roleOptions
+ * @var array<int, string> $roleDepartments
  * @var array<int, array{key:string,label:string}> $months
  * @var array<string, array> $employeeDiagnostics
  * @var array<string, array{id:int,label:string,canAddDirectTeam:bool,directTeams:array,services:array}> $manageableTeamHierarchy
@@ -105,13 +109,40 @@ foreach ($manageableTeamHierarchy ?? [] as $departmentBucket) {
         <div class="orbit-modal-body">
             <?= $this->Form->control('first_name', ['label' => __('Prénom')]) ?>
             <?= $this->Form->control('last_name', ['label' => __('Nom')]) ?>
-            <?= $this->Form->control('email', ['label' => __('Email')]) ?>
+            <?= $this->Form->control('team_id', ['label' => __('Équipe'), 'options' => $teamOptions ?? [], 'empty' => __('Choisir une équipe')]) ?>
+            <?= $this->Form->control('role_id', ['label' => __('Rôle'), 'options' => $roleOptions ?? [], 'empty' => __('Choisir un rôle')]) ?>
+            <button class="button button-outline orbit-modal-inline-action" type="button" data-modal-open="orbit-role-add-modal"><?= h(__('Créer un rôle')) ?></button>
+            <?= $this->Form->control('assignment_start_month', ['label' => __('Mois de début'), 'value' => $firstMonth, 'placeholder' => __('AAAA-MM')]) ?>
+            <?= $this->Form->control('assignment_end_month', ['label' => __('Mois de fin'), 'placeholder' => __('AAAA-MM'), 'empty' => true]) ?>
+            <?= $this->Form->control('occupation_percent', ['label' => __('Occupation équipe (%)'), 'type' => 'number', 'min' => 0, 'max' => 100, 'step' => 1, 'value' => 100]) ?>
+            <?= $this->Form->control('allocation_percent', ['label' => __('Allocation rôle (%)'), 'type' => 'number', 'min' => 0, 'max' => 100, 'step' => 1, 'value' => 100]) ?>
             <?= $this->Form->control('start_date', ['label' => __('Date d’arrivée'), 'empty' => true]) ?>
             <?= $this->Form->control('end_date', ['label' => __('Date de départ'), 'empty' => true]) ?>
         </div>
         <div class="orbit-modal-footer">
             <button class="button button-outline" type="button" data-modal-close><?= h(__('Annuler')) ?></button>
             <?= $this->Form->button(__('Créer la ressource'), ['class' => 'orbit-command orbit-command-primary']) ?>
+        </div>
+        <?= $this->Form->end() ?>
+    </div>
+</div>
+
+<div id="orbit-role-add-modal" class="orbit-modal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="orbit-role-add-modal-title">
+    <button class="orbit-modal-backdrop" type="button" data-modal-close aria-label="<?= h(__('Fermer')) ?>"></button>
+    <div class="orbit-modal-dialog">
+        <div class="orbit-modal-header">
+            <h2 id="orbit-role-add-modal-title"><?= h(__('Créer un rôle')) ?></h2>
+            <button class="orbit-modal-close" type="button" data-modal-close aria-label="<?= h(__('Fermer')) ?>">x</button>
+        </div>
+        <?= $this->Form->create($role, ['url' => ['controller' => 'Roles', 'action' => 'add'], 'class' => 'orbit-modal-form']) ?>
+        <?= $this->Form->hidden('return_url', ['value' => $this->request->getRequestTarget()]) ?>
+        <div class="orbit-modal-body">
+            <?= $this->Form->control('department_id', ['label' => __('Département'), 'options' => $roleDepartments ?? [], 'empty' => __('Choisir un département')]) ?>
+            <?= $this->Form->control('name', ['label' => __('Nom du rôle')]) ?>
+        </div>
+        <div class="orbit-modal-footer">
+            <button class="button button-outline" type="button" data-modal-close><?= h(__('Annuler')) ?></button>
+            <?= $this->Form->button(__('Créer le rôle'), ['class' => 'orbit-command orbit-command-primary']) ?>
         </div>
         <?= $this->Form->end() ?>
     </div>

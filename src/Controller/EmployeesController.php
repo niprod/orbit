@@ -39,6 +39,10 @@ class EmployeesController extends AppController
         $employeeDiagnostics = $this->buildEmployeeDiagnostics($employees, $months);
         $employee = $this->Employees->newEmptyEntity();
         $team = $this->fetchTable('Teams')->newEmptyEntity();
+        $role = $this->fetchTable('Roles')->newEmptyEntity();
+        $teamOptions = $this->teamOptions();
+        $roleOptions = $this->roleOptions();
+        $roleDepartments = $this->manageableRoleDepartmentOptions();
         $manageableTeamHierarchy = $this->manageableTeamHierarchy();
 
         $this->set(compact(
@@ -47,6 +51,10 @@ class EmployeesController extends AppController
             'employeeDiagnostics',
             'employee',
             'team',
+            'role',
+            'teamOptions',
+            'roleOptions',
+            'roleDepartments',
             'manageableTeamHierarchy'
         ));
     }
@@ -430,8 +438,12 @@ class EmployeesController extends AppController
         }
         $employee = $this->Employees->newEmptyEntity();
         if ($this->request->is('post')) {
-            $employee = $this->Employees->patchEntity($employee, $this->request->getData());
-            if ($this->Employees->save($employee)) {
+            $data = $this->request->getData();
+            if (($data['email'] ?? '') === '') {
+                $data['email'] = null;
+            }
+
+            if ($this->saveEmployeeWithOptionalAssignment($employee, $data)) {
                 $this->Flash->success(__('La ressource a été enregistrée.'));
 
                 $returnUrl = (string)$this->request->getData('return_url', '');
@@ -462,7 +474,11 @@ class EmployeesController extends AppController
             'contain' => [],
         ]);
         if ($this->request->is(['patch', 'post', 'put'])) {
-            $employee = $this->Employees->patchEntity($employee, $this->request->getData());
+            $data = $this->request->getData();
+            if (($data['email'] ?? '') === '') {
+                $data['email'] = null;
+            }
+            $employee = $this->Employees->patchEntity($employee, $data);
             if ($this->Employees->save($employee)) {
                 $this->Flash->success(__('The employee has been saved.'));
 
@@ -506,6 +522,115 @@ class EmployeesController extends AppController
         }
 
         return $end === '' || $monthKey <= $end;
+    }
+
+    private function saveEmployeeWithOptionalAssignment(object $employee, array $data): bool
+    {
+        $teamId = isset($data['team_id']) ? (int)$data['team_id'] : 0;
+        $roleId = isset($data['role_id']) ? (int)$data['role_id'] : 0;
+
+        return (bool)$this->Employees->getConnection()->transactional(function () use ($employee, $data, $teamId, $roleId) {
+            $employee = $this->Employees->patchEntity($employee, $data);
+            if (!$this->Employees->save($employee)) {
+                return false;
+            }
+
+            if ($teamId <= 0 && $roleId <= 0) {
+                return true;
+            }
+
+            if ($teamId <= 0 || $roleId <= 0 || !$this->roleMatchesTeamDepartment($roleId, $teamId)) {
+                return false;
+            }
+
+            $startMonth = (string)($data['assignment_start_month'] ?? '');
+            if ($startMonth === '') {
+                $startMonth = date('Y-m');
+            }
+
+            $teamAssignments = $this->fetchTable('EmployeeTeamAssignments');
+            $teamAssignment = $teamAssignments->newEntity([
+                'employee_id' => $employee->id,
+                'team_id' => $teamId,
+                'start_month' => $startMonth,
+                'end_month' => $data['assignment_end_month'] ?? null,
+                'occupation_percent' => $data['occupation_percent'] ?? 100,
+            ]);
+
+            if (!$teamAssignments->save($teamAssignment)) {
+                return false;
+            }
+
+            $roleAssignments = $this->fetchTable('EmployeeRoleAssignments');
+            $roleAssignment = $roleAssignments->newEntity([
+                'employee_team_assignment_id' => $teamAssignment->id,
+                'role_id' => $roleId,
+                'start_month' => $startMonth,
+                'end_month' => $data['assignment_end_month'] ?? null,
+                'allocation_percent' => $data['allocation_percent'] ?? 100,
+            ]);
+
+            return (bool)$roleAssignments->save($roleAssignment);
+        });
+    }
+
+    private function roleMatchesTeamDepartment(int $roleId, int $teamId): bool
+    {
+        $team = $this->fetchTable('Teams')->get($teamId, contain: ['Departments', 'Services' => ['Departments']]);
+        $role = $this->fetchTable('Roles')->get($roleId);
+        $departmentId = $team->service?->department_id ?? $team->department_id;
+
+        return $departmentId !== null && (int)$role->department_id === (int)$departmentId;
+    }
+
+    private function teamOptions(): array
+    {
+        $options = [];
+        $teams = $this->fetchTable('Teams')->find()
+            ->contain(['Departments', 'Services' => ['Departments']])
+            ->orderBy(['Teams.name' => 'ASC'])
+            ->all();
+
+        foreach ($teams as $team) {
+            $scope = $team->service !== null
+                ? __('Service {0}', $team->service->name)
+                : __('Département {0}', $team->department?->name ?? '');
+            $options[(int)$team->id] = $team->name . ' - ' . $scope;
+        }
+
+        return $options;
+    }
+
+    private function roleOptions(): array
+    {
+        $options = [];
+        $roles = $this->fetchTable('Roles')->find()
+            ->contain(['Departments'])
+            ->orderBy(['Departments.name' => 'ASC', 'Roles.name' => 'ASC'])
+            ->all();
+
+        foreach ($roles as $role) {
+            $departmentName = $role->department?->name ?? __('Département');
+            $options[(int)$role->id] = $role->name . ' - ' . $departmentName;
+        }
+
+        return $options;
+    }
+
+    private function manageableRoleDepartmentOptions(): array
+    {
+        $options = [];
+        $departments = $this->fetchTable('Departments')->find()
+            ->orderBy(['Departments.name' => 'ASC'])
+            ->all();
+
+        foreach ($departments as $department) {
+            if ($this->canManageDepartmentRoles((int)$department->id)) {
+                $options[(int)$department->id] = $department->name;
+            }
+        }
+
+        return $options;
     }
 
     private function manageableTeamHierarchy(): array

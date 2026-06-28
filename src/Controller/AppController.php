@@ -168,6 +168,29 @@ class AppController extends Controller
         return $this->userManagesTeamScope($userId, $team);
     }
 
+    protected function canManageDepartmentRoles(int $departmentId): bool
+    {
+        $permission = $this->currentPermission();
+        if ($permission === null || $permission->role === 'admin') {
+            return true;
+        }
+
+        if ($permission->role !== 'manager') {
+            return false;
+        }
+
+        $userId = $this->currentUserId();
+        if ($userId === null) {
+            return false;
+        }
+
+        if ($this->fetchTable('Departments')->exists(['id' => $departmentId, 'responsible_user_id' => $userId])) {
+            return true;
+        }
+
+        return $this->fetchTable('Services')->exists(['department_id' => $departmentId, 'responsible_user_id' => $userId]);
+    }
+
     protected function canViewProjectVersion(ProjectVersion $projectVersion): bool
     {
         $project = $projectVersion->project ?? $this->fetchTable('Projects')->get(

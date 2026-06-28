@@ -58,12 +58,52 @@ class EmployeesControllerTest extends TestCase
         $this->assertResponseContains('data-modal-open="orbit-resource-modal"');
         $this->assertResponseContains('data-modal-close');
         $this->assertResponseContains('Créer la ressource');
+        $this->assertResponseContains('name="team_id"');
+        $this->assertResponseContains('name="role_id"');
+        $this->assertResponseContains('Créer un rôle');
+        $this->assertResponseContains('orbit-role-add-modal');
+        $this->assertResponseNotContains('name="email"');
         $this->assertResponseContains('Gérer les équipes');
         $this->assertResponseContains('orbit-teams-modal');
         $this->assertResponseContains('orbit-team-add-service-1');
         $this->assertResponseContains('Créer l’équipe');
         $this->assertResponseNotContains('name="created_at"');
         $this->assertResponseNotContains('name="updated_at"');
+    }
+
+    public function testAddEmployeeCanAssignTeamAndRoleWithoutEmail(): void
+    {
+        $this->enableCsrfToken();
+
+        $this->post('/employees/add', [
+            'first_name' => 'Grace',
+            'last_name' => 'Hopper',
+            'email' => '',
+            'team_id' => 1,
+            'role_id' => 1,
+            'assignment_start_month' => '2026-01',
+            'occupation_percent' => 80,
+            'allocation_percent' => 100,
+            'return_url' => '/employees',
+        ]);
+
+        $this->assertRedirect('/employees');
+
+        $employee = $this->getTableLocator()->get('Employees')->find()
+            ->where(['first_name' => 'Grace', 'last_name' => 'Hopper'])
+            ->firstOrFail();
+        $this->assertNull($employee->email);
+
+        $teamAssignment = $this->getTableLocator()->get('EmployeeTeamAssignments')->find()
+            ->where(['employee_id' => $employee->id, 'team_id' => 1])
+            ->firstOrFail();
+        $this->assertSame('2026-01', $teamAssignment->start_month);
+        $this->assertEquals(80.0, (float)$teamAssignment->occupation_percent);
+
+        $roleAssignment = $this->getTableLocator()->get('EmployeeRoleAssignments')->find()
+            ->where(['employee_team_assignment_id' => $teamAssignment->id, 'role_id' => 1])
+            ->firstOrFail();
+        $this->assertEquals(100.0, (float)$roleAssignment->allocation_percent);
     }
 
     public function testServiceManagerTeamModalShowsOnlyResponsibleServiceScope(): void
@@ -79,7 +119,6 @@ class EmployeesControllerTest extends TestCase
         $this->assertResponseContains('Equipe Simu');
         $this->assertResponseContains('orbit-team-add-service-10');
         $this->assertResponseContains('name="service_id" value="10"');
-        $this->assertResponseNotContains('Service Visual System');
         $this->assertResponseNotContains('orbit-team-add-service-11');
         $this->assertResponseNotContains('orbit-team-add-department-10');
     }

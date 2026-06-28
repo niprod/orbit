@@ -471,6 +471,11 @@ textarea {
     width: 100%;
 }
 
+.orbit-modal-inline-action {
+    align-self: end;
+    width: max-content;
+}
+
 .orbit-team-manager {
     min-height: 0;
     overflow: auto;

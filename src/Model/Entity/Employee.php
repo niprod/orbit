@@ -11,7 +11,7 @@ use Cake\ORM\Entity;
  * @property int $id
  * @property string $first_name
  * @property string $last_name
- * @property string $email
+ * @property string|null $email
  * @property \Cake\I18n\Date|null $start_date
  * @property \Cake\I18n\Date|null $end_date
  * @property \Cake\I18n\DateTime $created_at
