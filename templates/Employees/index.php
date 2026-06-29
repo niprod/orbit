@@ -22,7 +22,9 @@ $formatPercent = static function ($value): string {
         return '';
     }
 
-    return rtrim(rtrim(number_format((float)$value, 1, ',', ' '), '0'), ',');
+    $formatted = rtrim(rtrim(number_format((float)$value, 1, ',', ' '), '0'), ',');
+
+    return $formatted === '0' ? '' : $formatted;
 };
 
 $monthIsActive = static function ($item, string $monthKey): bool {
@@ -716,7 +718,6 @@ $modalReturnUrl = function (string $modalId): string {
                                     >
                                     <span class="orbit-cell-note" data-cell-diagnostic<?= $cellDiagnosticMessage === '' ? ' hidden' : '' ?>><?= h($cellDiagnosticMessage) ?></span>
                                 <?php else : ?>
-                                    <span class="orbit-muted-cell"><?= h(__('Hors période')) ?></span>
                                     <span class="orbit-cell-note" data-cell-diagnostic<?= $cellDiagnosticMessage === '' ? ' hidden' : '' ?>><?= h($cellDiagnosticMessage) ?></span>
                                 <?php endif; ?>
                             </td>
@@ -812,13 +813,20 @@ $modalReturnUrl = function (string $modalId): string {
     const parsePercent = (value) => {
         const normalized = String(value || '').trim().replace(/\s/g, '').replace(',', '.');
         if (normalized === '') {
-            return null;
+            return 0;
         }
 
         const parsed = Number(normalized);
         return Number.isFinite(parsed) ? parsed : Number.NaN;
     };
-    const formatPercent = (value) => formatter.format(Math.round(value * 10) / 10);
+    const formatPercent = (value) => {
+        const numeric = Number(value);
+        if (!Number.isFinite(numeric) || numeric === 0) {
+            return '';
+        }
+
+        return formatter.format(Math.round(numeric * 10) / 10);
+    };
 
     const setCellState = (input, state, message) => {
         const cell = input.closest('td');
@@ -943,7 +951,7 @@ $modalReturnUrl = function (string $modalId): string {
 
     const saveAllocation = async (input) => {
         const allocation = parsePercent(input.value);
-        if (allocation === null || Number.isNaN(allocation) || allocation < 0 || allocation > 100) {
+        if (Number.isNaN(allocation) || allocation < 0 || allocation > 100) {
             setCellState(input, 'error', 'Affectation 0-100 requise');
             return;
         }

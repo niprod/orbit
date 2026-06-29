@@ -72,6 +72,7 @@ class EmployeesControllerTest extends TestCase
         $this->assertResponseContains('update-role-allocation');
         $this->assertResponseNotContains('Occ. équipe');
         $this->assertResponseNotContains('Alloc. rôle');
+        $this->assertResponseNotContains('Hors période');
         $this->assertResponseContains('data-delete-role-url');
         $this->assertResponseContains('data-delete-team-url');
         $this->assertResponseContains('Ressources');
