@@ -3,6 +3,8 @@
  * @var \App\View\AppView $this
  * @var iterable<\App\Model\Entity\Employee> $employees
  * @var \App\Model\Entity\Employee $employee
+ * @var \App\Model\Entity\EmployeeTeamAssignment $employeeTeamAssignment
+ * @var \App\Model\Entity\EmployeeRoleAssignment $employeeRoleAssignment
  * @var \App\Model\Entity\Team $team
  * @var \App\Model\Entity\Role $role
  * @var array<int, string> $teamOptions
@@ -102,11 +104,11 @@ $modalReturnUrl = function (string $modalId): string {
 <div class="orbit-page-header">
     <div class="orbit-page-title">
         <h1><?= h(__('Ressources')) ?></h1>
-        <p><?= h(__('Autosave réel sur l’occupation des rôles. Les totaux affichent la charge mensuelle par ressource, équipe et rôle.')) ?></p>
+        <p><?= h(__('Affectations mensuelles par équipe et rôle.')) ?></p>
     </div>
     <div class="orbit-status-row">
         <span class="orbit-pill"><?= h(__('2026')) ?></span>
-        <span class="orbit-pill"><?= h(__('Occupation rôle éditable')) ?></span>
+        <span class="orbit-pill"><?= h(__('Affectations')) ?></span>
         <span class="orbit-pill"><?= h(__('Erreur serveur visible')) ?></span>
     </div>
 </div>
@@ -124,15 +126,7 @@ $modalReturnUrl = function (string $modalId): string {
         <div class="orbit-modal-body">
             <?= $this->Form->control('first_name', ['label' => __('Prénom')]) ?>
             <?= $this->Form->control('last_name', ['label' => __('Nom')]) ?>
-            <?= $this->Form->control('team_id', ['label' => __('Équipe'), 'options' => $teamOptions ?? [], 'empty' => __('Choisir une équipe')]) ?>
-            <?= $this->Form->control('role_id', ['label' => __('Rôle'), 'options' => $roleOptions ?? [], 'empty' => __('Choisir un rôle')]) ?>
-            <button class="button button-outline orbit-modal-inline-action" type="button" data-modal-open="orbit-role-add-modal"><?= h(__('Créer un rôle')) ?></button>
-            <?= $this->Form->control('assignment_start_month', ['label' => __('Mois de début'), 'value' => $firstMonth, 'placeholder' => __('AAAA-MM')]) ?>
-            <?= $this->Form->control('assignment_end_month', ['label' => __('Mois de fin'), 'placeholder' => __('AAAA-MM'), 'empty' => true]) ?>
-            <?= $this->Form->hidden('occupation_percent', ['value' => 100]) ?>
-            <?= $this->Form->control('allocation_percent', ['label' => __('Occupation rôle (%)'), 'type' => 'number', 'min' => 0, 'max' => 100, 'step' => 1, 'value' => 100]) ?>
-            <?= $this->Form->control('start_date', ['label' => __('Date d’arrivée'), 'empty' => true]) ?>
-            <?= $this->Form->control('end_date', ['label' => __('Date de départ'), 'empty' => true]) ?>
+            <?= $this->Form->control('start_date', ['label' => __('Date de début'), 'empty' => true]) ?>
         </div>
         <div class="orbit-modal-footer">
             <button class="button button-outline" type="button" data-modal-close><?= h(__('Annuler')) ?></button>
@@ -404,6 +398,77 @@ $modalReturnUrl = function (string $modalId): string {
     <?php endforeach; ?>
 <?php endif; ?>
 
+<div id="orbit-employee-archive-modal" class="orbit-modal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="orbit-employee-archive-modal-title">
+    <button class="orbit-modal-backdrop" type="button" data-modal-close aria-label="<?= h(__('Fermer')) ?>"></button>
+    <div class="orbit-modal-dialog">
+        <div class="orbit-modal-header">
+            <h2 id="orbit-employee-archive-modal-title"><?= h(__('Archiver un salarié')) ?></h2>
+            <button class="orbit-modal-close" type="button" data-modal-close aria-label="<?= h(__('Fermer')) ?>">x</button>
+        </div>
+        <?= $this->Form->create(null, ['url' => ['controller' => 'Employees', 'action' => 'archive', 0], 'id' => 'orbit-employee-archive-form', 'class' => 'orbit-modal-form']) ?>
+        <div class="orbit-modal-body orbit-modal-body-single">
+            <div class="orbit-form-context" data-employee-archive-name></div>
+            <?= $this->Form->control('archive_date', ['label' => __('Date d’archive'), 'type' => 'date', 'value' => date('Y-m-d')]) ?>
+        </div>
+        <div class="orbit-modal-footer">
+            <button class="button button-outline" type="button" data-modal-close><?= h(__('Annuler')) ?></button>
+            <?= $this->Form->button(__('Archiver'), ['class' => 'orbit-command orbit-command-primary']) ?>
+        </div>
+        <?= $this->Form->end() ?>
+    </div>
+</div>
+
+<?php foreach ($employees as $modalEmployee) : ?>
+    <?php
+    $modalEmployeeName = trim($modalEmployee->first_name . ' ' . $modalEmployee->last_name);
+    $modalEmployeeLabel = $modalEmployeeName !== '' ? $modalEmployeeName : __('Sans nom');
+    ?>
+    <div id="orbit-employee-team-add-<?= h((string)$modalEmployee->id) ?>" class="orbit-modal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="orbit-employee-team-add-<?= h((string)$modalEmployee->id) ?>-title">
+        <button class="orbit-modal-backdrop" type="button" data-modal-close aria-label="<?= h(__('Fermer')) ?>"></button>
+        <div class="orbit-modal-dialog">
+            <div class="orbit-modal-header">
+                <h2 id="orbit-employee-team-add-<?= h((string)$modalEmployee->id) ?>-title"><?= h(__('Ajouter à une équipe')) ?></h2>
+                <button class="orbit-modal-close" type="button" data-modal-close aria-label="<?= h(__('Fermer')) ?>">x</button>
+            </div>
+            <?= $this->Form->create($employeeTeamAssignment, ['url' => ['controller' => 'Employees', 'action' => 'addTeamAssignment'], 'class' => 'orbit-modal-form']) ?>
+            <?= $this->Form->hidden('employee_id', ['value' => $modalEmployee->id]) ?>
+            <div class="orbit-modal-body orbit-modal-body-single">
+                <div class="orbit-form-context"><?= h($modalEmployeeLabel) ?></div>
+                <?= $this->Form->control('team_id', ['label' => __('Équipe'), 'options' => $teamOptions ?? [], 'empty' => __('Choisir une équipe')]) ?>
+                <?= $this->Form->control('start_month', ['label' => __('Mois de début'), 'value' => $firstMonth, 'placeholder' => __('AAAA-MM')]) ?>
+            </div>
+            <div class="orbit-modal-footer">
+                <button class="button button-outline" type="button" data-modal-close><?= h(__('Annuler')) ?></button>
+                <?= $this->Form->button(__('Ajouter'), ['class' => 'orbit-command orbit-command-primary']) ?>
+            </div>
+            <?= $this->Form->end() ?>
+        </div>
+    </div>
+    <?php foreach (($modalEmployee->employee_team_assignments ?? []) as $assignmentModal) : ?>
+        <div id="orbit-employee-role-add-<?= h((string)$assignmentModal->id) ?>" class="orbit-modal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="orbit-employee-role-add-<?= h((string)$assignmentModal->id) ?>-title">
+            <button class="orbit-modal-backdrop" type="button" data-modal-close aria-label="<?= h(__('Fermer')) ?>"></button>
+            <div class="orbit-modal-dialog">
+                <div class="orbit-modal-header">
+                    <h2 id="orbit-employee-role-add-<?= h((string)$assignmentModal->id) ?>-title"><?= h(__('Ajouter un rôle')) ?></h2>
+                    <button class="orbit-modal-close" type="button" data-modal-close aria-label="<?= h(__('Fermer')) ?>">x</button>
+                </div>
+                <?= $this->Form->create($employeeRoleAssignment, ['url' => ['controller' => 'Employees', 'action' => 'addRoleAssignment'], 'class' => 'orbit-modal-form']) ?>
+                <?= $this->Form->hidden('employee_team_assignment_id', ['value' => $assignmentModal->id]) ?>
+                <div class="orbit-modal-body orbit-modal-body-single">
+                    <div class="orbit-form-context"><?= h($modalEmployeeLabel . ' - ' . ($assignmentModal->team->name ?? __('Équipe inconnue'))) ?></div>
+                    <?= $this->Form->control('role_id', ['label' => __('Rôle'), 'options' => $roleOptions ?? [], 'empty' => __('Choisir un rôle')]) ?>
+                    <?= $this->Form->control('start_month', ['label' => __('Mois de début'), 'value' => $firstMonth, 'placeholder' => __('AAAA-MM')]) ?>
+                </div>
+                <div class="orbit-modal-footer">
+                    <button class="button button-outline" type="button" data-modal-close><?= h(__('Annuler')) ?></button>
+                    <?= $this->Form->button(__('Ajouter'), ['class' => 'orbit-command orbit-command-primary']) ?>
+                </div>
+                <?= $this->Form->end() ?>
+            </div>
+        </div>
+    <?php endforeach; ?>
+<?php endforeach; ?>
+
 <div class="orbit-grid-shell">
     <table class="orbit-grid" data-orbit-employee-grid>
         <thead>
@@ -412,7 +477,7 @@ $modalReturnUrl = function (string $modalId): string {
                 <th class="orbit-sticky-col-2 orbit-col-team"><?= h(__('Équipe')) ?></th>
                 <th class="orbit-sticky-col-3 orbit-col-role"><?= h(__('Rôle')) ?></th>
                 <?php foreach ($months as $month) : ?>
-                    <th class="orbit-month-col"><?= h($month['label']) ?><span class="orbit-col-hint"><?= h(__('Occ. rôle %')) ?></span></th>
+                    <th class="orbit-month-col"><?= h($month['label']) ?></th>
                 <?php endforeach; ?>
                 <th><?= h(__('État')) ?></th>
             </tr>
@@ -433,7 +498,6 @@ $modalReturnUrl = function (string $modalId): string {
                             'roleAssignment' => null,
                             'isAction' => true,
                             'actionType' => 'role',
-                            'showOccupation' => true,
                         ];
                         continue;
                     }
@@ -446,7 +510,6 @@ $modalReturnUrl = function (string $modalId): string {
                             'roleAssignment' => $roleAssignment,
                             'isAction' => false,
                             'actionType' => null,
-                            'showOccupation' => $roleIndex === 0,
                         ];
                     }
 
@@ -457,7 +520,6 @@ $modalReturnUrl = function (string $modalId): string {
                         'roleAssignment' => null,
                         'isAction' => true,
                         'actionType' => 'role',
-                        'showOccupation' => false,
                     ];
                 }
 
@@ -468,7 +530,6 @@ $modalReturnUrl = function (string $modalId): string {
                     'roleAssignment' => null,
                     'isAction' => true,
                     'actionType' => 'team',
-                    'showOccupation' => false,
                 ];
 
                 $rowspan = count($rows);
@@ -480,8 +541,6 @@ $modalReturnUrl = function (string $modalId): string {
                     $roleAssignment = $row['roleAssignment'];
                     $assignment = $row['assignment'];
                     $isAction = $row['isAction'];
-                    $allocation = $roleAssignment !== null ? $roleAssignment->allocation_percent : null;
-                    $rowIsIncomplete = $roleAssignment !== null && (float)$allocation <= 0;
                     $teamName = (string)$row['team'];
                     $roleName = (string)$row['role'];
                     $rowDiagnosticMessages = [];
@@ -508,9 +567,6 @@ $modalReturnUrl = function (string $modalId): string {
                             <td class="orbit-sticky-col orbit-col-employee orbit-employee-cell" rowspan="<?= h((string)$rowspan) ?>" data-employee-select data-employee-id="<?= h((string)$employee->id) ?>" data-employee-name="<?= h($employeeLabel) ?>" tabindex="0">
                                 <span class="orbit-employee-name"><?= h($employeeLabel) ?></span>
                                 <span class="orbit-employee-meta"><?= h($employee->email) ?></span>
-                                <?php if ($employee->end_date !== null) : ?>
-                                    <span class="orbit-employee-meta"><?= h(__('Départ {0}', $employee->end_date)) ?></span>
-                                <?php endif; ?>
                                 <?php foreach (($employeeDiagnostics['employeeSummary'][(string)$employee->id] ?? []) as $summaryMessage) : ?>
                                     <span class="orbit-cell-note" data-employee-diagnostic-summary><?= h($summaryMessage) ?></span>
                                 <?php endforeach; ?>
@@ -518,19 +574,7 @@ $modalReturnUrl = function (string $modalId): string {
                         <?php endif; ?>
                         <td class="orbit-sticky-col-2 orbit-col-team">
                             <?php if ($row['actionType'] === 'team') : ?>
-                                <?= $this->Html->link(
-                                    __('+ ajouter à une équipe'),
-                                    [
-                                        'controller' => 'EmployeeTeamAssignments',
-                                        'action' => 'add',
-                                        '?' => [
-                                            'employee_id' => $employee->id,
-                                            'start_month' => $firstMonth,
-                                            'occupation_percent' => 100,
-                                        ],
-                                    ],
-                                    ['class' => 'orbit-action-link'],
-                                ) ?>
+                                <button class="orbit-action-link orbit-button-link" type="button" data-modal-open="orbit-employee-team-add-<?= h((string)$employee->id) ?>"><?= h(__('+ ajouter à une équipe')) ?></button>
                             <?php else : ?>
                                 <?= h($teamName) ?>
                                 <?php if ($canManageDepartment && $assignment !== null) : ?>
@@ -548,19 +592,7 @@ $modalReturnUrl = function (string $modalId): string {
                         </td>
                         <td class="orbit-sticky-col-3 orbit-col-role">
                             <?php if ($row['actionType'] === 'role' && $assignment !== null) : ?>
-                                <?= $this->Html->link(
-                                    __('+ ajouter un rôle'),
-                                    [
-                                        'controller' => 'EmployeeRoleAssignments',
-                                        'action' => 'add',
-                                        '?' => [
-                                            'employee_team_assignment_id' => $assignment->id,
-                                            'start_month' => $firstMonth,
-                                            'allocation_percent' => 100,
-                                        ],
-                                    ],
-                                    ['class' => 'orbit-action-link'],
-                                ) ?>
+                                <button class="orbit-action-link orbit-button-link" type="button" data-modal-open="orbit-employee-role-add-<?= h((string)$assignment->id) ?>"><?= h(__('+ ajouter un rôle')) ?></button>
                             <?php else : ?>
                                 <?= h($roleName) ?>
                                 <?php if ($canManageDepartment && $roleAssignment !== null && $assignment !== null) : ?>
@@ -587,7 +619,7 @@ $modalReturnUrl = function (string $modalId): string {
                             ]));
                             $cellDiagnosticMessage = implode(' ', array_unique($cellMessages));
                             $capacityValue = $activeAssignment && $activeRole
-                                ? (float)$allocation
+                                ? 1.0
                                 : null;
                             if ($capacityValue !== null) {
                                 $globalTotals[$month['key']] += $capacityValue;
@@ -595,7 +627,7 @@ $modalReturnUrl = function (string $modalId): string {
                                 $addToTotals($roleTotals, $roleName, $month['key'], $capacityValue);
                                 $addToTotals($teamRoleTotals, $teamRoleKey($teamName, $roleName), $month['key'], $capacityValue);
                             }
-                            $stateClass = ($rowIsIncomplete && $activeRole) || $cellDiagnosticMessage !== '' ? ' orbit-diagnostic-error' : '';
+                            $stateClass = $cellDiagnosticMessage !== '' ? ' orbit-diagnostic-error' : '';
                             ?>
                             <td
                                 class="orbit-month-col<?= h($stateClass) ?>"
@@ -609,22 +641,15 @@ $modalReturnUrl = function (string $modalId): string {
                                     &nbsp;
                                     <span class="orbit-cell-note" data-cell-diagnostic<?= $cellDiagnosticMessage === '' ? ' hidden' : '' ?>><?= h($cellDiagnosticMessage) ?></span>
                                 <?php elseif ($activeAssignment && $activeRole) : ?>
-                                    <input
-                                        class="orbit-cell-input"
-                                        type="text"
-                                        value="<?= h($formatPercent($allocation)) ?>"
-                                        aria-label="<?= h(__('Occupation rôle {0} {1} {2}', $employeeLabel, $roleName, $month['label'])) ?>"
-                                        data-allocation-input
-                                        data-update-url="<?= h($this->Url->build(['controller' => 'Employees', 'action' => 'updateRoleAllocation', $roleAssignment->id])) ?>"
+                                    <span
+                                        class="orbit-assignment-marker"
+                                        data-assignment-marker
                                         data-employee-id="<?= h((string)$employee->id) ?>"
-                                        data-employee-team-assignment-id="<?= h((string)$assignment->id) ?>"
-                                        data-role-assignment-id="<?= h((string)$roleAssignment->id) ?>"
                                         data-month="<?= h($month['key']) ?>"
-                                        data-capacity-percent="<?= h($formatPercent($capacityValue)) ?>"
                                         data-total-team="<?= h($teamName) ?>"
                                         data-total-role="<?= h($roleName) ?>"
                                         data-total-team-role="<?= h($teamRoleKey($teamName, $roleName)) ?>"
-                                    >
+                                    ><?= h(__('Affecté')) ?></span>
                                     <span class="orbit-cell-note" data-cell-diagnostic<?= $cellDiagnosticMessage === '' ? ' hidden' : '' ?>><?= h($cellDiagnosticMessage) ?></span>
                                 <?php else : ?>
                                     <span class="orbit-muted-cell"><?= h(__('Hors période')) ?></span>
@@ -635,12 +660,10 @@ $modalReturnUrl = function (string $modalId): string {
                         <td class="orbit-row-status">
                             <?php if ($isAction) : ?>
                                 <?= h(__('Action')) ?>
-                            <?php elseif ($rowIsIncomplete) : ?>
-                                <span class="orbit-pill orbit-pill-danger" data-row-status><?= h(__('Occupation à compléter')) ?></span>
                             <?php elseif ($rowDiagnosticMessages !== []) : ?>
                                 <span class="orbit-pill orbit-pill-danger" data-row-status><?= h($rowDiagnosticMessages[0]) ?></span>
                             <?php else : ?>
-                                <span class="orbit-pill" data-row-status><?= h(__('Synchronisé')) ?></span>
+                                <span class="orbit-pill" data-row-status><?= h(__('Affecté')) ?></span>
                             <?php endif; ?>
                         </td>
                     </tr>
@@ -653,7 +676,7 @@ $modalReturnUrl = function (string $modalId): string {
                 <?php foreach ($months as $month) : ?>
                     <td class="orbit-month-col" data-total-month="<?= h($month['key']) ?>"><?= h($formatPercent($globalTotals[$month['key']])) ?></td>
                 <?php endforeach; ?>
-                <td><?= h(__('Capacité %')) ?></td>
+                <td><?= h(__('Affectations')) ?></td>
             </tr>
             <?php foreach ($teamTotals as $teamName => $totals) : ?>
                 <tr class="orbit-total-row orbit-subtotal-row" data-total-row="team" data-total-key="<?= h($teamName) ?>">
@@ -663,7 +686,7 @@ $modalReturnUrl = function (string $modalId): string {
                     <?php foreach ($months as $month) : ?>
                         <td class="orbit-month-col" data-total-month="<?= h($month['key']) ?>"><?= h($formatPercent($totals[$month['key']])) ?></td>
                     <?php endforeach; ?>
-                    <td><?= h(__('Capacité %')) ?></td>
+                    <td><?= h(__('Affectations')) ?></td>
                 </tr>
             <?php endforeach; ?>
             <?php foreach ($roleTotals as $roleName => $totals) : ?>
@@ -674,7 +697,7 @@ $modalReturnUrl = function (string $modalId): string {
                     <?php foreach ($months as $month) : ?>
                         <td class="orbit-month-col" data-total-month="<?= h($month['key']) ?>"><?= h($formatPercent($totals[$month['key']])) ?></td>
                     <?php endforeach; ?>
-                    <td><?= h(__('Capacité %')) ?></td>
+                    <td><?= h(__('Affectations')) ?></td>
                 </tr>
             <?php endforeach; ?>
             <?php foreach ($teamRoleTotals as $teamRoleName => $totals) : ?>
@@ -686,7 +709,7 @@ $modalReturnUrl = function (string $modalId): string {
                     <?php foreach ($months as $month) : ?>
                         <td class="orbit-month-col" data-total-month="<?= h($month['key']) ?>"><?= h($formatPercent($totals[$month['key']])) ?></td>
                     <?php endforeach; ?>
-                    <td><?= h(__('Capacité %')) ?></td>
+                    <td><?= h(__('Affectations')) ?></td>
                 </tr>
             <?php endforeach; ?>
         </tbody>
@@ -712,231 +735,6 @@ $modalReturnUrl = function (string $modalId): string {
     }
 
     const csrfToken = document.querySelector('meta[name="csrfToken"]')?.getAttribute('content') || '';
-    const formatter = new Intl.NumberFormat('fr-FR', {
-        minimumFractionDigits: 0,
-        maximumFractionDigits: 1,
-    });
-
-    const parsePercent = (value) => {
-        const normalized = String(value || '').trim().replace(/\s/g, '').replace(',', '.');
-        if (normalized === '') {
-            return null;
-        }
-
-        const parsed = Number(normalized);
-        return Number.isFinite(parsed) ? parsed : Number.NaN;
-    };
-
-    const formatPercent = (value) => formatter.format(Math.round(value * 10) / 10);
-    const formatDiagnosticPercent = (value) => formatPercent(value);
-
-    const employeeOccupationMessage = (value) => `Occupation totale ${formatDiagnosticPercent(value)} %, maximum 100 %.`;
-
-    const setCellState = (input, state, message) => {
-        const cell = input.closest('td');
-        const row = input.closest('tr');
-        const status = row?.querySelector('[data-row-status]');
-        if (!cell) {
-            return;
-        }
-
-        cell.classList.remove('orbit-cell-error', 'orbit-cell-saving', 'orbit-cell-saved');
-        if (state) {
-            cell.classList.add(`orbit-cell-${state}`);
-        }
-        input.title = message || '';
-        if (status && message) {
-            status.textContent = message;
-            status.classList.toggle('orbit-pill-danger', state === 'error');
-        }
-    };
-
-    const collectAllocationDiagnostics = () => {
-        const employeeTotals = new Map();
-
-        grid.querySelectorAll('[data-allocation-input]').forEach((input) => {
-            const employeeId = input.dataset.employeeId || '';
-            const month = input.dataset.month || '';
-            const allocation = parsePercent(input.value);
-            if (!employeeId || !month || allocation === null || Number.isNaN(allocation)) {
-                return;
-            }
-
-            const key = `${employeeId}|${month}`;
-            employeeTotals.set(key, (employeeTotals.get(key) || 0) + allocation);
-        });
-
-        const employeeMonths = new Map();
-        employeeTotals.forEach((total, key) => {
-            if (total > 100.01) {
-                employeeMonths.set(key, employeeOccupationMessage(total));
-            }
-        });
-
-        return {employeeMonths};
-    };
-
-    const refreshEmployeeDiagnosticSummary = (diagnostics) => {
-        const messagesByEmployee = new Map();
-        const addMessage = (employeeId, message) => {
-            if (!messagesByEmployee.has(employeeId)) {
-                messagesByEmployee.set(employeeId, new Set());
-            }
-            messagesByEmployee.get(employeeId).add(message);
-        };
-
-        diagnostics.employeeMonths.forEach((message, key) => {
-            const [employeeId] = key.split('|');
-            addMessage(employeeId, message);
-        });
-
-        grid.querySelectorAll('[data-employee-select]').forEach((cell) => {
-            cell.querySelectorAll('[data-employee-diagnostic-summary]').forEach((node) => node.remove());
-            const messages = Array.from(messagesByEmployee.get(cell.dataset.employeeId || '') || []);
-            messages.forEach((message) => {
-                const summary = document.createElement('span');
-                summary.className = 'orbit-cell-note';
-                summary.dataset.employeeDiagnosticSummary = '';
-                summary.textContent = message;
-                cell.appendChild(summary);
-            });
-        });
-    };
-
-    const refreshAllocationDiagnostics = () => {
-        const diagnostics = collectAllocationDiagnostics();
-
-        grid.querySelectorAll('[data-diagnostic-cell]').forEach((cell) => {
-            const messages = [];
-            const employeeId = cell.dataset.employeeId || '';
-            const month = cell.dataset.month || '';
-            const employeeMessage = diagnostics.employeeMonths.get(`${employeeId}|${month}`);
-            if (employeeMessage) {
-                messages.push(employeeMessage);
-            }
-
-            const note = cell.querySelector('[data-cell-diagnostic]');
-            cell.classList.toggle('orbit-diagnostic-error', messages.length > 0);
-            if (note) {
-                note.textContent = messages.join(' ');
-                note.hidden = messages.length === 0;
-            }
-        });
-
-        grid.querySelectorAll('[data-employee-row]').forEach((row) => {
-            const status = row.querySelector('[data-row-status]');
-            if (!status) {
-                return;
-            }
-
-            const rowMessages = Array.from(row.querySelectorAll('[data-cell-diagnostic]'))
-                .filter((node) => !node.hidden && node.textContent.trim() !== '')
-                .map((node) => node.textContent.trim());
-            const zeroAllocation = Array.from(row.querySelectorAll('[data-allocation-input]'))
-                .some((input) => (parsePercent(input.value) || 0) <= 0);
-            const message = rowMessages[0] || (zeroAllocation ? 'Occupation à compléter' : 'Synchronisé');
-            status.textContent = message;
-            status.classList.toggle('orbit-pill-danger', message !== 'Synchronisé');
-        });
-
-        refreshEmployeeDiagnosticSummary(diagnostics);
-    };
-
-    const monthInSegment = (month, segment) => {
-        if (!month || !segment.start_month || month < segment.start_month) {
-            return false;
-        }
-
-        return !segment.end_month || month <= segment.end_month;
-    };
-
-    const updateRoleAssignmentUrl = (url, roleAssignmentId) => {
-        return String(url || '').replace(/\/update-role-allocation\/\d+/, `/update-role-allocation/${roleAssignmentId}`);
-    };
-
-    const updateSplitRoleCells = (sourceInput, fallbackAllocation, segments) => {
-        const originalRoleAssignmentId = sourceInput.dataset.roleAssignmentId;
-        const safeSegments = Array.isArray(segments) ? segments : [];
-        grid.querySelectorAll(`[data-role-assignment-id="${originalRoleAssignmentId}"]`).forEach((input) => {
-            const month = input.dataset.month || '';
-            const segment = safeSegments.find((candidate) => monthInSegment(month, candidate));
-            const allocation = segment ? Number(segment.allocation_percent) : fallbackAllocation;
-            const roleAssignmentId = segment ? segment.id : originalRoleAssignmentId;
-            input.value = formatPercent(allocation);
-            input.dataset.capacityPercent = String(allocation);
-            input.dataset.roleAssignmentId = String(roleAssignmentId);
-            input.dataset.updateUrl = updateRoleAssignmentUrl(input.dataset.updateUrl, roleAssignmentId);
-        });
-    };
-
-    const recalculateTotals = () => {
-        const totals = new Map();
-        const addTotal = (type, key, month, value) => {
-            const totalKey = `${type}|${key}|${month}`;
-            totals.set(totalKey, (totals.get(totalKey) || 0) + value);
-        };
-
-        grid.querySelectorAll('[data-allocation-input]').forEach((input) => {
-            const month = input.dataset.month || '';
-            const allocation = parsePercent(input.value);
-            if (!month || allocation === null || Number.isNaN(allocation)) {
-                return;
-            }
-
-            const capacity = allocation;
-            addTotal('global', '', month, capacity);
-            addTotal('team', input.dataset.totalTeam || '', month, capacity);
-            addTotal('role', input.dataset.totalRole || '', month, capacity);
-            addTotal('team-role', input.dataset.totalTeamRole || '', month, capacity);
-        });
-
-        grid.querySelectorAll('[data-total-row] [data-total-month]').forEach((cell) => {
-            const row = cell.closest('[data-total-row]');
-            const type = row?.dataset.totalRow || '';
-            const key = row?.dataset.totalKey || '';
-            const month = cell.dataset.totalMonth || '';
-            cell.textContent = formatPercent(totals.get(`${type}|${key}|${month}`) || 0);
-        });
-    };
-
-    const saveAllocation = async (input) => {
-        const allocation = parsePercent(input.value);
-        if (allocation === null || Number.isNaN(allocation) || allocation < 0 || allocation > 100) {
-            setCellState(input, 'error', 'Occupation rôle 0-100 requise');
-            return;
-        }
-
-        setCellState(input, 'saving', 'Enregistrement...');
-
-        try {
-            const response = await fetch(input.dataset.updateUrl, {
-                method: 'PATCH',
-                headers: {
-                    'Accept': 'application/json',
-                    'Content-Type': 'application/json',
-                    'X-CSRF-Token': csrfToken,
-                },
-                body: JSON.stringify({
-                    employee_id: input.dataset.employeeId,
-                    employee_team_assignment_id: input.dataset.employeeTeamAssignmentId,
-                    allocation_percent: allocation,
-                    month: input.dataset.month,
-                }),
-            });
-            const payload = await response.json();
-            if (!response.ok || !payload.success) {
-                throw new Error(payload.message || 'Erreur serveur');
-            }
-
-            updateSplitRoleCells(input, Number(payload.allocation_percent), payload.segments);
-            recalculateTotals();
-            setCellState(input, 'saved', payload.message || 'Enregistré');
-            refreshAllocationDiagnostics();
-        } catch (error) {
-            setCellState(input, 'error', error.message || 'Erreur serveur');
-        }
-    };
-
     const deleteAssignment = async (button, payload) => {
         const confirmation = button.dataset.confirmMessage || 'Supprimer cette ligne ?';
         if (!window.confirm(confirmation)) {
@@ -971,9 +769,6 @@ $modalReturnUrl = function (string $modalId): string {
         }
     };
 
-    grid.querySelectorAll('[data-allocation-input]').forEach((input) => {
-        input.addEventListener('change', () => saveAllocation(input));
-    });
     <?php if ($canManageDepartment) : ?>
         grid.querySelectorAll('[data-delete-role-assignment]').forEach((button) => {
             button.addEventListener('click', () => deleteAssignment(button, {
@@ -989,8 +784,6 @@ $modalReturnUrl = function (string $modalId): string {
             }));
         });
     <?php endif; ?>
-    refreshAllocationDiagnostics();
-
     const selectEmployee = (target) => {
         const employeeId = target.dataset.employeeId;
         const employeeName = target.dataset.employeeName || '';

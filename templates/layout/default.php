@@ -104,13 +104,7 @@ $currentRole = $orbitCurrentPermission !== null ? $orbitCurrentPermission->role 
                             <?php if ($controller === 'Employees' && $action === 'index') : ?>
                             <button class="orbit-command" type="button" data-modal-open="orbit-teams-modal"><span class="orbit-command-icon">E</span><span><?= h(__('Gérer les équipes')) ?></span></button>
                             <?php endif; ?>
-                            <button class="orbit-command orbit-command-secondary" type="button" data-employee-delete-button data-delete-url-template="<?= h($this->Url->build(['controller' => 'Employees', 'action' => 'delete', '__ID__'])) ?>" disabled><span class="orbit-command-icon">-</span><span><?= h(__('Supprimer')) ?></span></button>
-                            <?= $this->Form->create(null, [
-                                'url' => ['controller' => 'Employees', 'action' => 'delete', 0],
-                                'id' => 'orbit-employee-delete-form',
-                                'class' => 'orbit-hidden-form',
-                            ]) ?>
-                            <?= $this->Form->end() ?>
+                            <button class="orbit-command orbit-command-secondary" type="button" data-employee-archive-button data-archive-url-template="<?= h($this->Url->build(['controller' => 'Employees', 'action' => 'archive', '__ID__'])) ?>" disabled><span class="orbit-command-icon">A</span><span><?= h(__('Archiver')) ?></span></button>
                         </div>
                     <?php endif; ?>
                 <?php elseif ($activeTab === 'projects') : ?>
@@ -232,9 +226,10 @@ $currentRole = $orbitCurrentPermission !== null ? $orbitCurrentPermission->role 
         });
 
         <?php if ($activeTab === 'employees') : ?>
-            const deleteButton = document.querySelector('[data-employee-delete-button]');
-            const deleteForm = document.getElementById('orbit-employee-delete-form');
-            if (!deleteButton || !deleteForm) {
+            const archiveButton = document.querySelector('[data-employee-archive-button]');
+            const archiveForm = document.getElementById('orbit-employee-archive-form');
+            const archiveName = document.querySelector('[data-employee-archive-name]');
+            if (!archiveButton || !archiveForm) {
                 return;
             }
 
@@ -242,23 +237,22 @@ $currentRole = $orbitCurrentPermission !== null ? $orbitCurrentPermission->role 
 
             window.addEventListener('orbit:employee-selected', (event) => {
                 selectedEmployee = event.detail;
-                deleteButton.disabled = !selectedEmployee?.employeeId;
+                archiveButton.disabled = !selectedEmployee?.employeeId;
                 if (selectedEmployee?.employeeName) {
-                    deleteButton.setAttribute('title', `Supprimer ${selectedEmployee.employeeName}`);
+                    archiveButton.setAttribute('title', `Archiver ${selectedEmployee.employeeName}`);
                 }
             });
 
-            deleteButton.addEventListener('click', () => {
+            archiveButton.addEventListener('click', () => {
                 if (!selectedEmployee?.employeeId) {
                     return;
                 }
 
-                if (!window.confirm(`Supprimer ${selectedEmployee.employeeName} ?`)) {
-                    return;
+                archiveForm.action = archiveButton.dataset.archiveUrlTemplate.replace('__ID__', selectedEmployee.employeeId);
+                if (archiveName) {
+                    archiveName.textContent = selectedEmployee.employeeName || '';
                 }
-
-                deleteForm.action = deleteButton.dataset.deleteUrlTemplate.replace('__ID__', selectedEmployee.employeeId);
-                deleteForm.submit();
+                openModal('orbit-employee-archive-modal');
             });
         <?php endif; ?>
     })();

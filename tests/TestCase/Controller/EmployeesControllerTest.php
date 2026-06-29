@@ -36,20 +36,25 @@ class EmployeesControllerTest extends TestCase
         $this->getTableLocator()->get('Employees')->deleteAll([]);
     }
 
-    public function testIndexShowsAllocationDiagnostics(): void
+    public function testIndexShowsAssignmentModalsWithoutOccupationControls(): void
     {
         $this->createEmployeeAllocationScenario();
 
         $this->get('/employees');
 
         $this->assertResponseOk();
-        $this->assertResponseContains('Occupation totale 160 %, maximum 100 %.');
         $this->assertResponseContains('data-diagnostic-cell');
-        $this->assertResponseContains('orbit-diagnostic-error');
-        $this->assertResponseContains('Occupation rôle éditable');
-        $this->assertResponseContains('Occ. rôle %');
+        $this->assertResponseContains('Affectations');
+        $this->assertResponseContains('orbit-employee-team-add-10');
+        $this->assertResponseContains('orbit-employee-role-add-10');
+        $this->assertResponseContains('data-modal-open="orbit-employee-team-add-10"');
+        $this->assertResponseContains('data-modal-open="orbit-employee-role-add-10"');
+        $this->assertResponseContains('orbit-employee-archive-modal');
+        $this->assertResponseContains('data-employee-archive-button');
         $this->assertResponseNotContains('data-occupation-input');
+        $this->assertResponseNotContains('data-allocation-input');
         $this->assertResponseNotContains('Occ. équipe');
+        $this->assertResponseNotContains('Occ. rôle %');
         $this->assertResponseNotContains('Alloc. rôle');
         $this->assertResponseContains('data-delete-role-assignment');
         $this->assertResponseContains('data-delete-team-assignment');
@@ -60,11 +65,10 @@ class EmployeesControllerTest extends TestCase
         $this->assertResponseContains('data-modal-open="orbit-resource-modal"');
         $this->assertResponseContains('data-modal-close');
         $this->assertResponseContains('Créer la ressource');
-        $this->assertResponseContains('name="team_id"');
-        $this->assertResponseContains('name="role_id"');
         $this->assertResponseContains('Créer un rôle');
         $this->assertResponseContains('orbit-role-add-modal');
         $this->assertResponseNotContains('name="email"');
+        $this->assertResponseNotContains('name="end_date"');
         $this->assertResponseContains('Gérer les rôles');
         $this->assertResponseContains('orbit-roles-modal');
         $this->assertResponseContains('open_modal=orbit-resource-modal');
@@ -79,7 +83,7 @@ class EmployeesControllerTest extends TestCase
         $this->assertResponseNotContains('name="updated_at"');
     }
 
-    public function testAddEmployeeCanAssignTeamAndRoleWithoutEmail(): void
+    public function testAddEmployeeWithoutEmailDefaultsStartDate(): void
     {
         $this->enableCsrfToken();
 
@@ -87,10 +91,6 @@ class EmployeesControllerTest extends TestCase
             'first_name' => 'Grace',
             'last_name' => 'Hopper',
             'email' => '',
-            'team_id' => 1,
-            'role_id' => 1,
-            'assignment_start_month' => '2026-01',
-            'allocation_percent' => 100,
             'return_url' => '/employees',
         ]);
 
@@ -100,17 +100,8 @@ class EmployeesControllerTest extends TestCase
             ->where(['first_name' => 'Grace', 'last_name' => 'Hopper'])
             ->firstOrFail();
         $this->assertNull($employee->email);
-
-        $teamAssignment = $this->getTableLocator()->get('EmployeeTeamAssignments')->find()
-            ->where(['employee_id' => $employee->id, 'team_id' => 1])
-            ->firstOrFail();
-        $this->assertSame('2026-01', $teamAssignment->start_month);
-        $this->assertEquals(100.0, (float)$teamAssignment->occupation_percent);
-
-        $roleAssignment = $this->getTableLocator()->get('EmployeeRoleAssignments')->find()
-            ->where(['employee_team_assignment_id' => $teamAssignment->id, 'role_id' => 1])
-            ->firstOrFail();
-        $this->assertEquals(100.0, (float)$roleAssignment->allocation_percent);
+        $this->assertNotNull($employee->start_date);
+        $this->assertFalse($this->getTableLocator()->get('EmployeeTeamAssignments')->exists(['employee_id' => $employee->id]));
     }
 
     public function testServiceManagerDoesNotSeeDepartmentManagementActions(): void
@@ -154,17 +145,18 @@ class EmployeesControllerTest extends TestCase
         $this->session(['Orbit.currentUserId' => 20]);
 
         $this->enableCsrfToken();
-        $this->configRequest([
-            'headers' => ['Accept' => 'application/json'],
-        ]);
-        $this->patch('/employees/update-team-occupation/10', [
+        $this->post('/employees/add-team-assignment', [
             'employee_id' => 10,
-            'employee_team_assignment_id' => 10,
-            'occupation_percent' => 40,
-            'month' => '2026-01',
+            'team_id' => 10,
+            'start_month' => '2026-06',
         ]);
 
-        $this->assertResponseOk();
+        $this->assertRedirect('/employees');
+        $this->assertTrue($this->getTableLocator()->get('EmployeeTeamAssignments')->exists([
+            'employee_id' => 10,
+            'team_id' => 10,
+            'start_month' => '2026-06',
+        ]));
     }
 
     public function testServiceManagerCannotCreateTeamInResponsibleService(): void
@@ -183,76 +175,80 @@ class EmployeesControllerTest extends TestCase
         $this->assertFalse($this->getTableLocator()->get('Teams')->exists(['name' => 'Equipe service interdite']));
     }
 
-    public function testUpdateRoleAllocationReturnsRecalculatedDiagnostics(): void
+    public function testAddTeamAndRoleAssignmentsUseTechnicalDefaults(): void
     {
         $this->createEmployeeAllocationScenario();
 
         $this->enableCsrfToken();
-        $this->configRequest([
-            'headers' => ['Accept' => 'application/json'],
-        ]);
-        $this->patch('/employees/update-role-allocation/10', [
+        $this->post('/employees/add-team-assignment', [
             'employee_id' => 10,
-            'employee_team_assignment_id' => 10,
-            'allocation_percent' => 40,
-            'month' => '2026-01',
+            'team_id' => 1,
+            'start_month' => '2026-06',
         ]);
-
-        $this->assertResponseOk();
-        $payload = json_decode((string)$this->_response->getBody(), true);
-        $this->assertTrue($payload['success']);
-        $this->assertEquals(40.0, $payload['allocation_percent']);
-        $this->assertSame(
-            'Occupation totale 170 %, maximum 100 %.',
-            $payload['diagnostics']['employeeMonths']['10']['2026-01']['message']
-        );
-        $this->assertArrayNotHasKey('10', $payload['diagnostics']['assignmentMonths']);
-        $this->assertNotEmpty($payload['segments']);
-
-        $roleAssignments = $this->getTableLocator()->get('EmployeeRoleAssignments');
-        $currentMonthAssignment = $roleAssignments->get(10);
-        $this->assertSame('2026-01', $currentMonthAssignment->start_month);
-        $this->assertSame('2026-01', $currentMonthAssignment->end_month);
-        $this->assertEquals(40.0, (float)$currentMonthAssignment->allocation_percent);
-
-        $remainingPeriodAssignment = $roleAssignments->find()
-            ->where([
-                'employee_team_assignment_id' => 10,
-                'role_id' => 1,
-                'start_month' => '2026-02',
-                'end_month' => '2026-12',
-            ])
+        $this->assertRedirect('/employees');
+        $teamAssignment = $this->getTableLocator()->get('EmployeeTeamAssignments')->find()
+            ->where(['employee_id' => 10, 'start_month' => '2026-06'])
             ->firstOrFail();
-        $this->assertEquals(30.0, (float)$remainingPeriodAssignment->allocation_percent);
+        $this->assertEquals(100.0, (float)$teamAssignment->occupation_percent);
+
+        $this->post('/employees/add-role-assignment', [
+            'employee_team_assignment_id' => $teamAssignment->id,
+            'role_id' => 1,
+            'start_month' => '2026-06',
+        ]);
+        $this->assertRedirect('/employees');
+        $this->assertTrue($this->getTableLocator()->get('EmployeeRoleAssignments')->exists([
+            'employee_team_assignment_id' => $teamAssignment->id,
+            'role_id' => 1,
+            'start_month' => '2026-06',
+            'allocation_percent' => 100,
+        ]));
     }
 
-    public function testUpdateTeamOccupationReturnsRecalculatedDiagnostics(): void
+    public function testArchiveEmployeeTrimsFutureAssignments(): void
     {
         $this->createEmployeeAllocationScenario();
-
+        $now = '2026-06-27 10:00:00';
+        $this->getTableLocator()->get('EmployeeTeamAssignments')->insertQuery()
+            ->insert(['id', 'employee_id', 'team_id', 'start_month', 'end_month', 'occupation_percent', 'created_at', 'updated_at'])
+            ->values([
+                'id' => 20,
+                'employee_id' => 10,
+                'team_id' => 1,
+                'start_month' => '2026-08',
+                'end_month' => null,
+                'occupation_percent' => 100,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ])
+            ->execute();
+        $this->getTableLocator()->get('EmployeeRoleAssignments')->insertQuery()
+            ->insert(['id', 'employee_team_assignment_id', 'role_id', 'start_month', 'end_month', 'allocation_percent', 'created_at', 'updated_at'])
+            ->values([
+                'id' => 20,
+                'employee_team_assignment_id' => 20,
+                'role_id' => 1,
+                'start_month' => '2026-08',
+                'end_month' => null,
+                'allocation_percent' => 100,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ])
+            ->execute();
         $this->enableCsrfToken();
-        $this->configRequest([
-            'headers' => ['Accept' => 'application/json'],
-        ]);
-        $this->patch('/employees/update-team-occupation/10', [
-            'employee_id' => 10,
-            'employee_team_assignment_id' => 10,
-            'occupation_percent' => 40,
-            'month' => '2026-01',
-        ]);
 
-        $this->assertResponseOk();
-        $payload = json_decode((string)$this->_response->getBody(), true);
-        $this->assertTrue($payload['success']);
-        $this->assertEquals(40.0, $payload['occupation_percent']);
-        $this->assertSame(
-            'Occupation totale 160 %, maximum 100 %.',
-            $payload['diagnostics']['employeeMonths']['10']['2026-01']['message']
-        );
-        $this->assertArrayNotHasKey('10', $payload['diagnostics']['assignmentMonths']);
+        $this->post('/employees/archive/10', ['archive_date' => '2026-06-15']);
 
-        $assignment = $this->getTableLocator()->get('EmployeeTeamAssignments')->get(10);
-        $this->assertEquals(40.0, (float)$assignment->occupation_percent);
+        $this->assertRedirect('/employees');
+        $employee = $this->getTableLocator()->get('Employees')->get(10);
+        $this->assertSame('2026-06-15', $employee->end_date->format('Y-m-d'));
+        $this->assertFalse($this->getTableLocator()->get('EmployeeTeamAssignments')->exists(['id' => 20]));
+        $this->assertFalse($this->getTableLocator()->get('EmployeeRoleAssignments')->exists(['id' => 20]));
+
+        $trimmedTeam = $this->getTableLocator()->get('EmployeeTeamAssignments')->get(10);
+        $this->assertSame('2026-06', $trimmedTeam->end_month);
+        $trimmedRole = $this->getTableLocator()->get('EmployeeRoleAssignments')->get(10);
+        $this->assertSame('2026-06', $trimmedRole->end_month);
     }
 
     public function testDeleteRoleAssignmentStaysInEmployeeGridFlow(): void
