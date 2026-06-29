@@ -562,6 +562,12 @@ $modalReturnUrl = function (string $modalId): string {
                         data-employee-name="<?= h($employeeLabel) ?>"
                         data-employee-team-assignment-id="<?= h($assignment !== null ? (string)$assignment->id : '') ?>"
                         data-employee-team-name="<?= h($assignment !== null ? $teamName : '') ?>"
+                        data-delete-team-url="<?= h($canManageDepartment && $assignment !== null ? $this->Url->build(['controller' => 'Employees', 'action' => 'deleteTeamAssignment', $assignment->id]) : '') ?>"
+                        data-delete-team-message="<?= h($canManageDepartment && $assignment !== null ? __('Supprimer l’affectation équipe {0} de {1} ? Les rôles liés à cette affectation seront aussi supprimés.', $teamName, $employeeLabel) : '') ?>"
+                        data-role-assignment-id="<?= h($roleAssignment !== null ? (string)$roleAssignment->id : '') ?>"
+                        data-role-name="<?= h($roleAssignment !== null ? $roleName : '') ?>"
+                        data-delete-role-url="<?= h($canManageDepartment && $roleAssignment !== null ? $this->Url->build(['controller' => 'Employees', 'action' => 'deleteRoleAssignment', $roleAssignment->id]) : '') ?>"
+                        data-delete-role-message="<?= h($canManageDepartment && $roleAssignment !== null ? __('Supprimer le rôle {0} de {1} dans l’équipe {2} ?', $roleName, $employeeLabel, $teamName) : '') ?>"
                     >
                         <?php if ($index === 0) : ?>
                             <td class="orbit-sticky-col orbit-col-employee orbit-employee-cell" rowspan="<?= h((string)$rowspan) ?>" data-employee-select data-employee-id="<?= h((string)$employee->id) ?>" data-employee-name="<?= h($employeeLabel) ?>" tabindex="0">
@@ -574,32 +580,9 @@ $modalReturnUrl = function (string $modalId): string {
                         <?php endif; ?>
                         <td class="orbit-sticky-col-2 orbit-col-team">
                             <?= h($teamName) ?>
-                            <?php if ($canManageDepartment && $assignment !== null) : ?>
-                                <button
-                                    class="orbit-inline-danger"
-                                    type="button"
-                                    data-delete-team-assignment
-                                    data-delete-url="<?= h($this->Url->build(['controller' => 'Employees', 'action' => 'deleteTeamAssignment', $assignment->id])) ?>"
-                                    data-confirm-message="<?= h(__('Supprimer l’affectation équipe {0} de {1} ? Les rôles liés à cette affectation seront aussi supprimés.', $teamName, $employeeLabel)) ?>"
-                                    data-employee-id="<?= h((string)$employee->id) ?>"
-                                    data-employee-team-assignment-id="<?= h((string)$assignment->id) ?>"
-                                ><?= h(__('Supprimer l’équipe')) ?></button>
-                            <?php endif; ?>
                         </td>
                         <td class="orbit-sticky-col-3 orbit-col-role">
                             <?= h($roleName) ?>
-                            <?php if ($canManageDepartment && $roleAssignment !== null && $assignment !== null) : ?>
-                                <button
-                                    class="orbit-inline-danger"
-                                    type="button"
-                                    data-delete-role-assignment
-                                    data-delete-url="<?= h($this->Url->build(['controller' => 'Employees', 'action' => 'deleteRoleAssignment', $roleAssignment->id])) ?>"
-                                    data-confirm-message="<?= h(__('Supprimer le rôle {0} de {1} dans l’équipe {2} ?', $roleName, $employeeLabel, $teamName)) ?>"
-                                    data-employee-id="<?= h((string)$employee->id) ?>"
-                                    data-employee-team-assignment-id="<?= h((string)$assignment->id) ?>"
-                                    data-role-assignment-id="<?= h((string)$roleAssignment->id) ?>"
-                                ><?= h(__('Supprimer le rôle')) ?></button>
-                            <?php endif; ?>
                         </td>
                         <?php foreach ($months as $month) : ?>
                             <?php
@@ -726,61 +709,17 @@ $modalReturnUrl = function (string $modalId): string {
         return;
     }
 
-    const csrfToken = document.querySelector('meta[name="csrfToken"]')?.getAttribute('content') || '';
-    const deleteAssignment = async (button, payload) => {
-        const confirmation = button.dataset.confirmMessage || 'Supprimer cette ligne ?';
-        if (!window.confirm(confirmation)) {
-            return;
-        }
-
-        const originalText = button.textContent;
-        button.disabled = true;
-        button.textContent = 'Suppression...';
-
-        try {
-            const response = await fetch(button.dataset.deleteUrl, {
-                method: 'POST',
-                headers: {
-                    'Accept': 'application/json',
-                    'Content-Type': 'application/json',
-                    'X-CSRF-Token': csrfToken,
-                },
-                body: JSON.stringify(payload),
-            });
-            const data = await response.json();
-            if (!response.ok || !data.success) {
-                throw new Error(data.message || 'Suppression impossible');
-            }
-
-            window.alert(data.message || 'Suppression effectuée. La grille va être recalculée.');
-            window.location.reload();
-        } catch (error) {
-            button.disabled = false;
-            button.textContent = originalText;
-            window.alert(error.message || 'Suppression impossible');
-        }
-    };
-
-    <?php if ($canManageDepartment) : ?>
-        grid.querySelectorAll('[data-delete-role-assignment]').forEach((button) => {
-            button.addEventListener('click', () => deleteAssignment(button, {
-                employee_id: button.dataset.employeeId,
-                employee_team_assignment_id: button.dataset.employeeTeamAssignmentId,
-                role_assignment_id: button.dataset.roleAssignmentId,
-            }));
-        });
-        grid.querySelectorAll('[data-delete-team-assignment]').forEach((button) => {
-            button.addEventListener('click', () => deleteAssignment(button, {
-                employee_id: button.dataset.employeeId,
-                employee_team_assignment_id: button.dataset.employeeTeamAssignmentId,
-            }));
-        });
-    <?php endif; ?>
     const selectEmployee = (target) => {
         const employeeId = target.dataset.employeeId;
         const employeeName = target.dataset.employeeName || '';
         const employeeTeamAssignmentId = target.dataset.employeeTeamAssignmentId || '';
         const employeeTeamName = target.dataset.employeeTeamName || '';
+        const roleAssignmentId = target.dataset.roleAssignmentId || '';
+        const roleName = target.dataset.roleName || '';
+        const deleteTeamUrl = target.dataset.deleteTeamUrl || '';
+        const deleteTeamMessage = target.dataset.deleteTeamMessage || '';
+        const deleteRoleUrl = target.dataset.deleteRoleUrl || '';
+        const deleteRoleMessage = target.dataset.deleteRoleMessage || '';
         if (!employeeId) {
             return;
         }
@@ -790,7 +729,18 @@ $modalReturnUrl = function (string $modalId): string {
         });
 
         window.dispatchEvent(new CustomEvent('orbit:employee-selected', {
-            detail: {employeeId, employeeName, employeeTeamAssignmentId, employeeTeamName},
+            detail: {
+                employeeId,
+                employeeName,
+                employeeTeamAssignmentId,
+                employeeTeamName,
+                roleAssignmentId,
+                roleName,
+                deleteTeamUrl,
+                deleteTeamMessage,
+                deleteRoleUrl,
+                deleteRoleMessage,
+            },
         }));
     };
 

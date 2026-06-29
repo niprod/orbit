@@ -109,11 +109,13 @@ $currentRole = $orbitCurrentPermission !== null ? $orbitCurrentPermission->role 
                             <div class="orbit-command-group-label"><?= h(__('Responsable')) ?></div>
                         </div>
                     <?php endif; ?>
-                    <div class="orbit-command-group orbit-command-group-labeled" aria-label="<?= h(__('Ressource')) ?>">
+                    <div class="orbit-command-group orbit-command-group-labeled" aria-label="<?= h(__('Ressource sélectionnée')) ?>" data-selected-resource-group hidden>
                         <div class="orbit-command-set">
                             <button class="orbit-command" type="button" data-employee-add-role-button disabled><span class="orbit-command-icon">+</span><span><?= h(__('Ajouter un rôle')) ?></span></button>
                             <button class="orbit-command" type="button" data-employee-add-team-button disabled><span class="orbit-command-icon">+</span><span><?= h(__('Ajouter à une équipe')) ?></span></button>
                             <?php if (!empty($orbitCanManageDepartment)) : ?>
+                                <button class="orbit-command orbit-command-secondary" type="button" data-employee-delete-team-button disabled><span class="orbit-command-icon">-</span><span><?= h(__('Supprimer de l’équipe')) ?></span></button>
+                                <button class="orbit-command orbit-command-secondary" type="button" data-employee-delete-role-button disabled><span class="orbit-command-icon">-</span><span><?= h(__('Supprimer le rôle')) ?></span></button>
                                 <button class="orbit-command orbit-command-secondary" type="button" data-employee-archive-button data-archive-url-template="<?= h($this->Url->build(['controller' => 'Employees', 'action' => 'archive', '__ID__'])) ?>" disabled><span class="orbit-command-icon">A</span><span><?= h(__('Archiver')) ?></span></button>
                                 <button class="orbit-command orbit-command-danger" type="button" data-employee-delete-button data-delete-url-template="<?= h($this->Url->build(['controller' => 'Employees', 'action' => 'delete', '__ID__'])) ?>" disabled><span class="orbit-command-icon">x</span><span><?= h(__('Supprimer')) ?></span></button>
                                 <?= $this->Form->create(null, [
@@ -124,7 +126,7 @@ $currentRole = $orbitCurrentPermission !== null ? $orbitCurrentPermission->role 
                                 <?= $this->Form->end() ?>
                             <?php endif; ?>
                         </div>
-                        <div class="orbit-command-group-label"><?= h(__('Ressource')) ?></div>
+                        <div class="orbit-command-group-label"><?= h(__('Ressource sélectionnée')) ?></div>
                     </div>
                 <?php elseif ($activeTab === 'projects') : ?>
                     <div class="orbit-command-group">
@@ -245,23 +247,36 @@ $currentRole = $orbitCurrentPermission !== null ? $orbitCurrentPermission->role 
         });
 
         <?php if ($activeTab === 'employees') : ?>
+            const selectedResourceGroup = document.querySelector('[data-selected-resource-group]');
             const addTeamButton = document.querySelector('[data-employee-add-team-button]');
             const addRoleButton = document.querySelector('[data-employee-add-role-button]');
+            const deleteTeamButton = document.querySelector('[data-employee-delete-team-button]');
+            const deleteRoleButton = document.querySelector('[data-employee-delete-role-button]');
             const archiveButton = document.querySelector('[data-employee-archive-button]');
             const archiveForm = document.getElementById('orbit-employee-archive-form');
             const archiveName = document.querySelector('[data-employee-archive-name]');
             const deleteButton = document.querySelector('[data-employee-delete-button]');
             const deleteForm = document.getElementById('orbit-employee-delete-form');
+            const csrfToken = document.querySelector('meta[name="csrfToken"]')?.getAttribute('content') || '';
 
             let selectedEmployee = null;
 
             window.addEventListener('orbit:employee-selected', (event) => {
                 selectedEmployee = event.detail;
+                if (selectedResourceGroup) {
+                    selectedResourceGroup.hidden = !selectedEmployee?.employeeId;
+                }
                 if (addTeamButton) {
                     addTeamButton.disabled = !selectedEmployee?.employeeId;
                 }
                 if (addRoleButton) {
                     addRoleButton.disabled = !selectedEmployee?.employeeTeamAssignmentId;
+                }
+                if (deleteTeamButton) {
+                    deleteTeamButton.disabled = !selectedEmployee?.deleteTeamUrl;
+                }
+                if (deleteRoleButton) {
+                    deleteRoleButton.disabled = !selectedEmployee?.deleteRoleUrl;
                 }
                 if (archiveButton) {
                     archiveButton.disabled = !selectedEmployee?.employeeId;
@@ -276,10 +291,42 @@ $currentRole = $orbitCurrentPermission !== null ? $orbitCurrentPermission->role 
                     } else {
                         addRoleButton?.setAttribute('title', 'Sélectionnez une ligne d’équipe pour ajouter un rôle');
                     }
+                    if (selectedEmployee.employeeTeamName) {
+                        deleteTeamButton?.setAttribute('title', `Supprimer ${selectedEmployee.employeeName} de ${selectedEmployee.employeeTeamName}`);
+                    }
+                    if (selectedEmployee.roleName) {
+                        deleteRoleButton?.setAttribute('title', `Supprimer le rôle ${selectedEmployee.roleName} de ${selectedEmployee.employeeName}`);
+                    }
                     archiveButton?.setAttribute('title', `Archiver ${selectedEmployee.employeeName}`);
                     deleteButton?.setAttribute('title', `Supprimer ${selectedEmployee.employeeName}`);
                 }
             });
+
+            const deleteSelectedAssignment = async (url, message, payload) => {
+                if (!url) {
+                    return;
+                }
+                if (!window.confirm(message || 'Supprimer cette affectation ?')) {
+                    return;
+                }
+
+                const response = await fetch(url, {
+                    method: 'POST',
+                    headers: {
+                        'Accept': 'application/json',
+                        'Content-Type': 'application/json',
+                        'X-CSRF-Token': csrfToken,
+                    },
+                    body: JSON.stringify(payload),
+                });
+                const data = await response.json();
+                if (!response.ok || !data.success) {
+                    window.alert(data.message || 'Suppression impossible');
+                    return;
+                }
+
+                window.location.reload();
+            };
 
             addTeamButton?.addEventListener('click', () => {
                 if (!selectedEmployee?.employeeId) {
@@ -295,6 +342,29 @@ $currentRole = $orbitCurrentPermission !== null ? $orbitCurrentPermission->role 
                 }
 
                 openModal(`orbit-employee-role-add-${selectedEmployee.employeeTeamAssignmentId}`);
+            });
+
+            deleteTeamButton?.addEventListener('click', () => {
+                if (!selectedEmployee?.employeeTeamAssignmentId) {
+                    return;
+                }
+
+                deleteSelectedAssignment(selectedEmployee.deleteTeamUrl, selectedEmployee.deleteTeamMessage, {
+                    employee_id: selectedEmployee.employeeId,
+                    employee_team_assignment_id: selectedEmployee.employeeTeamAssignmentId,
+                });
+            });
+
+            deleteRoleButton?.addEventListener('click', () => {
+                if (!selectedEmployee?.employeeTeamAssignmentId || !selectedEmployee?.roleAssignmentId) {
+                    return;
+                }
+
+                deleteSelectedAssignment(selectedEmployee.deleteRoleUrl, selectedEmployee.deleteRoleMessage, {
+                    employee_id: selectedEmployee.employeeId,
+                    employee_team_assignment_id: selectedEmployee.employeeTeamAssignmentId,
+                    role_assignment_id: selectedEmployee.roleAssignmentId,
+                });
             });
 
             archiveButton?.addEventListener('click', () => {

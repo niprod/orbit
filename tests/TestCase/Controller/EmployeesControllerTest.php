@@ -53,8 +53,13 @@ class EmployeesControllerTest extends TestCase
         $this->assertResponseContains('data-employee-archive-button');
         $this->assertResponseContains('data-employee-delete-button');
         $this->assertResponseContains('Responsable');
-        $this->assertResponseContains('Ressource');
+        $this->assertResponseContains('Ressource sélectionnée');
+        $this->assertResponseContains('data-selected-resource-group hidden');
         $this->assertResponseContains('Ajouter à une équipe');
+        $this->assertResponseContains('data-employee-delete-team-button');
+        $this->assertResponseContains('data-employee-delete-role-button');
+        $this->assertResponseContains('Supprimer de l’équipe');
+        $this->assertResponseContains('Supprimer le rôle');
         $this->assertResponseNotContains('+ ajouter à une équipe');
         $this->assertResponseNotContains('+ ajouter un rôle');
         $this->assertResponseNotContains('data-occupation-input');
@@ -62,10 +67,8 @@ class EmployeesControllerTest extends TestCase
         $this->assertResponseNotContains('Occ. équipe');
         $this->assertResponseNotContains('Occ. rôle %');
         $this->assertResponseNotContains('Alloc. rôle');
-        $this->assertResponseContains('data-delete-role-assignment');
-        $this->assertResponseContains('data-delete-team-assignment');
-        $this->assertResponseContains('Supprimer le rôle');
-        $this->assertResponseContains('Supprimer l’équipe');
+        $this->assertResponseContains('data-delete-role-url');
+        $this->assertResponseContains('data-delete-team-url');
         $this->assertResponseContains('Ressources');
         $this->assertResponseContains('orbit-resource-modal');
         $this->assertResponseContains('data-modal-open="orbit-resource-modal"');
