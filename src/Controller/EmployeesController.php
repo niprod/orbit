@@ -29,13 +29,11 @@ class EmployeesController extends AppController
             ->orderBy(['Employees.last_name' => 'ASC', 'Employees.first_name' => 'ASC']);
         $employees = $this->paginate($query);
 
-        $months = [];
-        for ($month = 1; $month <= 12; $month++) {
-            $months[] = [
-                'key' => sprintf('2026-%02d', $month),
-                'label' => sprintf('%d-26', $month),
-            ];
-        }
+        $currentMonth = new \DateTimeImmutable('first day of this month');
+        $gridYearsBefore = max(1, (int)$this->request->getQuery('grid_years_before', 1));
+        $gridYearsAfter = max(2, (int)$this->request->getQuery('grid_years_after', 2));
+        $months = $this->buildGridMonths($currentMonth, $gridYearsBefore, $gridYearsAfter);
+        $currentMonthKey = $currentMonth->format('Y-m');
         $employeeDiagnostics = $this->buildEmployeeDiagnostics($employees, $months);
         $employee = $this->Employees->newEmptyEntity();
         $team = $this->fetchTable('Teams')->newEmptyEntity();
@@ -52,6 +50,9 @@ class EmployeesController extends AppController
         $this->set(compact(
             'employees',
             'months',
+            'currentMonthKey',
+            'gridYearsBefore',
+            'gridYearsAfter',
             'employeeDiagnostics',
             'employee',
             'team',
@@ -180,37 +181,90 @@ class EmployeesController extends AppController
         $employeeId = isset($data['employee_id']) ? (int)$data['employee_id'] : null;
         $teamAssignmentId = isset($data['employee_team_assignment_id']) ? (int)$data['employee_team_assignment_id'] : null;
         $roleAssignmentId = isset($data['role_assignment_id']) ? (int)$data['role_assignment_id'] : null;
-
-        if ((int)$id !== $roleAssignmentId) {
-            return $this->jsonResponse([
-                'success' => false,
-                'message' => __('La ligne demandée ne correspond pas au rôle salarié.'),
-            ], 409);
-        }
+        $roleId = isset($data['role_id']) ? (int)$data['role_id'] : null;
 
         $roleAssignments = $this->fetchTable('EmployeeRoleAssignments');
-        try {
-            $roleAssignment = $roleAssignments->get($id, contain: ['EmployeeTeamAssignments']);
-        } catch (RecordNotFoundException $exception) {
-            return $this->jsonResponse([
-                'success' => false,
-                'message' => __('Rôle salarié introuvable.'),
-            ], 404);
+        if ($roleId !== null && $roleId > 0) {
+            $matchingRoleAssignment = $roleAssignments->find()
+                ->contain(['EmployeeTeamAssignments'])
+                ->where([
+                    'employee_team_assignment_id' => $teamAssignmentId,
+                    'role_id' => $roleId,
+                ])
+                ->first();
+            if ($matchingRoleAssignment === null) {
+                return $this->jsonResponse([
+                    'success' => false,
+                    'message' => __('Rôle salarié introuvable.'),
+                ], 404);
+            }
+
+            $teamAssignment = $matchingRoleAssignment->employee_team_assignment;
+            if (
+                $teamAssignment === null
+                || (int)$teamAssignment->employee_id !== $employeeId
+            ) {
+                return $this->jsonResponse([
+                    'success' => false,
+                    'message' => __('La ligne demandée ne correspond pas à ce salarié et cette équipe.'),
+                ], 409);
+            }
+
+            if ($roleAssignmentId !== null && $roleAssignmentId > 0 && (int)$matchingRoleAssignment->id !== $roleAssignmentId) {
+                $validatedRoleAssignment = $roleAssignments->find()
+                    ->where([
+                        'id' => $roleAssignmentId,
+                        'employee_team_assignment_id' => $teamAssignmentId,
+                        'role_id' => $roleId,
+                    ])
+                    ->first();
+                if ($validatedRoleAssignment === null) {
+                    return $this->jsonResponse([
+                        'success' => false,
+                        'message' => __('La ligne demandée ne correspond pas au rôle salarié.'),
+                    ], 409);
+                }
+            }
+
+            $deleted = $roleAssignments->getConnection()->transactional(function () use ($roleAssignments, $teamAssignmentId, $roleId): bool {
+                return (bool)$roleAssignments->deleteAll([
+                    'employee_team_assignment_id' => $teamAssignmentId,
+                    'role_id' => $roleId,
+                ]);
+            });
+        } else {
+            if ((int)$id !== $roleAssignmentId) {
+                return $this->jsonResponse([
+                    'success' => false,
+                    'message' => __('La ligne demandée ne correspond pas au rôle salarié.'),
+                ], 409);
+            }
+
+            try {
+                $roleAssignment = $roleAssignments->get($id, contain: ['EmployeeTeamAssignments']);
+            } catch (RecordNotFoundException $exception) {
+                return $this->jsonResponse([
+                    'success' => false,
+                    'message' => __('Rôle salarié introuvable.'),
+                ], 404);
+            }
+
+            $teamAssignment = $roleAssignment->employee_team_assignment;
+            if (
+                $teamAssignment === null
+                || (int)$roleAssignment->employee_team_assignment_id !== $teamAssignmentId
+                || (int)$teamAssignment->employee_id !== $employeeId
+            ) {
+                return $this->jsonResponse([
+                    'success' => false,
+                    'message' => __('La ligne demandée ne correspond pas à ce salarié et cette équipe.'),
+                ], 409);
+            }
+
+            $deleted = (bool)$roleAssignments->delete($roleAssignment);
         }
 
-        $teamAssignment = $roleAssignment->employee_team_assignment;
-        if (
-            $teamAssignment === null
-            || (int)$roleAssignment->employee_team_assignment_id !== $teamAssignmentId
-            || (int)$teamAssignment->employee_id !== $employeeId
-        ) {
-            return $this->jsonResponse([
-                'success' => false,
-                'message' => __('La ligne demandée ne correspond pas à ce salarié et cette équipe.'),
-            ], 409);
-        }
-
-        if (!$roleAssignments->delete($roleAssignment)) {
+        if (!$deleted) {
             return $this->jsonResponse([
                 'success' => false,
                 'message' => __('Le rôle salarié n’a pas pu être supprimé.'),
@@ -633,6 +687,53 @@ class EmployeesController extends AppController
         }
 
         return $date->modify(($offset >= 0 ? '+' : '') . $offset . ' month')->format('Y-m');
+    }
+
+    /**
+     * Build the grid month window around the current month.
+     *
+     * @param \DateTimeImmutable $currentMonth Current month anchor.
+     * @param int $yearsBefore Years to include before the current year.
+     * @param int $yearsAfter Years to include after the current year.
+     * @return array<int, array{key:string,label:string,shortLabel:string,year:string}>
+     */
+    private function buildGridMonths(\DateTimeImmutable $currentMonth, int $yearsBefore, int $yearsAfter): array
+    {
+        $monthLabels = [
+            1 => __('janv.'),
+            2 => __('févr.'),
+            3 => __('mars'),
+            4 => __('avr.'),
+            5 => __('mai'),
+            6 => __('juin'),
+            7 => __('juil.'),
+            8 => __('août'),
+            9 => __('sept.'),
+            10 => __('oct.'),
+            11 => __('nov.'),
+            12 => __('déc.'),
+        ];
+
+        $startYear = (int)$currentMonth->format('Y') - $yearsBefore;
+        $endYear = (int)$currentMonth->format('Y') + $yearsAfter;
+        $cursor = new \DateTimeImmutable(sprintf('%04d-01-01', $startYear));
+        $end = new \DateTimeImmutable(sprintf('%04d-12-01', $endYear));
+        $months = [];
+
+        while ($cursor <= $end) {
+            $monthNumber = (int)$cursor->format('n');
+            $year = $cursor->format('Y');
+            $shortLabel = $monthLabels[$monthNumber] ?? $cursor->format('m');
+            $months[] = [
+                'key' => $cursor->format('Y-m'),
+                'label' => $shortLabel . ' ' . $year,
+                'shortLabel' => $shortLabel,
+                'year' => $year,
+            ];
+            $cursor = $cursor->modify('+1 month');
+        }
+
+        return $months;
     }
 
     private function employeeCanBeAssignedInMonth(object $employee, string $monthKey): bool

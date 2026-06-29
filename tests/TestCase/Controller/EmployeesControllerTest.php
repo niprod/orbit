@@ -45,6 +45,11 @@ class EmployeesControllerTest extends TestCase
         $this->assertResponseOk();
         $this->assertResponseContains('data-diagnostic-cell');
         $this->assertResponseContains('Affectations');
+        $this->assertResponseContains('data-grid-shell');
+        $this->assertResponseContains('data-grid-current-month');
+        $this->assertResponseContains('Année précédente');
+        $this->assertResponseContains('Année suivante');
+        $this->assertResponseContains('data-month-column="' . date('Y-m') . '"');
         $this->assertResponseContains('orbit-employee-team-add-10');
         $this->assertResponseContains('orbit-employee-role-add-10');
         $this->assertResponseContains('data-employee-add-team-button');
@@ -327,6 +332,44 @@ class EmployeesControllerTest extends TestCase
         $roleAssignments = $this->getTableLocator()->get('EmployeeRoleAssignments');
         $this->assertFalse($roleAssignments->exists(['id' => 10]));
         $this->assertTrue($roleAssignments->exists(['id' => 11]));
+    }
+
+    public function testDeleteGroupedRoleAssignmentRemovesAllSegmentsForRole(): void
+    {
+        $this->createEmployeeAllocationScenario();
+
+        $this->enableCsrfToken();
+        $this->configRequest([
+            'headers' => ['Accept' => 'application/json'],
+        ]);
+        $this->patch('/employees/update-role-allocation/10', [
+            'employee_id' => 10,
+            'employee_team_assignment_id' => 10,
+            'allocation_percent' => 40,
+            'month' => '2026-02',
+        ]);
+
+        $this->post('/employees/delete-role-assignment/10', [
+            'employee_id' => 10,
+            'employee_team_assignment_id' => 10,
+            'role_assignment_id' => 10,
+            'role_id' => 1,
+        ]);
+
+        $this->assertResponseOk();
+        $payload = json_decode((string)$this->_response->getBody(), true);
+        $this->assertTrue($payload['success']);
+        $this->assertTrue($payload['reload']);
+
+        $roleAssignments = $this->getTableLocator()->get('EmployeeRoleAssignments');
+        $this->assertFalse($roleAssignments->exists([
+            'employee_team_assignment_id' => 10,
+            'role_id' => 1,
+        ]));
+        $this->assertTrue($roleAssignments->exists([
+            'employee_team_assignment_id' => 10,
+            'role_id' => 2,
+        ]));
     }
 
     public function testDeleteRoleAssignmentRejectsMismatchedEmployee(): void

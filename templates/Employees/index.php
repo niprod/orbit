@@ -57,7 +57,8 @@ $teamRoleKey = static function (string $teamName, string $roleName): string {
     return rawurlencode($teamName) . '|' . rawurlencode($roleName);
 };
 
-$firstMonth = $months[0]['key'] ?? '2026-01';
+$currentMonthKey = $currentMonthKey ?? (date('Y-m'));
+$firstMonth = $currentMonthKey;
 $employeeDiagnostics = $employeeDiagnostics ?? [
     'employeeMonths' => [],
     'assignmentMonths' => [],
@@ -93,6 +94,28 @@ foreach ($manageableRoleHierarchy ?? [] as $departmentBucket) {
         $allManagedRoles[(int)$managedRole->id] = $managedRole;
     }
 }
+$monthGroups = [];
+foreach ($months as $month) {
+    $monthGroups[$month['year']]['months'][] = $month;
+}
+$gridYearsBefore = $gridYearsBefore ?? 1;
+$gridYearsAfter = $gridYearsAfter ?? 2;
+$gridShellBeforeUrl = $this->Url->build([
+    'controller' => 'Employees',
+    'action' => 'index',
+    '?' => [
+        'grid_years_before' => $gridYearsBefore + 1,
+        'grid_years_after' => $gridYearsAfter,
+    ],
+]);
+$gridShellAfterUrl = $this->Url->build([
+    'controller' => 'Employees',
+    'action' => 'index',
+    '?' => [
+        'grid_years_before' => $gridYearsBefore,
+        'grid_years_after' => $gridYearsAfter + 1,
+    ],
+]);
 $modalReturnUrl = function (string $modalId): string {
     return $this->Url->build([
         'controller' => 'Employees',
@@ -469,17 +492,34 @@ $modalReturnUrl = function (string $modalId): string {
     <?php endforeach; ?>
 <?php endforeach; ?>
 
-<div class="orbit-grid-shell">
+<div class="orbit-grid-shell" data-grid-shell data-grid-current-month="<?= h($currentMonthKey) ?>" data-grid-years-before="<?= h((string)$gridYearsBefore) ?>" data-grid-years-after="<?= h((string)$gridYearsAfter) ?>" data-grid-prev-url="<?= h($gridShellBeforeUrl) ?>" data-grid-next-url="<?= h($gridShellAfterUrl) ?>">
+    <div class="orbit-grid-edge orbit-grid-edge-prev" data-grid-edge-prev hidden>
+        <button class="orbit-command orbit-command-secondary orbit-grid-edge-button" type="button" data-grid-shift="previous">
+            <span class="orbit-command-icon">←</span>
+            <span><?= h(__('Année précédente')) ?></span>
+        </button>
+    </div>
+    <div class="orbit-grid-edge orbit-grid-edge-next" data-grid-edge-next hidden>
+        <button class="orbit-command orbit-command-secondary orbit-grid-edge-button" type="button" data-grid-shift="next">
+            <span class="orbit-command-icon">→</span>
+            <span><?= h(__('Année suivante')) ?></span>
+        </button>
+    </div>
     <table class="orbit-grid" data-orbit-employee-grid>
         <thead>
             <tr>
-                <th class="orbit-sticky-col orbit-col-employee"><?= h(__('Nom de la ressource')) ?></th>
-                <th class="orbit-sticky-col-2 orbit-col-team"><?= h(__('Équipe')) ?></th>
-                <th class="orbit-sticky-col-3 orbit-col-role"><?= h(__('Rôle')) ?></th>
-                <?php foreach ($months as $month) : ?>
-                    <th class="orbit-month-col"><?= h($month['label']) ?></th>
+                <th class="orbit-sticky-col orbit-col-employee" rowspan="2"><?= h(__('Nom de la ressource')) ?></th>
+                <th class="orbit-sticky-col-2 orbit-col-team" rowspan="2"><?= h(__('Équipe')) ?></th>
+                <th class="orbit-sticky-col-3 orbit-col-role" rowspan="2"><?= h(__('Rôle')) ?></th>
+                <?php foreach ($monthGroups as $year => $yearGroup) : ?>
+                    <th class="orbit-year-col" colspan="<?= h((string)count($yearGroup['months'])) ?>"><?= h($year) ?></th>
                 <?php endforeach; ?>
-                <th><?= h(__('État')) ?></th>
+                <th rowspan="2"><?= h(__('État')) ?></th>
+            </tr>
+            <tr>
+                <?php foreach ($months as $month) : ?>
+                    <th class="orbit-month-col orbit-month-header-cell" data-month-column="<?= h($month['key']) ?>"><?= h($month['shortLabel']) ?></th>
+                <?php endforeach; ?>
             </tr>
         </thead>
         <tbody>
@@ -490,24 +530,48 @@ $modalReturnUrl = function (string $modalId): string {
                 foreach ($assignments as $assignment) {
                     $teamName = $assignment->team->name ?? __('Équipe inconnue');
                     $roleAssignments = $assignment->employee_role_assignments ?? [];
-                    if ($roleAssignments === []) {
+                    $groupedRoleAssignments = [];
+                    foreach ($roleAssignments as $roleAssignment) {
+                        $roleId = (int)$roleAssignment->role_id;
+                        if (!isset($groupedRoleAssignments[$roleId])) {
+                            $groupedRoleAssignments[$roleId] = [
+                                'team' => $teamName,
+                                'roleId' => $roleId,
+                                'role' => $roleAssignment->role->name ?? __('Rôle inconnu'),
+                                'assignment' => $assignment,
+                                'roleAssignments' => [],
+                            ];
+                        }
+                        $groupedRoleAssignments[$roleId]['roleAssignments'][] = $roleAssignment;
+                    }
+
+                    foreach ($groupedRoleAssignments as &$group) {
+                        usort($group['roleAssignments'], static function ($left, $right): int {
+                            return [$left->start_month, $left->end_month ?? '', $left->id] <=> [$right->start_month, $right->end_month ?? '', $right->id];
+                        });
+                        $group['primaryRoleAssignment'] = $group['roleAssignments'][0] ?? null;
+                    }
+                    unset($group);
+                    uasort($groupedRoleAssignments, static function (array $left, array $right): int {
+                        return strcmp($left['role'], $right['role']);
+                    });
+
+                    if ($groupedRoleAssignments === []) {
                         $rows[] = [
                             'team' => $teamName,
                             'role' => '',
+                            'roleId' => null,
                             'assignment' => $assignment,
-                            'roleAssignment' => null,
+                            'roleAssignments' => [],
+                            'primaryRoleAssignment' => null,
                             'isAction' => false,
                             'actionType' => null,
                         ];
                         continue;
                     }
 
-                    foreach ($roleAssignments as $roleIndex => $roleAssignment) {
-                        $rows[] = [
-                            'team' => $teamName,
-                            'role' => $roleAssignment->role->name ?? __('Rôle inconnu'),
-                            'assignment' => $assignment,
-                            'roleAssignment' => $roleAssignment,
+                    foreach ($groupedRoleAssignments as $group) {
+                        $rows[] = $group + [
                             'isAction' => false,
                             'actionType' => null,
                         ];
@@ -518,8 +582,10 @@ $modalReturnUrl = function (string $modalId): string {
                     $rows[] = [
                         'team' => '',
                         'role' => '',
+                        'roleId' => null,
                         'assignment' => null,
-                        'roleAssignment' => null,
+                        'roleAssignments' => [],
+                        'primaryRoleAssignment' => null,
                         'isAction' => false,
                         'actionType' => null,
                     ];
@@ -531,19 +597,28 @@ $modalReturnUrl = function (string $modalId): string {
                 ?>
                 <?php foreach ($rows as $index => $row) : ?>
                     <?php
-                    $roleAssignment = $row['roleAssignment'];
                     $assignment = $row['assignment'];
+                    $roleAssignments = $row['roleAssignments'] ?? [];
+                    $roleAssignment = $row['primaryRoleAssignment'] ?? null;
                     $isAction = $row['isAction'];
                     $teamName = (string)$row['team'];
                     $roleName = (string)$row['role'];
+                    $roleId = $row['roleId'] ?? null;
                     $rowDiagnosticMessages = [];
                     foreach ($months as $rowMonth) {
-                        if (
-                            $assignment === null
-                            || $roleAssignment === null
-                            || !$monthIsActive($assignment, $rowMonth['key'])
-                            || !$monthIsActive($roleAssignment, $rowMonth['key'])
-                        ) {
+                        if ($assignment === null || !$monthIsActive($assignment, $rowMonth['key'])) {
+                            continue;
+                        }
+
+                        $activeRowRoleAssignment = null;
+                        foreach ($roleAssignments as $candidateRoleAssignment) {
+                            if ($monthIsActive($candidateRoleAssignment, $rowMonth['key'])) {
+                                $activeRowRoleAssignment = $candidateRoleAssignment;
+                                break;
+                            }
+                        }
+
+                        if ($activeRowRoleAssignment === null) {
                             continue;
                         }
 
@@ -564,10 +639,11 @@ $modalReturnUrl = function (string $modalId): string {
                         data-employee-team-name="<?= h($assignment !== null ? $teamName : '') ?>"
                         data-delete-team-url="<?= h($canManageDepartment && $assignment !== null ? $this->Url->build(['controller' => 'Employees', 'action' => 'deleteTeamAssignment', $assignment->id]) : '') ?>"
                         data-delete-team-message="<?= h($canManageDepartment && $assignment !== null ? __('Supprimer l’affectation équipe {0} de {1} ? Les rôles liés à cette affectation seront aussi supprimés.', $teamName, $employeeLabel) : '') ?>"
+                        data-role-id="<?= h($roleId !== null ? (string)$roleId : '') ?>"
                         data-role-assignment-id="<?= h($roleAssignment !== null ? (string)$roleAssignment->id : '') ?>"
-                        data-role-name="<?= h($roleAssignment !== null ? $roleName : '') ?>"
-                        data-delete-role-url="<?= h($canManageDepartment && $roleAssignment !== null ? $this->Url->build(['controller' => 'Employees', 'action' => 'deleteRoleAssignment', $roleAssignment->id]) : '') ?>"
-                        data-delete-role-message="<?= h($canManageDepartment && $roleAssignment !== null ? __('Supprimer le rôle {0} de {1} dans l’équipe {2} ?', $roleName, $employeeLabel, $teamName) : '') ?>"
+                        data-role-name="<?= h($roleName) ?>"
+                        data-delete-role-url="<?= h($canManageDepartment && $assignment !== null && $roleId !== null && $roleAssignment !== null ? $this->Url->build(['controller' => 'Employees', 'action' => 'deleteRoleAssignment', $roleAssignment->id]) : '') ?>"
+                        data-delete-role-message="<?= h($canManageDepartment && $assignment !== null && $roleId !== null ? __('Supprimer le rôle {0} de {1} dans l’équipe {2} ?', $roleName, $employeeLabel, $teamName) : '') ?>"
                     >
                         <?php if ($index === 0) : ?>
                             <td class="orbit-sticky-col orbit-col-employee orbit-employee-cell" rowspan="<?= h((string)$rowspan) ?>" data-employee-select data-employee-id="<?= h((string)$employee->id) ?>" data-employee-name="<?= h($employeeLabel) ?>" tabindex="0">
@@ -587,14 +663,20 @@ $modalReturnUrl = function (string $modalId): string {
                         <?php foreach ($months as $month) : ?>
                             <?php
                             $activeAssignment = $assignment !== null && $monthIsActive($assignment, $month['key']);
-                            $activeRole = $roleAssignment !== null && $monthIsActive($roleAssignment, $month['key']);
+                            $activeRowRoleAssignment = null;
+                            foreach ($roleAssignments as $candidateRoleAssignment) {
+                                if ($monthIsActive($candidateRoleAssignment, $month['key'])) {
+                                    $activeRowRoleAssignment = $candidateRoleAssignment;
+                                    break;
+                                }
+                            }
                             $employeeMonthDiagnostic = $employeeDiagnostics['employeeMonths'][(string)$employee->id][$month['key']] ?? null;
                             $cellMessages = array_values(array_filter([
-                                $activeRole ? $diagnosticMessage($employeeMonthDiagnostic) : null,
+                                $activeRowRoleAssignment !== null ? $diagnosticMessage($employeeMonthDiagnostic) : null,
                             ]));
                             $cellDiagnosticMessage = implode(' ', array_unique($cellMessages));
-                            $capacityValue = $activeAssignment && $activeRole && $roleAssignment !== null
-                                ? (float)$roleAssignment->allocation_percent
+                            $capacityValue = $activeAssignment && $activeRowRoleAssignment !== null
+                                ? (float)$activeRowRoleAssignment->allocation_percent
                                 : null;
                             if ($capacityValue !== null) {
                                 $globalTotals[$month['key']] += $capacityValue;
@@ -615,17 +697,17 @@ $modalReturnUrl = function (string $modalId): string {
                                 <?php if ($isAction) : ?>
                                     &nbsp;
                                     <span class="orbit-cell-note" data-cell-diagnostic<?= $cellDiagnosticMessage === '' ? ' hidden' : '' ?>><?= h($cellDiagnosticMessage) ?></span>
-                                <?php elseif ($activeAssignment && $activeRole && $roleAssignment !== null) : ?>
+                                <?php elseif ($activeAssignment && $activeRowRoleAssignment !== null) : ?>
                                     <input
                                         class="orbit-cell-input"
                                         type="text"
-                                        value="<?= h($formatPercent($roleAssignment->allocation_percent)) ?>"
+                                        value="<?= h($formatPercent($activeRowRoleAssignment->allocation_percent)) ?>"
                                         aria-label="<?= h(__('Affectation {0} {1} {2}', $employeeLabel, $roleName, $month['label'])) ?>"
                                         data-allocation-input
-                                        data-update-url="<?= h($this->Url->build(['controller' => 'Employees', 'action' => 'updateRoleAllocation', $roleAssignment->id])) ?>"
+                                        data-update-url="<?= h($this->Url->build(['controller' => 'Employees', 'action' => 'updateRoleAllocation', $activeRowRoleAssignment->id])) ?>"
                                         data-employee-id="<?= h((string)$employee->id) ?>"
                                         data-employee-team-assignment-id="<?= h((string)$assignment->id) ?>"
-                                        data-role-assignment-id="<?= h((string)$roleAssignment->id) ?>"
+                                        data-role-assignment-id="<?= h((string)$activeRowRoleAssignment->id) ?>"
                                         data-month="<?= h($month['key']) ?>"
                                         data-capacity-percent="<?= h($formatPercent($capacityValue)) ?>"
                                         data-total-team="<?= h($teamName) ?>"
@@ -644,6 +726,8 @@ $modalReturnUrl = function (string $modalId): string {
                                 <?= h(__('Action')) ?>
                             <?php elseif ($rowDiagnosticMessages !== []) : ?>
                                 <span class="orbit-pill orbit-pill-danger" data-row-status><?= h($rowDiagnosticMessages[0]) ?></span>
+                            <?php elseif ($roleAssignments === []) : ?>
+                                <span class="orbit-pill" data-row-status><?= h(__('Aucun rôle')) ?></span>
                             <?php else : ?>
                                 <span class="orbit-pill" data-row-status><?= h(__('Affecté')) ?></span>
                             <?php endif; ?>
@@ -712,11 +796,15 @@ $modalReturnUrl = function (string $modalId): string {
 <script>
 (() => {
     const grid = document.querySelector('[data-orbit-employee-grid]');
+    const gridShell = document.querySelector('[data-grid-shell]');
+    const gridEdgePrev = document.querySelector('[data-grid-edge-prev]');
+    const gridEdgeNext = document.querySelector('[data-grid-edge-next]');
     if (!grid) {
         return;
     }
 
     const csrfToken = document.querySelector('meta[name="csrfToken"]')?.getAttribute('content') || '';
+    const currentMonthKey = gridShell?.dataset.gridCurrentMonth || '';
     const formatter = new Intl.NumberFormat('fr-FR', {
         minimumFractionDigits: 0,
         maximumFractionDigits: 1,
@@ -762,6 +850,52 @@ $modalReturnUrl = function (string $modalId): string {
     const updateRoleAssignmentUrl = (url, roleAssignmentId) => {
         return String(url || '').replace(/\/update-role-allocation\/\d+/, `/update-role-allocation/${roleAssignmentId}`);
     };
+
+    const updateGridEdgeButtons = () => {
+        if (!gridShell) {
+            return;
+        }
+
+        const atStart = gridShell.scrollLeft <= 2;
+        const atEnd = gridShell.scrollLeft + gridShell.clientWidth >= gridShell.scrollWidth - 2;
+        if (gridEdgePrev) {
+            gridEdgePrev.hidden = !atStart;
+        }
+        if (gridEdgeNext) {
+            gridEdgeNext.hidden = !atEnd;
+        }
+    };
+
+    const scrollToCurrentMonth = () => {
+        if (!gridShell || !currentMonthKey) {
+            return;
+        }
+
+        const currentMonthHeader = grid.querySelector(`thead [data-month-column="${currentMonthKey}"]`);
+        if (!currentMonthHeader) {
+            return;
+        }
+
+        currentMonthHeader.scrollIntoView({block: 'nearest', inline: 'start'});
+        requestAnimationFrame(updateGridEdgeButtons);
+    };
+
+    gridShell?.addEventListener('scroll', () => {
+        requestAnimationFrame(updateGridEdgeButtons);
+    });
+    window.addEventListener('resize', updateGridEdgeButtons);
+
+    gridEdgePrev?.querySelector('[data-grid-shift="previous"]')?.addEventListener('click', () => {
+        if (gridShell?.dataset.gridPrevUrl) {
+            window.location.assign(gridShell.dataset.gridPrevUrl);
+        }
+    });
+
+    gridEdgeNext?.querySelector('[data-grid-shift="next"]')?.addEventListener('click', () => {
+        if (gridShell?.dataset.gridNextUrl) {
+            window.location.assign(gridShell.dataset.gridNextUrl);
+        }
+    });
 
     const updateSplitRoleCells = (sourceInput, fallbackAllocation, segments) => {
         const originalRoleAssignmentId = sourceInput.dataset.roleAssignmentId;
@@ -854,6 +988,7 @@ $modalReturnUrl = function (string $modalId): string {
         const employeeTeamAssignmentId = target.dataset.employeeTeamAssignmentId || '';
         const employeeTeamName = target.dataset.employeeTeamName || '';
         const roleAssignmentId = target.dataset.roleAssignmentId || '';
+        const roleId = target.dataset.roleId || '';
         const roleName = target.dataset.roleName || '';
         const deleteTeamUrl = target.dataset.deleteTeamUrl || '';
         const deleteTeamMessage = target.dataset.deleteTeamMessage || '';
@@ -874,6 +1009,7 @@ $modalReturnUrl = function (string $modalId): string {
                 employeeTeamAssignmentId,
                 employeeTeamName,
                 roleAssignmentId,
+                roleId,
                 roleName,
                 deleteTeamUrl,
                 deleteTeamMessage,
@@ -900,5 +1036,8 @@ $modalReturnUrl = function (string $modalId): string {
             }
         });
     });
+
+    scrollToCurrentMonth();
+    updateGridEdgeButtons();
 })();
 </script>

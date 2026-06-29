@@ -276,7 +276,7 @@ $currentRole = $orbitCurrentPermission !== null ? $orbitCurrentPermission->role 
                     deleteTeamButton.disabled = !selectedEmployee?.deleteTeamUrl;
                 }
                 if (deleteRoleButton) {
-                    deleteRoleButton.disabled = !selectedEmployee?.deleteRoleUrl;
+                    deleteRoleButton.disabled = !selectedEmployee?.deleteRoleUrl || (!selectedEmployee?.roleId && !selectedEmployee?.roleAssignmentId);
                 }
                 if (archiveButton) {
                     archiveButton.disabled = !selectedEmployee?.employeeId;
@@ -356,7 +356,7 @@ $currentRole = $orbitCurrentPermission !== null ? $orbitCurrentPermission->role 
             });
 
             deleteRoleButton?.addEventListener('click', () => {
-                if (!selectedEmployee?.employeeTeamAssignmentId || !selectedEmployee?.roleAssignmentId) {
+                if (!selectedEmployee?.employeeTeamAssignmentId || (!selectedEmployee?.roleId && !selectedEmployee?.roleAssignmentId)) {
                     return;
                 }
 
@@ -364,6 +364,7 @@ $currentRole = $orbitCurrentPermission !== null ? $orbitCurrentPermission->role 
                     employee_id: selectedEmployee.employeeId,
                     employee_team_assignment_id: selectedEmployee.employeeTeamAssignmentId,
                     role_assignment_id: selectedEmployee.roleAssignmentId,
+                    role_id: selectedEmployee.roleId,
                 });
             });
 
