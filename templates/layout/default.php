@@ -96,17 +96,36 @@ $currentRole = $orbitCurrentPermission !== null ? $orbitCurrentPermission->role 
             <div class="orbit-ribbon-commands">
                 <?php if ($activeTab === 'employees') : ?>
                     <?php if (!empty($orbitCanManageDepartment)) : ?>
-                        <div class="orbit-command-group">
-                            <button class="orbit-command orbit-command-primary" type="button" data-modal-open="orbit-resource-modal"><span class="orbit-command-icon">+</span><span><?= h(__('Ajouter une ressource')) ?></span></button>
+                        <div class="orbit-command-group orbit-command-group-labeled" aria-label="<?= h(__('Responsable')) ?>">
+                            <div class="orbit-command-set">
+                                <button class="orbit-command orbit-command-primary" type="button" data-modal-open="orbit-resource-modal"><span class="orbit-command-icon">+</span><span><?= h(__('Ajouter une ressource')) ?></span></button>
                             <?php if ($controller === 'Employees' && $action === 'index') : ?>
                                 <button class="orbit-command" type="button" data-modal-open="orbit-roles-modal"><span class="orbit-command-icon">R</span><span><?= h(__('Gérer les rôles')) ?></span></button>
                             <?php endif; ?>
                             <?php if ($controller === 'Employees' && $action === 'index') : ?>
                             <button class="orbit-command" type="button" data-modal-open="orbit-teams-modal"><span class="orbit-command-icon">E</span><span><?= h(__('Gérer les équipes')) ?></span></button>
                             <?php endif; ?>
-                            <button class="orbit-command orbit-command-secondary" type="button" data-employee-archive-button data-archive-url-template="<?= h($this->Url->build(['controller' => 'Employees', 'action' => 'archive', '__ID__'])) ?>" disabled><span class="orbit-command-icon">A</span><span><?= h(__('Archiver')) ?></span></button>
+                            </div>
+                            <div class="orbit-command-group-label"><?= h(__('Responsable')) ?></div>
                         </div>
                     <?php endif; ?>
+                    <div class="orbit-command-group orbit-command-group-labeled" aria-label="<?= h(__('Ressource')) ?>">
+                        <div class="orbit-command-set">
+                            <button class="orbit-command" type="button" data-employee-add-role-button disabled><span class="orbit-command-icon">+</span><span><?= h(__('Ajouter un rôle')) ?></span></button>
+                            <button class="orbit-command" type="button" data-employee-add-team-button disabled><span class="orbit-command-icon">+</span><span><?= h(__('Ajouter à une équipe')) ?></span></button>
+                            <?php if (!empty($orbitCanManageDepartment)) : ?>
+                                <button class="orbit-command orbit-command-secondary" type="button" data-employee-archive-button data-archive-url-template="<?= h($this->Url->build(['controller' => 'Employees', 'action' => 'archive', '__ID__'])) ?>" disabled><span class="orbit-command-icon">A</span><span><?= h(__('Archiver')) ?></span></button>
+                                <button class="orbit-command orbit-command-danger" type="button" data-employee-delete-button data-delete-url-template="<?= h($this->Url->build(['controller' => 'Employees', 'action' => 'delete', '__ID__'])) ?>" disabled><span class="orbit-command-icon">x</span><span><?= h(__('Supprimer')) ?></span></button>
+                                <?= $this->Form->create(null, [
+                                    'url' => ['controller' => 'Employees', 'action' => 'delete', 0],
+                                    'id' => 'orbit-employee-delete-form',
+                                    'class' => 'orbit-hidden-form',
+                                ]) ?>
+                                <?= $this->Form->end() ?>
+                            <?php endif; ?>
+                        </div>
+                        <div class="orbit-command-group-label"><?= h(__('Ressource')) ?></div>
+                    </div>
                 <?php elseif ($activeTab === 'projects') : ?>
                     <div class="orbit-command-group">
                         <?= $this->Html->link('<span class="orbit-command-icon">+</span><span>' . __('Nouveau projet') . '</span>', ['controller' => 'Projects', 'action' => 'add'], ['class' => 'orbit-command orbit-command-primary', 'escape' => false]) ?>
@@ -226,25 +245,60 @@ $currentRole = $orbitCurrentPermission !== null ? $orbitCurrentPermission->role 
         });
 
         <?php if ($activeTab === 'employees') : ?>
+            const addTeamButton = document.querySelector('[data-employee-add-team-button]');
+            const addRoleButton = document.querySelector('[data-employee-add-role-button]');
             const archiveButton = document.querySelector('[data-employee-archive-button]');
             const archiveForm = document.getElementById('orbit-employee-archive-form');
             const archiveName = document.querySelector('[data-employee-archive-name]');
-            if (!archiveButton || !archiveForm) {
-                return;
-            }
+            const deleteButton = document.querySelector('[data-employee-delete-button]');
+            const deleteForm = document.getElementById('orbit-employee-delete-form');
 
             let selectedEmployee = null;
 
             window.addEventListener('orbit:employee-selected', (event) => {
                 selectedEmployee = event.detail;
-                archiveButton.disabled = !selectedEmployee?.employeeId;
+                if (addTeamButton) {
+                    addTeamButton.disabled = !selectedEmployee?.employeeId;
+                }
+                if (addRoleButton) {
+                    addRoleButton.disabled = !selectedEmployee?.employeeTeamAssignmentId;
+                }
+                if (archiveButton) {
+                    archiveButton.disabled = !selectedEmployee?.employeeId;
+                }
+                if (deleteButton) {
+                    deleteButton.disabled = !selectedEmployee?.employeeId;
+                }
                 if (selectedEmployee?.employeeName) {
-                    archiveButton.setAttribute('title', `Archiver ${selectedEmployee.employeeName}`);
+                    addTeamButton?.setAttribute('title', `Ajouter ${selectedEmployee.employeeName} à une équipe`);
+                    if (selectedEmployee.employeeTeamName) {
+                        addRoleButton?.setAttribute('title', `Ajouter un rôle à ${selectedEmployee.employeeName} dans ${selectedEmployee.employeeTeamName}`);
+                    } else {
+                        addRoleButton?.setAttribute('title', 'Sélectionnez une ligne d’équipe pour ajouter un rôle');
+                    }
+                    archiveButton?.setAttribute('title', `Archiver ${selectedEmployee.employeeName}`);
+                    deleteButton?.setAttribute('title', `Supprimer ${selectedEmployee.employeeName}`);
                 }
             });
 
-            archiveButton.addEventListener('click', () => {
+            addTeamButton?.addEventListener('click', () => {
                 if (!selectedEmployee?.employeeId) {
+                    return;
+                }
+
+                openModal(`orbit-employee-team-add-${selectedEmployee.employeeId}`);
+            });
+
+            addRoleButton?.addEventListener('click', () => {
+                if (!selectedEmployee?.employeeTeamAssignmentId) {
+                    return;
+                }
+
+                openModal(`orbit-employee-role-add-${selectedEmployee.employeeTeamAssignmentId}`);
+            });
+
+            archiveButton?.addEventListener('click', () => {
+                if (!selectedEmployee?.employeeId || !archiveForm) {
                     return;
                 }
 
@@ -253,6 +307,18 @@ $currentRole = $orbitCurrentPermission !== null ? $orbitCurrentPermission->role 
                     archiveName.textContent = selectedEmployee.employeeName || '';
                 }
                 openModal('orbit-employee-archive-modal');
+            });
+
+            deleteButton?.addEventListener('click', () => {
+                if (!selectedEmployee?.employeeId || !deleteForm) {
+                    return;
+                }
+                if (!window.confirm(`Supprimer ${selectedEmployee.employeeName || 'cette ressource'} ?`)) {
+                    return;
+                }
+
+                deleteForm.action = deleteButton.dataset.deleteUrlTemplate.replace('__ID__', selectedEmployee.employeeId);
+                deleteForm.submit();
             });
         <?php endif; ?>
     })();

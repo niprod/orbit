@@ -493,11 +493,11 @@ $modalReturnUrl = function (string $modalId): string {
                     if ($roleAssignments === []) {
                         $rows[] = [
                             'team' => $teamName,
-                            'role' => __('+ ajouter un rôle'),
+                            'role' => '',
                             'assignment' => $assignment,
                             'roleAssignment' => null,
-                            'isAction' => true,
-                            'actionType' => 'role',
+                            'isAction' => false,
+                            'actionType' => null,
                         ];
                         continue;
                     }
@@ -512,25 +512,18 @@ $modalReturnUrl = function (string $modalId): string {
                             'actionType' => null,
                         ];
                     }
-
-                    $rows[] = [
-                        'team' => $teamName,
-                        'role' => __('+ ajouter un rôle'),
-                        'assignment' => $assignment,
-                        'roleAssignment' => null,
-                        'isAction' => true,
-                        'actionType' => 'role',
-                    ];
                 }
 
-                $rows[] = [
-                    'team' => __('+ ajouter à une équipe'),
-                    'role' => '',
-                    'assignment' => null,
-                    'roleAssignment' => null,
-                    'isAction' => true,
-                    'actionType' => 'team',
-                ];
+                if ($rows === []) {
+                    $rows[] = [
+                        'team' => '',
+                        'role' => '',
+                        'assignment' => null,
+                        'roleAssignment' => null,
+                        'isAction' => false,
+                        'actionType' => null,
+                    ];
+                }
 
                 $rowspan = count($rows);
                 $employeeName = trim($employee->first_name . ' ' . $employee->last_name);
@@ -562,7 +555,14 @@ $modalReturnUrl = function (string $modalId): string {
                     }
                     $rowDiagnosticMessages = array_values(array_unique($rowDiagnosticMessages));
                     ?>
-                    <tr class="<?= $isAction ? 'orbit-action-row' : '' ?>" data-employee-row data-employee-id="<?= h((string)$employee->id) ?>" data-employee-name="<?= h($employeeLabel) ?>">
+                    <tr
+                        class="<?= $isAction ? 'orbit-action-row' : '' ?>"
+                        data-employee-row
+                        data-employee-id="<?= h((string)$employee->id) ?>"
+                        data-employee-name="<?= h($employeeLabel) ?>"
+                        data-employee-team-assignment-id="<?= h($assignment !== null ? (string)$assignment->id : '') ?>"
+                        data-employee-team-name="<?= h($assignment !== null ? $teamName : '') ?>"
+                    >
                         <?php if ($index === 0) : ?>
                             <td class="orbit-sticky-col orbit-col-employee orbit-employee-cell" rowspan="<?= h((string)$rowspan) ?>" data-employee-select data-employee-id="<?= h((string)$employee->id) ?>" data-employee-name="<?= h($employeeLabel) ?>" tabindex="0">
                                 <span class="orbit-employee-name"><?= h($employeeLabel) ?></span>
@@ -573,40 +573,32 @@ $modalReturnUrl = function (string $modalId): string {
                             </td>
                         <?php endif; ?>
                         <td class="orbit-sticky-col-2 orbit-col-team">
-                            <?php if ($row['actionType'] === 'team') : ?>
-                                <button class="orbit-action-link orbit-button-link" type="button" data-modal-open="orbit-employee-team-add-<?= h((string)$employee->id) ?>"><?= h(__('+ ajouter à une équipe')) ?></button>
-                            <?php else : ?>
-                                <?= h($teamName) ?>
-                                <?php if ($canManageDepartment && $assignment !== null) : ?>
-                                    <button
-                                        class="orbit-inline-danger"
-                                        type="button"
-                                        data-delete-team-assignment
-                                        data-delete-url="<?= h($this->Url->build(['controller' => 'Employees', 'action' => 'deleteTeamAssignment', $assignment->id])) ?>"
-                                        data-confirm-message="<?= h(__('Supprimer l’affectation équipe {0} de {1} ? Les rôles liés à cette affectation seront aussi supprimés.', $teamName, $employeeLabel)) ?>"
-                                        data-employee-id="<?= h((string)$employee->id) ?>"
-                                        data-employee-team-assignment-id="<?= h((string)$assignment->id) ?>"
-                                    ><?= h(__('Supprimer l’équipe')) ?></button>
-                                <?php endif; ?>
+                            <?= h($teamName) ?>
+                            <?php if ($canManageDepartment && $assignment !== null) : ?>
+                                <button
+                                    class="orbit-inline-danger"
+                                    type="button"
+                                    data-delete-team-assignment
+                                    data-delete-url="<?= h($this->Url->build(['controller' => 'Employees', 'action' => 'deleteTeamAssignment', $assignment->id])) ?>"
+                                    data-confirm-message="<?= h(__('Supprimer l’affectation équipe {0} de {1} ? Les rôles liés à cette affectation seront aussi supprimés.', $teamName, $employeeLabel)) ?>"
+                                    data-employee-id="<?= h((string)$employee->id) ?>"
+                                    data-employee-team-assignment-id="<?= h((string)$assignment->id) ?>"
+                                ><?= h(__('Supprimer l’équipe')) ?></button>
                             <?php endif; ?>
                         </td>
                         <td class="orbit-sticky-col-3 orbit-col-role">
-                            <?php if ($row['actionType'] === 'role' && $assignment !== null) : ?>
-                                <button class="orbit-action-link orbit-button-link" type="button" data-modal-open="orbit-employee-role-add-<?= h((string)$assignment->id) ?>"><?= h(__('+ ajouter un rôle')) ?></button>
-                            <?php else : ?>
-                                <?= h($roleName) ?>
-                                <?php if ($canManageDepartment && $roleAssignment !== null && $assignment !== null) : ?>
-                                    <button
-                                        class="orbit-inline-danger"
-                                        type="button"
-                                        data-delete-role-assignment
-                                        data-delete-url="<?= h($this->Url->build(['controller' => 'Employees', 'action' => 'deleteRoleAssignment', $roleAssignment->id])) ?>"
-                                        data-confirm-message="<?= h(__('Supprimer le rôle {0} de {1} dans l’équipe {2} ?', $roleName, $employeeLabel, $teamName)) ?>"
-                                        data-employee-id="<?= h((string)$employee->id) ?>"
-                                        data-employee-team-assignment-id="<?= h((string)$assignment->id) ?>"
-                                        data-role-assignment-id="<?= h((string)$roleAssignment->id) ?>"
-                                    ><?= h(__('Supprimer le rôle')) ?></button>
-                                <?php endif; ?>
+                            <?= h($roleName) ?>
+                            <?php if ($canManageDepartment && $roleAssignment !== null && $assignment !== null) : ?>
+                                <button
+                                    class="orbit-inline-danger"
+                                    type="button"
+                                    data-delete-role-assignment
+                                    data-delete-url="<?= h($this->Url->build(['controller' => 'Employees', 'action' => 'deleteRoleAssignment', $roleAssignment->id])) ?>"
+                                    data-confirm-message="<?= h(__('Supprimer le rôle {0} de {1} dans l’équipe {2} ?', $roleName, $employeeLabel, $teamName)) ?>"
+                                    data-employee-id="<?= h((string)$employee->id) ?>"
+                                    data-employee-team-assignment-id="<?= h((string)$assignment->id) ?>"
+                                    data-role-assignment-id="<?= h((string)$roleAssignment->id) ?>"
+                                ><?= h(__('Supprimer le rôle')) ?></button>
                             <?php endif; ?>
                         </td>
                         <?php foreach ($months as $month) : ?>
@@ -787,6 +779,8 @@ $modalReturnUrl = function (string $modalId): string {
     const selectEmployee = (target) => {
         const employeeId = target.dataset.employeeId;
         const employeeName = target.dataset.employeeName || '';
+        const employeeTeamAssignmentId = target.dataset.employeeTeamAssignmentId || '';
+        const employeeTeamName = target.dataset.employeeTeamName || '';
         if (!employeeId) {
             return;
         }
@@ -796,7 +790,7 @@ $modalReturnUrl = function (string $modalId): string {
         });
 
         window.dispatchEvent(new CustomEvent('orbit:employee-selected', {
-            detail: {employeeId, employeeName},
+            detail: {employeeId, employeeName, employeeTeamAssignmentId, employeeTeamName},
         }));
     };
 

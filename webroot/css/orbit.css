@@ -234,11 +234,11 @@ textarea {
 }
 
 .orbit-ribbon-commands {
-    min-height: 58px;
+    min-height: 96px;
     display: flex;
     align-items: stretch;
-    gap: 14px;
-    padding: 8px 16px;
+    gap: 0;
+    padding: 8px 16px 6px;
 }
 
 .orbit-command-group {
@@ -251,6 +251,31 @@ textarea {
 
 .orbit-command-group:last-child {
     border-right: 0;
+}
+
+.orbit-command-group-labeled {
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 6px;
+    min-width: 132px;
+    padding: 0 12px;
+}
+
+.orbit-command-set {
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 8px;
+}
+
+.orbit-command-group-label {
+    width: 100%;
+    border-top: 1px solid var(--orbit-border);
+    color: var(--orbit-muted);
+    font-size: 12px;
+    line-height: 1;
+    padding-top: 5px;
+    text-align: center;
 }
 
 .orbit-command {
@@ -318,6 +343,58 @@ textarea {
 
 .orbit-command-primary .orbit-command-icon {
     background: rgba(255, 255, 255, 0.18);
+}
+
+.orbit-ribbon .orbit-command {
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: 5px;
+    width: 76px;
+    min-height: 66px;
+    border-color: transparent;
+    background: transparent;
+    padding: 6px 5px;
+    text-align: center;
+    white-space: normal;
+}
+
+.orbit-ribbon .orbit-command:hover {
+    border-color: var(--orbit-border-strong);
+    background: var(--orbit-accent-soft);
+}
+
+.orbit-ribbon .orbit-command-primary,
+.orbit-ribbon .orbit-command-danger,
+.orbit-ribbon .orbit-command-secondary {
+    border-color: transparent;
+    background: transparent;
+    color: var(--orbit-text);
+}
+
+.orbit-ribbon .orbit-command-danger:hover {
+    border-color: var(--orbit-danger);
+    background: var(--orbit-danger-bg);
+    color: var(--orbit-danger);
+}
+
+.orbit-ribbon .orbit-command:disabled,
+.orbit-ribbon .orbit-command:disabled:hover {
+    border-color: transparent;
+    background: transparent;
+    color: var(--orbit-muted);
+}
+
+.orbit-ribbon .orbit-command-icon {
+    width: 34px;
+    height: 30px;
+    border: 1px solid #2d6e9f;
+    border-radius: 3px;
+    background:
+        linear-gradient(90deg, transparent 45%, #2d6e9f 45%, #2d6e9f 55%, transparent 55%),
+        linear-gradient(0deg, transparent 45%, #2d6e9f 45%, #2d6e9f 55%, transparent 55%);
+    color: #1f7a45;
+    font-size: 18px;
+    font-weight: 800;
 }
 
 .orbit-main {
