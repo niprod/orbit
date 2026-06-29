@@ -593,8 +593,8 @@ $modalReturnUrl = function (string $modalId): string {
                                 $activeRole ? $diagnosticMessage($employeeMonthDiagnostic) : null,
                             ]));
                             $cellDiagnosticMessage = implode(' ', array_unique($cellMessages));
-                            $capacityValue = $activeAssignment && $activeRole
-                                ? 1.0
+                            $capacityValue = $activeAssignment && $activeRole && $roleAssignment !== null
+                                ? (float)$roleAssignment->allocation_percent
                                 : null;
                             if ($capacityValue !== null) {
                                 $globalTotals[$month['key']] += $capacityValue;
@@ -615,16 +615,23 @@ $modalReturnUrl = function (string $modalId): string {
                                 <?php if ($isAction) : ?>
                                     &nbsp;
                                     <span class="orbit-cell-note" data-cell-diagnostic<?= $cellDiagnosticMessage === '' ? ' hidden' : '' ?>><?= h($cellDiagnosticMessage) ?></span>
-                                <?php elseif ($activeAssignment && $activeRole) : ?>
-                                    <span
-                                        class="orbit-assignment-marker"
-                                        data-assignment-marker
+                                <?php elseif ($activeAssignment && $activeRole && $roleAssignment !== null) : ?>
+                                    <input
+                                        class="orbit-cell-input"
+                                        type="text"
+                                        value="<?= h($formatPercent($roleAssignment->allocation_percent)) ?>"
+                                        aria-label="<?= h(__('Affectation {0} {1} {2}', $employeeLabel, $roleName, $month['label'])) ?>"
+                                        data-allocation-input
+                                        data-update-url="<?= h($this->Url->build(['controller' => 'Employees', 'action' => 'updateRoleAllocation', $roleAssignment->id])) ?>"
                                         data-employee-id="<?= h((string)$employee->id) ?>"
+                                        data-employee-team-assignment-id="<?= h((string)$assignment->id) ?>"
+                                        data-role-assignment-id="<?= h((string)$roleAssignment->id) ?>"
                                         data-month="<?= h($month['key']) ?>"
+                                        data-capacity-percent="<?= h($formatPercent($capacityValue)) ?>"
                                         data-total-team="<?= h($teamName) ?>"
                                         data-total-role="<?= h($roleName) ?>"
                                         data-total-team-role="<?= h($teamRoleKey($teamName, $roleName)) ?>"
-                                    ><?= h(__('Affecté')) ?></span>
+                                    >
                                     <span class="orbit-cell-note" data-cell-diagnostic<?= $cellDiagnosticMessage === '' ? ' hidden' : '' ?>><?= h($cellDiagnosticMessage) ?></span>
                                 <?php else : ?>
                                     <span class="orbit-muted-cell"><?= h(__('Hors période')) ?></span>
@@ -708,6 +715,138 @@ $modalReturnUrl = function (string $modalId): string {
     if (!grid) {
         return;
     }
+
+    const csrfToken = document.querySelector('meta[name="csrfToken"]')?.getAttribute('content') || '';
+    const formatter = new Intl.NumberFormat('fr-FR', {
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 1,
+    });
+    const parsePercent = (value) => {
+        const normalized = String(value || '').trim().replace(/\s/g, '').replace(',', '.');
+        if (normalized === '') {
+            return null;
+        }
+
+        const parsed = Number(normalized);
+        return Number.isFinite(parsed) ? parsed : Number.NaN;
+    };
+    const formatPercent = (value) => formatter.format(Math.round(value * 10) / 10);
+
+    const setCellState = (input, state, message) => {
+        const cell = input.closest('td');
+        const row = input.closest('tr');
+        const status = row?.querySelector('[data-row-status]');
+        if (!cell) {
+            return;
+        }
+
+        cell.classList.remove('orbit-cell-error', 'orbit-cell-saving', 'orbit-cell-saved');
+        if (state) {
+            cell.classList.add(`orbit-cell-${state}`);
+        }
+        input.title = message || '';
+        if (status && message) {
+            status.textContent = message;
+            status.classList.toggle('orbit-pill-danger', state === 'error');
+        }
+    };
+
+    const monthInSegment = (month, segment) => {
+        if (!month || !segment.start_month || month < segment.start_month) {
+            return false;
+        }
+
+        return !segment.end_month || month <= segment.end_month;
+    };
+
+    const updateRoleAssignmentUrl = (url, roleAssignmentId) => {
+        return String(url || '').replace(/\/update-role-allocation\/\d+/, `/update-role-allocation/${roleAssignmentId}`);
+    };
+
+    const updateSplitRoleCells = (sourceInput, fallbackAllocation, segments) => {
+        const originalRoleAssignmentId = sourceInput.dataset.roleAssignmentId;
+        const safeSegments = Array.isArray(segments) ? segments : [];
+        grid.querySelectorAll(`[data-role-assignment-id="${originalRoleAssignmentId}"]`).forEach((input) => {
+            const month = input.dataset.month || '';
+            const segment = safeSegments.find((candidate) => monthInSegment(month, candidate));
+            const allocation = segment ? Number(segment.allocation_percent) : fallbackAllocation;
+            const roleAssignmentId = segment ? segment.id : originalRoleAssignmentId;
+            input.value = formatPercent(allocation);
+            input.dataset.capacityPercent = String(allocation);
+            input.dataset.roleAssignmentId = String(roleAssignmentId);
+            input.dataset.updateUrl = updateRoleAssignmentUrl(input.dataset.updateUrl, roleAssignmentId);
+        });
+    };
+
+    const recalculateTotals = () => {
+        const totals = new Map();
+        const addTotal = (type, key, month, value) => {
+            const totalKey = `${type}|${key}|${month}`;
+            totals.set(totalKey, (totals.get(totalKey) || 0) + value);
+        };
+
+        grid.querySelectorAll('[data-allocation-input]').forEach((input) => {
+            const month = input.dataset.month || '';
+            const allocation = parsePercent(input.value);
+            if (!month || allocation === null || Number.isNaN(allocation)) {
+                return;
+            }
+
+            addTotal('global', '', month, allocation);
+            addTotal('team', input.dataset.totalTeam || '', month, allocation);
+            addTotal('role', input.dataset.totalRole || '', month, allocation);
+            addTotal('team-role', input.dataset.totalTeamRole || '', month, allocation);
+        });
+
+        grid.querySelectorAll('[data-total-row] [data-total-month]').forEach((cell) => {
+            const row = cell.closest('[data-total-row]');
+            const type = row?.dataset.totalRow || '';
+            const key = row?.dataset.totalKey || '';
+            const month = cell.dataset.totalMonth || '';
+            cell.textContent = formatPercent(totals.get(`${type}|${key}|${month}`) || 0);
+        });
+    };
+
+    const saveAllocation = async (input) => {
+        const allocation = parsePercent(input.value);
+        if (allocation === null || Number.isNaN(allocation) || allocation < 0 || allocation > 100) {
+            setCellState(input, 'error', 'Affectation 0-100 requise');
+            return;
+        }
+
+        setCellState(input, 'saving', 'Enregistrement...');
+
+        try {
+            const response = await fetch(input.dataset.updateUrl, {
+                method: 'PATCH',
+                headers: {
+                    'Accept': 'application/json',
+                    'Content-Type': 'application/json',
+                    'X-CSRF-Token': csrfToken,
+                },
+                body: JSON.stringify({
+                    employee_id: input.dataset.employeeId,
+                    employee_team_assignment_id: input.dataset.employeeTeamAssignmentId,
+                    allocation_percent: allocation,
+                    month: input.dataset.month,
+                }),
+            });
+            const payload = await response.json();
+            if (!response.ok || !payload.success) {
+                throw new Error(payload.message || 'Erreur serveur');
+            }
+
+            updateSplitRoleCells(input, Number(payload.allocation_percent), payload.segments);
+            recalculateTotals();
+            setCellState(input, 'saved', payload.message || 'Enregistré');
+        } catch (error) {
+            setCellState(input, 'error', error.message || 'Erreur serveur');
+        }
+    };
+
+    grid.querySelectorAll('[data-allocation-input]').forEach((input) => {
+        input.addEventListener('change', () => saveAllocation(input));
+    });
 
     const selectEmployee = (target) => {
         const employeeId = target.dataset.employeeId;

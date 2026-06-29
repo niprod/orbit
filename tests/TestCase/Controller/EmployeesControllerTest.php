@@ -63,9 +63,9 @@ class EmployeesControllerTest extends TestCase
         $this->assertResponseNotContains('+ ajouter à une équipe');
         $this->assertResponseNotContains('+ ajouter un rôle');
         $this->assertResponseNotContains('data-occupation-input');
-        $this->assertResponseNotContains('data-allocation-input');
+        $this->assertResponseContains('data-allocation-input');
+        $this->assertResponseContains('update-role-allocation');
         $this->assertResponseNotContains('Occ. équipe');
-        $this->assertResponseNotContains('Occ. rôle %');
         $this->assertResponseNotContains('Alloc. rôle');
         $this->assertResponseContains('data-delete-role-url');
         $this->assertResponseContains('data-delete-team-url');
@@ -212,6 +212,49 @@ class EmployeesControllerTest extends TestCase
             'role_id' => 1,
             'start_month' => '2026-06',
             'allocation_percent' => 100,
+        ]));
+    }
+
+    public function testUpdateRoleAllocationOnlyChangesSelectedMonth(): void
+    {
+        $this->createEmployeeAllocationScenario();
+
+        $this->enableCsrfToken();
+        $this->configRequest([
+            'headers' => ['Accept' => 'application/json'],
+        ]);
+        $this->patch('/employees/update-role-allocation/10', [
+            'employee_id' => 10,
+            'employee_team_assignment_id' => 10,
+            'allocation_percent' => 40,
+            'month' => '2026-02',
+        ]);
+
+        $this->assertResponseOk();
+        $payload = json_decode((string)$this->_response->getBody(), true);
+        $this->assertTrue($payload['success']);
+        $this->assertEquals(40.0, $payload['allocation_percent']);
+        $this->assertNotEmpty($payload['segments']);
+
+        $roleAssignments = $this->getTableLocator()->get('EmployeeRoleAssignments');
+        $currentMonthAssignment = $roleAssignments->get(10);
+        $this->assertSame('2026-02', $currentMonthAssignment->start_month);
+        $this->assertSame('2026-02', $currentMonthAssignment->end_month);
+        $this->assertEquals(40.0, (float)$currentMonthAssignment->allocation_percent);
+
+        $this->assertTrue($roleAssignments->exists([
+            'employee_team_assignment_id' => 10,
+            'role_id' => 1,
+            'start_month' => '2026-01',
+            'end_month' => '2026-01',
+            'allocation_percent' => 30,
+        ]));
+        $this->assertTrue($roleAssignments->exists([
+            'employee_team_assignment_id' => 10,
+            'role_id' => 1,
+            'start_month' => '2026-03',
+            'end_month' => '2026-12',
+            'allocation_percent' => 30,
         ]));
     }
 
