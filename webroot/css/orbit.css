@@ -749,10 +749,10 @@ textarea {
 
 .orbit-grid th,
 .orbit-grid td {
-    height: 36px;
+    height: 28px;
     border-right: 1px solid var(--orbit-border);
     border-bottom: 1px solid var(--orbit-border);
-    padding: 6px 8px;
+    padding: 2px 5px;
     vertical-align: middle;
 }
 
@@ -765,6 +765,7 @@ textarea {
     font-size: 12px;
     font-weight: 700;
     text-align: left;
+    line-height: 1.15;
 }
 
 .orbit-grid .orbit-year-col {
@@ -880,8 +881,8 @@ textarea {
 }
 
 .orbit-month-col {
-    width: 76px;
-    min-width: 76px;
+    width: 58px;
+    min-width: 58px;
     text-align: right;
 }
 
@@ -966,15 +967,20 @@ textarea {
 }
 
 .orbit-cell-input {
+    display: block;
     width: 100%;
-    min-height: 26px;
+    height: 100%;
+    min-height: 0;
     margin: 0;
     border: 1px solid transparent;
     background: transparent;
     color: var(--orbit-text);
     text-align: right;
     font: inherit;
-    padding: 3px 5px;
+    padding: 0 4px;
+    box-sizing: border-box;
+    line-height: 1.1;
+    appearance: textfield;
 }
 
 .orbit-cell-input:focus {
@@ -985,11 +991,11 @@ textarea {
 
 .orbit-cell-note {
     display: block;
-    margin-top: 3px;
+    margin-top: 1px;
     color: var(--orbit-danger);
     font-size: 10px;
     font-weight: 700;
-    line-height: 1.1;
+    line-height: 1;
     text-align: right;
 }
 
@@ -1017,6 +1023,7 @@ textarea {
 .orbit-total-row td {
     background: #eef4ff;
     font-weight: 700;
+    line-height: 1.15;
 }
 
 .orbit-subtotal-row td {
