@@ -978,7 +978,8 @@ $modalReturnUrl = function (string $modalId): string {
         };
 
         gridShell.addEventListener('pointerdown', (event) => {
-            if (event.button !== 0 || event.target.closest('input, textarea, select, button, a')) {
+            if (event.button !== 0 || !canStartGridDrag(event)) {
+                hasDragged = false;
                 return;
             }
 
@@ -1012,6 +1013,7 @@ $modalReturnUrl = function (string $modalId): string {
         gridShell.addEventListener('pointercancel', stopPointerGridDrag);
         gridShell.addEventListener('mousedown', (event) => {
             if (event.button !== 0 || !canStartGridDrag(event)) {
+                hasDragged = false;
                 return;
             }
 
@@ -1034,7 +1036,7 @@ $modalReturnUrl = function (string $modalId): string {
             }
         });
         gridShell.addEventListener('click', (event) => {
-            if (hasDragged) {
+            if (hasDragged && canStartGridDrag(event)) {
                 event.preventDefault();
                 event.stopPropagation();
                 hasDragged = false;
