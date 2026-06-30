@@ -943,7 +943,6 @@ $modalReturnUrl = function (string $modalId): string {
 
             startGridDrag(event.clientX);
             gridShell.setPointerCapture(event.pointerId);
-            event.preventDefault();
         });
 
         gridShell.addEventListener('pointermove', (event) => {
@@ -952,7 +951,9 @@ $modalReturnUrl = function (string $modalId): string {
             }
 
             moveGridDrag(event.clientX);
-            event.preventDefault();
+            if (hasDragged) {
+                event.preventDefault();
+            }
         });
 
         const stopPointerGridDrag = (event) => {
@@ -975,7 +976,6 @@ $modalReturnUrl = function (string $modalId): string {
 
             isMouseDragging = true;
             startGridDrag(event.clientX);
-            event.preventDefault();
         });
         window.addEventListener('mousemove', (event) => {
             if (!isMouseDragging) {
@@ -983,7 +983,9 @@ $modalReturnUrl = function (string $modalId): string {
             }
 
             moveGridDrag(event.clientX);
-            event.preventDefault();
+            if (hasDragged) {
+                event.preventDefault();
+            }
         });
         window.addEventListener('mouseup', () => {
             if (isMouseDragging) {
