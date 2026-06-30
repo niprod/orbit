@@ -494,34 +494,38 @@ $modalReturnUrl = function (string $modalId): string {
     <?php endforeach; ?>
 <?php endforeach; ?>
 
-<div class="orbit-grid-shell" data-grid-shell data-grid-current-month="<?= h($currentMonthKey) ?>" data-grid-years-before="<?= h((string)$gridYearsBefore) ?>" data-grid-years-after="<?= h((string)$gridYearsAfter) ?>" data-grid-prev-url="<?= h($gridShellBeforeUrl) ?>" data-grid-next-url="<?= h($gridShellAfterUrl) ?>">
-    <div class="orbit-grid-edge orbit-grid-edge-prev" data-grid-edge-prev hidden>
-        <button class="orbit-command orbit-command-secondary orbit-grid-edge-button" type="button" data-grid-shift="previous">
-            <span class="orbit-command-icon">←</span>
-            <span><?= h(__('Année précédente')) ?></span>
-        </button>
-    </div>
-    <div class="orbit-grid-edge orbit-grid-edge-next" data-grid-edge-next hidden>
-        <button class="orbit-command orbit-command-secondary orbit-grid-edge-button" type="button" data-grid-shift="next">
-            <span class="orbit-command-icon">→</span>
-            <span><?= h(__('Année suivante')) ?></span>
-        </button>
-    </div>
+<div class="orbit-grid-shell" data-grid-shell data-grid-current-month="<?= h($currentMonthKey) ?>" data-grid-years-before="<?= h((string)$gridYearsBefore) ?>" data-grid-years-after="<?= h((string)$gridYearsAfter) ?>" data-grid-prev-url="<?= h(htmlspecialchars_decode($gridShellBeforeUrl, ENT_QUOTES)) ?>" data-grid-next-url="<?= h(htmlspecialchars_decode($gridShellAfterUrl, ENT_QUOTES)) ?>">
     <table class="orbit-grid" data-orbit-employee-grid>
         <thead>
             <tr>
-                <th class="orbit-sticky-col orbit-col-employee" rowspan="2"><?= h(__('Nom de la ressource')) ?></th>
-                <th class="orbit-sticky-col-2 orbit-col-team" rowspan="2"><?= h(__('Équipe')) ?></th>
-                <th class="orbit-sticky-col-3 orbit-col-role" rowspan="2"><?= h(__('Rôle')) ?></th>
+                <th class="orbit-sticky-col orbit-col-employee orbit-year-sticky-spacer"></th>
+                <th class="orbit-sticky-col-2 orbit-col-team orbit-year-sticky-spacer"></th>
+                <th class="orbit-sticky-col-3 orbit-col-role orbit-year-sticky-spacer"></th>
+                <th class="orbit-year-control-col" rowspan="2">
+                    <button class="orbit-year-control-button" type="button" data-grid-shift="previous" aria-label="<?= h(__('Année précédente')) ?>">
+                        <span class="orbit-command-icon">←</span>
+                        <span><?= h(__('Année précédente')) ?></span>
+                    </button>
+                </th>
                 <?php foreach ($monthGroups as $year => $yearGroup) : ?>
                     <th class="orbit-year-col" colspan="<?= h((string)count($yearGroup['months'])) ?>"><?= h($year) ?></th>
                 <?php endforeach; ?>
-                <th rowspan="2"><?= h(__('État')) ?></th>
+                <th class="orbit-year-control-col" rowspan="2">
+                    <button class="orbit-year-control-button" type="button" data-grid-shift="next" aria-label="<?= h(__('Année suivante')) ?>">
+                        <span class="orbit-command-icon">→</span>
+                        <span><?= h(__('Année suivante')) ?></span>
+                    </button>
+                </th>
+                <th class="orbit-year-status-spacer"></th>
             </tr>
             <tr>
+                <th class="orbit-sticky-col orbit-col-employee"><?= h(__('Nom de la ressource')) ?></th>
+                <th class="orbit-sticky-col-2 orbit-col-team"><?= h(__('Équipe')) ?></th>
+                <th class="orbit-sticky-col-3 orbit-col-role"><?= h(__('Rôle')) ?></th>
                 <?php foreach ($months as $month) : ?>
                     <th class="orbit-month-col orbit-month-header-cell" data-month-column="<?= h($month['key']) ?>"><?= h($month['shortLabel']) ?></th>
                 <?php endforeach; ?>
+                <th><?= h(__('État')) ?></th>
             </tr>
         </thead>
         <tbody>
@@ -662,6 +666,7 @@ $modalReturnUrl = function (string $modalId): string {
                         <td class="orbit-sticky-col-3 orbit-col-role">
                             <?= h($roleName) ?>
                         </td>
+                        <td class="orbit-year-control-spacer"></td>
                         <?php foreach ($months as $month) : ?>
                             <?php
                             $activeAssignment = $assignment !== null && $monthIsActive($assignment, $month['key']);
@@ -722,6 +727,7 @@ $modalReturnUrl = function (string $modalId): string {
                                 <?php endif; ?>
                             </td>
                         <?php endforeach; ?>
+                        <td class="orbit-year-control-spacer"></td>
                         <td class="orbit-row-status">
                             <?php if ($isAction) : ?>
                                 <?= h(__('Action')) ?>
@@ -740,9 +746,11 @@ $modalReturnUrl = function (string $modalId): string {
                 <td class="orbit-sticky-col orbit-col-employee"><?= h(__('Total global')) ?></td>
                 <td class="orbit-sticky-col-2 orbit-col-team"><?= h(__('Toutes équipes')) ?></td>
                 <td class="orbit-sticky-col-3 orbit-col-role"><?= h(__('Tous rôles')) ?></td>
+                <td class="orbit-year-control-spacer"></td>
                 <?php foreach ($months as $month) : ?>
                     <td class="orbit-month-col" data-total-month="<?= h($month['key']) ?>"><?= h($formatPercent($globalTotals[$month['key']])) ?></td>
                 <?php endforeach; ?>
+                <td class="orbit-year-control-spacer"></td>
                 <td><?= h(__('Affectations')) ?></td>
             </tr>
             <?php foreach ($teamTotals as $teamName => $totals) : ?>
@@ -750,9 +758,11 @@ $modalReturnUrl = function (string $modalId): string {
                     <td class="orbit-sticky-col orbit-col-employee"><?= h(__('Total équipe')) ?></td>
                     <td class="orbit-sticky-col-2 orbit-col-team"><?= h($teamName) ?></td>
                     <td class="orbit-sticky-col-3 orbit-col-role"><?= h(__('Tous rôles')) ?></td>
+                    <td class="orbit-year-control-spacer"></td>
                     <?php foreach ($months as $month) : ?>
                         <td class="orbit-month-col" data-total-month="<?= h($month['key']) ?>"><?= h($formatPercent($totals[$month['key']])) ?></td>
                     <?php endforeach; ?>
+                    <td class="orbit-year-control-spacer"></td>
                     <td><?= h(__('Affectations')) ?></td>
                 </tr>
             <?php endforeach; ?>
@@ -761,9 +771,11 @@ $modalReturnUrl = function (string $modalId): string {
                     <td class="orbit-sticky-col orbit-col-employee"><?= h(__('Total rôle')) ?></td>
                     <td class="orbit-sticky-col-2 orbit-col-team"><?= h(__('Toutes équipes')) ?></td>
                     <td class="orbit-sticky-col-3 orbit-col-role"><?= h($roleName) ?></td>
+                    <td class="orbit-year-control-spacer"></td>
                     <?php foreach ($months as $month) : ?>
                         <td class="orbit-month-col" data-total-month="<?= h($month['key']) ?>"><?= h($formatPercent($totals[$month['key']])) ?></td>
                     <?php endforeach; ?>
+                    <td class="orbit-year-control-spacer"></td>
                     <td><?= h(__('Affectations')) ?></td>
                 </tr>
             <?php endforeach; ?>
@@ -773,9 +785,11 @@ $modalReturnUrl = function (string $modalId): string {
                     <td class="orbit-sticky-col orbit-col-employee"><?= h(__('Total équipe/rôle')) ?></td>
                     <td class="orbit-sticky-col-2 orbit-col-team"><?= h($teamName) ?></td>
                     <td class="orbit-sticky-col-3 orbit-col-role"><?= h($roleName) ?></td>
+                    <td class="orbit-year-control-spacer"></td>
                     <?php foreach ($months as $month) : ?>
                         <td class="orbit-month-col" data-total-month="<?= h($month['key']) ?>"><?= h($formatPercent($totals[$month['key']])) ?></td>
                     <?php endforeach; ?>
+                    <td class="orbit-year-control-spacer"></td>
                     <td><?= h(__('Affectations')) ?></td>
                 </tr>
             <?php endforeach; ?>
@@ -798,8 +812,6 @@ $modalReturnUrl = function (string $modalId): string {
 (() => {
     const grid = document.querySelector('[data-orbit-employee-grid]');
     const gridShell = document.querySelector('[data-grid-shell]');
-    const gridEdgePrev = document.querySelector('[data-grid-edge-prev]');
-    const gridEdgeNext = document.querySelector('[data-grid-edge-next]');
     if (!grid) {
         return;
     }
@@ -861,21 +873,6 @@ $modalReturnUrl = function (string $modalId): string {
 
     const decodeGridUrl = (url) => String(url || '').replace(/&amp;/g, '&');
 
-    const updateGridEdgeButtons = () => {
-        if (!gridShell) {
-            return;
-        }
-
-        const atStart = gridShell.scrollLeft <= 2;
-        const atEnd = gridShell.scrollLeft + gridShell.clientWidth >= gridShell.scrollWidth - 2;
-        if (gridEdgePrev) {
-            gridEdgePrev.hidden = !atStart;
-        }
-        if (gridEdgeNext) {
-            gridEdgeNext.hidden = !atEnd;
-        }
-    };
-
     const scrollToCurrentMonth = () => {
         if (!gridShell || !currentMonthKey) {
             return;
@@ -887,24 +884,17 @@ $modalReturnUrl = function (string $modalId): string {
         }
 
         currentMonthHeader.scrollIntoView({block: 'nearest', inline: 'start'});
-        requestAnimationFrame(updateGridEdgeButtons);
     };
 
-    gridShell?.addEventListener('scroll', () => {
-        requestAnimationFrame(updateGridEdgeButtons);
-    });
-    window.addEventListener('resize', updateGridEdgeButtons);
-
-    gridEdgePrev?.querySelector('[data-grid-shift="previous"]')?.addEventListener('click', () => {
-        if (gridShell?.dataset.gridPrevUrl) {
-            window.location.assign(decodeGridUrl(gridShell.dataset.gridPrevUrl));
-        }
-    });
-
-    gridEdgeNext?.querySelector('[data-grid-shift="next"]')?.addEventListener('click', () => {
-        if (gridShell?.dataset.gridNextUrl) {
-            window.location.assign(decodeGridUrl(gridShell.dataset.gridNextUrl));
-        }
+    grid.querySelectorAll('[data-grid-shift]').forEach((button) => {
+        button.addEventListener('click', () => {
+            const url = button.dataset.gridShift === 'previous'
+                ? gridShell?.dataset.gridPrevUrl
+                : gridShell?.dataset.gridNextUrl;
+            if (url) {
+                window.location.assign(decodeGridUrl(url));
+            }
+        });
     });
 
     if (gridShell) {
@@ -912,18 +902,41 @@ $modalReturnUrl = function (string $modalId): string {
         let dragStartScrollLeft = 0;
         let isDragging = false;
         let hasDragged = false;
+        let isMouseDragging = false;
+
+        const canStartGridDrag = (event) => !event.target.closest('input, textarea, select, button, a');
+        const startGridDrag = (clientX) => {
+            isDragging = true;
+            hasDragged = false;
+            dragStartX = clientX;
+            dragStartScrollLeft = gridShell.scrollLeft;
+            gridShell.classList.add('is-dragging');
+        };
+        const moveGridDrag = (clientX) => {
+            const deltaX = clientX - dragStartX;
+            if (Math.abs(deltaX) > 3) {
+                hasDragged = true;
+            }
+            gridShell.scrollLeft = dragStartScrollLeft - deltaX;
+        };
+        const stopGridDrag = () => {
+            if (!isDragging) {
+                return;
+            }
+
+            isDragging = false;
+            isMouseDragging = false;
+            gridShell.classList.remove('is-dragging');
+        };
 
         gridShell.addEventListener('pointerdown', (event) => {
             if (event.button !== 0 || event.target.closest('input, textarea, select, button, a')) {
                 return;
             }
 
-            isDragging = true;
-            hasDragged = false;
-            dragStartX = event.clientX;
-            dragStartScrollLeft = gridShell.scrollLeft;
-            gridShell.classList.add('is-dragging');
+            startGridDrag(event.clientX);
             gridShell.setPointerCapture(event.pointerId);
+            event.preventDefault();
         });
 
         gridShell.addEventListener('pointermove', (event) => {
@@ -931,27 +944,45 @@ $modalReturnUrl = function (string $modalId): string {
                 return;
             }
 
-            const deltaX = event.clientX - dragStartX;
-            if (Math.abs(deltaX) > 3) {
-                hasDragged = true;
-            }
-            gridShell.scrollLeft = dragStartScrollLeft - deltaX;
+            moveGridDrag(event.clientX);
+            event.preventDefault();
         });
 
-        const stopGridDrag = (event) => {
+        const stopPointerGridDrag = (event) => {
             if (!isDragging) {
                 return;
             }
 
-            isDragging = false;
-            gridShell.classList.remove('is-dragging');
             if (gridShell.hasPointerCapture(event.pointerId)) {
                 gridShell.releasePointerCapture(event.pointerId);
             }
+            stopGridDrag();
         };
 
-        gridShell.addEventListener('pointerup', stopGridDrag);
-        gridShell.addEventListener('pointercancel', stopGridDrag);
+        gridShell.addEventListener('pointerup', stopPointerGridDrag);
+        gridShell.addEventListener('pointercancel', stopPointerGridDrag);
+        gridShell.addEventListener('mousedown', (event) => {
+            if (event.button !== 0 || !canStartGridDrag(event)) {
+                return;
+            }
+
+            isMouseDragging = true;
+            startGridDrag(event.clientX);
+            event.preventDefault();
+        });
+        window.addEventListener('mousemove', (event) => {
+            if (!isMouseDragging) {
+                return;
+            }
+
+            moveGridDrag(event.clientX);
+            event.preventDefault();
+        });
+        window.addEventListener('mouseup', () => {
+            if (isMouseDragging) {
+                stopGridDrag();
+            }
+        });
         gridShell.addEventListener('click', (event) => {
             if (hasDragged) {
                 event.preventDefault();
@@ -1102,6 +1133,5 @@ $modalReturnUrl = function (string $modalId): string {
     });
 
     scrollToCurrentMonth();
-    updateGridEdgeButtons();
 })();
 </script>
