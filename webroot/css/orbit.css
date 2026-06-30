@@ -736,6 +736,12 @@ textarea {
     overflow: auto;
     max-height: calc(100vh - 238px);
     background: #ffffff;
+    cursor: grab;
+}
+
+.orbit-grid-shell.is-dragging {
+    cursor: grabbing;
+    user-select: none;
 }
 
 .orbit-grid {
@@ -773,7 +779,7 @@ textarea {
 }
 
 .orbit-grid .orbit-month-header-cell {
-    top: 36px;
+    top: 28px;
     z-index: 4;
     text-align: center;
 }
@@ -828,12 +834,12 @@ textarea {
     z-index: 6;
     display: flex;
     align-items: stretch;
-    width: 154px;
+    width: 66px;
     pointer-events: none;
 }
 
 .orbit-grid-edge-prev {
-    left: 0;
+    left: 510px;
 }
 
 .orbit-grid-edge-next {
@@ -843,14 +849,15 @@ textarea {
 
 .orbit-grid-edge-button {
     pointer-events: auto;
-    width: 138px;
+    width: 58px;
     min-height: calc(100% - 10px);
-    margin: 5px 8px;
+    margin: 5px 4px;
     justify-content: center;
     white-space: normal;
     line-height: 1.2;
+    font-size: 11px;
     box-shadow: 0 1px 2px rgba(16, 24, 40, 0.08);
-    background: rgba(255, 255, 255, 0.96);
+    background: #ffffff;
 }
 
 .orbit-col-employee {

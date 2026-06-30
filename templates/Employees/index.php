@@ -859,6 +859,8 @@ $modalReturnUrl = function (string $modalId): string {
         return String(url || '').replace(/\/update-role-allocation\/\d+/, `/update-role-allocation/${roleAssignmentId}`);
     };
 
+    const decodeGridUrl = (url) => String(url || '').replace(/&amp;/g, '&');
+
     const updateGridEdgeButtons = () => {
         if (!gridShell) {
             return;
@@ -895,15 +897,69 @@ $modalReturnUrl = function (string $modalId): string {
 
     gridEdgePrev?.querySelector('[data-grid-shift="previous"]')?.addEventListener('click', () => {
         if (gridShell?.dataset.gridPrevUrl) {
-            window.location.assign(gridShell.dataset.gridPrevUrl);
+            window.location.assign(decodeGridUrl(gridShell.dataset.gridPrevUrl));
         }
     });
 
     gridEdgeNext?.querySelector('[data-grid-shift="next"]')?.addEventListener('click', () => {
         if (gridShell?.dataset.gridNextUrl) {
-            window.location.assign(gridShell.dataset.gridNextUrl);
+            window.location.assign(decodeGridUrl(gridShell.dataset.gridNextUrl));
         }
     });
+
+    if (gridShell) {
+        let dragStartX = 0;
+        let dragStartScrollLeft = 0;
+        let isDragging = false;
+        let hasDragged = false;
+
+        gridShell.addEventListener('pointerdown', (event) => {
+            if (event.button !== 0 || event.target.closest('input, textarea, select, button, a')) {
+                return;
+            }
+
+            isDragging = true;
+            hasDragged = false;
+            dragStartX = event.clientX;
+            dragStartScrollLeft = gridShell.scrollLeft;
+            gridShell.classList.add('is-dragging');
+            gridShell.setPointerCapture(event.pointerId);
+        });
+
+        gridShell.addEventListener('pointermove', (event) => {
+            if (!isDragging) {
+                return;
+            }
+
+            const deltaX = event.clientX - dragStartX;
+            if (Math.abs(deltaX) > 3) {
+                hasDragged = true;
+            }
+            gridShell.scrollLeft = dragStartScrollLeft - deltaX;
+        });
+
+        const stopGridDrag = (event) => {
+            if (!isDragging) {
+                return;
+            }
+
+            isDragging = false;
+            gridShell.classList.remove('is-dragging');
+            if (gridShell.hasPointerCapture(event.pointerId)) {
+                gridShell.releasePointerCapture(event.pointerId);
+            }
+        };
+
+        gridShell.addEventListener('pointerup', stopGridDrag);
+        gridShell.addEventListener('pointercancel', stopGridDrag);
+        gridShell.addEventListener('click', (event) => {
+            if (hasDragged) {
+                event.preventDefault();
+                event.stopPropagation();
+                hasDragged = false;
+            }
+        }, true);
+    }
 
     const updateSplitRoleCells = (sourceInput, fallbackAllocation, segments) => {
         const originalRoleAssignmentId = sourceInput.dataset.roleAssignmentId;
