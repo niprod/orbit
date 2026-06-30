@@ -610,6 +610,15 @@ $modalReturnUrl = function (string $modalId): string {
                 $rowspan = count($rows);
                 $employeeName = trim($employee->first_name . ' ' . $employee->last_name);
                 $employeeLabel = $employeeName !== '' ? $employeeName : __('Sans nom');
+                $defaultAssignment = null;
+                $defaultTeamName = '';
+                foreach ($rows as $candidateRow) {
+                    if (($candidateRow['assignment'] ?? null) !== null) {
+                        $defaultAssignment = $candidateRow['assignment'];
+                        $defaultTeamName = (string)($candidateRow['team'] ?? '');
+                        break;
+                    }
+                }
                 ?>
                 <?php foreach ($rows as $index => $row) : ?>
                     <?php
@@ -662,7 +671,16 @@ $modalReturnUrl = function (string $modalId): string {
                         data-delete-role-message="<?= h($canManageDepartment && $assignment !== null && $roleId !== null ? __('Supprimer le rôle {0} de {1} dans l’équipe {2} ?', $roleName, $employeeLabel, $teamName) : '') ?>"
                     >
                         <?php if ($index === 0) : ?>
-                            <td class="orbit-sticky-col orbit-col-employee orbit-employee-cell" rowspan="<?= h((string)$rowspan) ?>" data-employee-select data-employee-id="<?= h((string)$employee->id) ?>" data-employee-name="<?= h($employeeLabel) ?>" tabindex="0">
+                            <td
+                                class="orbit-sticky-col orbit-col-employee orbit-employee-cell"
+                                rowspan="<?= h((string)$rowspan) ?>"
+                                data-selection-target="resource"
+                                data-employee-id="<?= h((string)$employee->id) ?>"
+                                data-employee-name="<?= h($employeeLabel) ?>"
+                                data-employee-team-assignment-id="<?= h($defaultAssignment !== null ? (string)$defaultAssignment->id : '') ?>"
+                                data-employee-team-name="<?= h($defaultAssignment !== null ? $defaultTeamName : '') ?>"
+                                tabindex="0"
+                            >
                                 <span class="orbit-employee-name"><?= h($employeeLabel) ?></span>
                                 <span class="orbit-employee-meta"><?= h($employee->email) ?></span>
                                 <?php foreach (($employeeDiagnostics['employeeSummary'][(string)$employee->id] ?? []) as $summaryMessage) : ?>
@@ -670,10 +688,33 @@ $modalReturnUrl = function (string $modalId): string {
                                 <?php endforeach; ?>
                             </td>
                         <?php endif; ?>
-                        <td class="orbit-sticky-col-2 orbit-col-team">
+                        <td
+                            class="orbit-sticky-col-2 orbit-col-team orbit-selectable-cell"
+                            data-selection-target="team"
+                            data-employee-id="<?= h((string)$employee->id) ?>"
+                            data-employee-name="<?= h($employeeLabel) ?>"
+                            data-employee-team-assignment-id="<?= h($assignment !== null ? (string)$assignment->id : '') ?>"
+                            data-employee-team-name="<?= h($assignment !== null ? $teamName : '') ?>"
+                            data-delete-team-url="<?= h($canManageDepartment && $assignment !== null ? $this->Url->build(['controller' => 'Employees', 'action' => 'deleteTeamAssignment', $assignment->id]) : '') ?>"
+                            data-delete-team-message="<?= h($canManageDepartment && $assignment !== null ? __('Supprimer l’affectation équipe {0} de {1} ? Les rôles liés à cette affectation seront aussi supprimés.', $teamName, $employeeLabel) : '') ?>"
+                            tabindex="0"
+                        >
                             <?= h($teamName) ?>
                         </td>
-                        <td class="orbit-sticky-col-3 orbit-col-role">
+                        <td
+                            class="orbit-sticky-col-3 orbit-col-role orbit-selectable-cell"
+                            data-selection-target="role"
+                            data-employee-id="<?= h((string)$employee->id) ?>"
+                            data-employee-name="<?= h($employeeLabel) ?>"
+                            data-employee-team-assignment-id="<?= h($assignment !== null ? (string)$assignment->id : '') ?>"
+                            data-employee-team-name="<?= h($assignment !== null ? $teamName : '') ?>"
+                            data-role-id="<?= h($roleId !== null ? (string)$roleId : '') ?>"
+                            data-role-assignment-id="<?= h($roleAssignment !== null ? (string)$roleAssignment->id : '') ?>"
+                            data-role-name="<?= h($roleName) ?>"
+                            data-delete-role-url="<?= h($canManageDepartment && $assignment !== null && $roleId !== null && $roleAssignment !== null ? $this->Url->build(['controller' => 'Employees', 'action' => 'deleteRoleAssignment', $roleAssignment->id]) : '') ?>"
+                            data-delete-role-message="<?= h($canManageDepartment && $assignment !== null && $roleId !== null ? __('Supprimer le rôle {0} de {1} dans l’équipe {2} ?', $roleName, $employeeLabel, $teamName) : '') ?>"
+                            tabindex="0"
+                        >
                             <?= h($roleName) ?>
                         </td>
                         <td class="orbit-year-control-spacer"></td>
@@ -911,7 +952,7 @@ $modalReturnUrl = function (string $modalId): string {
         let hasDragged = false;
         let isMouseDragging = false;
 
-        const canStartGridDrag = (event) => !event.target.closest('input, textarea, select, button, a');
+        const canStartGridDrag = (event) => !event.target.closest('input, textarea, select, button, a, .orbit-sticky-col, .orbit-sticky-col-2, .orbit-sticky-col-3');
         const startGridDrag = (clientX) => {
             isDragging = true;
             hasDragged = false;
@@ -1098,12 +1139,13 @@ $modalReturnUrl = function (string $modalId): string {
         const deleteTeamMessage = target.dataset.deleteTeamMessage || '';
         const deleteRoleUrl = target.dataset.deleteRoleUrl || '';
         const deleteRoleMessage = target.dataset.deleteRoleMessage || '';
+        const selectionType = target.dataset.selectionTarget || 'resource';
         if (!employeeId) {
             return;
         }
 
-        grid.querySelectorAll('[data-employee-row], [data-employee-select]').forEach((node) => {
-            node.classList.toggle('is-selected', node.dataset.employeeId === employeeId);
+        grid.querySelectorAll('[data-selection-target]').forEach((node) => {
+            node.classList.toggle('is-selected', node === target);
         });
 
         window.dispatchEvent(new CustomEvent('orbit:employee-selected', {
@@ -1112,27 +1154,25 @@ $modalReturnUrl = function (string $modalId): string {
                 employeeName,
                 employeeTeamAssignmentId,
                 employeeTeamName,
-                roleAssignmentId,
-                roleId,
-                roleName,
-                deleteTeamUrl,
-                deleteTeamMessage,
-                deleteRoleUrl,
-                deleteRoleMessage,
+                selectionType,
+                roleAssignmentId: selectionType === 'role' ? roleAssignmentId : '',
+                roleId: selectionType === 'role' ? roleId : '',
+                roleName: selectionType === 'role' ? roleName : '',
+                deleteTeamUrl: selectionType === 'team' ? deleteTeamUrl : '',
+                deleteTeamMessage: selectionType === 'team' ? deleteTeamMessage : '',
+                deleteRoleUrl: selectionType === 'role' ? deleteRoleUrl : '',
+                deleteRoleMessage: selectionType === 'role' ? deleteRoleMessage : '',
             },
         }));
     };
 
-    grid.querySelectorAll('[data-employee-row]').forEach((row) => {
-        row.addEventListener('click', (event) => {
+    grid.querySelectorAll('[data-selection-target]').forEach((cell) => {
+        cell.addEventListener('click', (event) => {
             if (event.target.closest('a, input, button')) {
                 return;
             }
-            selectEmployee(row);
+            selectEmployee(cell);
         });
-    });
-
-    grid.querySelectorAll('[data-employee-select]').forEach((cell) => {
         cell.addEventListener('keydown', (event) => {
             if (event.key === 'Enter' || event.key === ' ') {
                 event.preventDefault();

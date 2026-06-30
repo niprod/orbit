@@ -54,6 +54,10 @@ class EmployeesControllerTest extends TestCase
         $this->assertResponseContains('orbit-employee-role-add-10');
         $this->assertResponseContains('data-employee-add-team-button');
         $this->assertResponseContains('data-employee-add-role-button');
+        $this->assertResponseContains('data-selection-target="resource"');
+        $this->assertResponseContains('data-selection-target="team"');
+        $this->assertResponseContains('data-selection-target="role"');
+        $this->assertResponseNotContains('data-employee-select');
         $this->assertResponseContains('orbit-employee-archive-modal');
         $this->assertResponseContains('data-employee-archive-button');
         $this->assertResponseContains('data-employee-delete-button');
