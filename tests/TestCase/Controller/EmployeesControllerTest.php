@@ -76,6 +76,18 @@ class EmployeesControllerTest extends TestCase
         $this->assertResponseContains('update-role-allocation');
         $this->assertResponseContains('data-total-month="2026-01">1,6<');
         $this->assertResponseNotContains('data-total-month="2026-01">160<');
+        $body = (string)$this->_response->getBody();
+        $tbody = substr($body, strpos($body, '<tbody>') ?: 0);
+        $this->assertStringNotContainsString('Total rôle', $tbody);
+        $this->assertStringNotContainsString('Total équipe/rôle', $tbody);
+        $globalTotalPosition = strpos($tbody, 'Total global');
+        $teamTotalPosition = strpos($tbody, 'Total équipe');
+        $employeePosition = strpos($tbody, 'Ada Lovelace');
+        $this->assertNotFalse($globalTotalPosition);
+        $this->assertNotFalse($teamTotalPosition);
+        $this->assertNotFalse($employeePosition);
+        $this->assertGreaterThan($globalTotalPosition, $teamTotalPosition);
+        $this->assertGreaterThan($teamTotalPosition, $employeePosition);
         $this->assertResponseNotContains('Occ. équipe');
         $this->assertResponseNotContains('Alloc. rôle');
         $this->assertResponseNotContains('Hors période');

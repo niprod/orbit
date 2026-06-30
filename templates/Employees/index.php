@@ -65,10 +65,6 @@ $addToTotals = static function (array &$totals, string $key, string $monthKey, f
     $totals[$key][$monthKey] += $value;
 };
 
-$teamRoleKey = static function (string $teamName, string $roleName): string {
-    return rawurlencode($teamName) . '|' . rawurlencode($roleName);
-};
-
 $currentMonthKey = $currentMonthKey ?? (date('Y-m'));
 $firstMonth = $currentMonthKey;
 $employeeDiagnostics = $employeeDiagnostics ?? [
@@ -78,8 +74,77 @@ $employeeDiagnostics = $employeeDiagnostics ?? [
 ];
 $globalTotals = $emptyMonthTotals();
 $teamTotals = [];
-$roleTotals = [];
-$teamRoleTotals = [];
+$employeeGridGroups = [];
+
+$buildEmployeeRows = static function ($employee): array {
+    $assignments = $employee->employee_team_assignments ?? [];
+    $rows = [];
+    foreach ($assignments as $assignment) {
+        $teamName = $assignment->team->name ?? __('Équipe inconnue');
+        $roleAssignments = $assignment->employee_role_assignments ?? [];
+        $groupedRoleAssignments = [];
+        foreach ($roleAssignments as $roleAssignment) {
+            $roleId = (int)$roleAssignment->role_id;
+            if (!isset($groupedRoleAssignments[$roleId])) {
+                $groupedRoleAssignments[$roleId] = [
+                    'team' => $teamName,
+                    'roleId' => $roleId,
+                    'role' => $roleAssignment->role->name ?? __('Rôle inconnu'),
+                    'assignment' => $assignment,
+                    'roleAssignments' => [],
+                ];
+            }
+            $groupedRoleAssignments[$roleId]['roleAssignments'][] = $roleAssignment;
+        }
+
+        foreach ($groupedRoleAssignments as &$group) {
+            usort($group['roleAssignments'], static function ($left, $right): int {
+                return [$left->start_month, $left->end_month ?? '', $left->id] <=> [$right->start_month, $right->end_month ?? '', $right->id];
+            });
+            $group['primaryRoleAssignment'] = $group['roleAssignments'][0] ?? null;
+        }
+        unset($group);
+        uasort($groupedRoleAssignments, static function (array $left, array $right): int {
+            return strcmp($left['role'], $right['role']);
+        });
+
+        if ($groupedRoleAssignments === []) {
+            $rows[] = [
+                'team' => $teamName,
+                'role' => '',
+                'roleId' => null,
+                'assignment' => $assignment,
+                'roleAssignments' => [],
+                'primaryRoleAssignment' => null,
+                'isAction' => false,
+                'actionType' => null,
+            ];
+            continue;
+        }
+
+        foreach ($groupedRoleAssignments as $group) {
+            $rows[] = $group + [
+                'isAction' => false,
+                'actionType' => null,
+            ];
+        }
+    }
+
+    if ($rows === []) {
+        $rows[] = [
+            'team' => '',
+            'role' => '',
+            'roleId' => null,
+            'assignment' => null,
+            'roleAssignments' => [],
+            'primaryRoleAssignment' => null,
+            'isAction' => false,
+            'actionType' => null,
+        ];
+    }
+
+    return $rows;
+};
 
 $diagnosticMessage = static function (?array $diagnostic): ?string {
     if ($diagnostic === null || empty($diagnostic['message'])) {
@@ -128,6 +193,75 @@ $gridShellAfterUrl = $this->Url->build([
         'grid_years_after' => $gridYearsAfter + 1,
     ],
 ]);
+$employees = is_array($employees) ? $employees : iterator_to_array($employees);
+foreach ($employees as $gridEmployee) {
+    $rows = $buildEmployeeRows($gridEmployee);
+    $employeeName = trim($gridEmployee->first_name . ' ' . $gridEmployee->last_name);
+    $employeeLabel = $employeeName !== '' ? $employeeName : __('Sans nom');
+    $rowsByTeam = [];
+
+    foreach ($rows as $row) {
+        $teamName = (string)$row['team'];
+        if (!isset($rowsByTeam[$teamName])) {
+            $rowsByTeam[$teamName] = [];
+        }
+        $rowsByTeam[$teamName][] = $row;
+
+        $assignment = $row['assignment'];
+        $roleAssignments = $row['roleAssignments'] ?? [];
+        foreach ($months as $month) {
+            if ($assignment === null || !$monthIsActive($assignment, $month['key'])) {
+                continue;
+            }
+
+            $activeRowRoleAssignment = null;
+            foreach ($roleAssignments as $candidateRoleAssignment) {
+                if ($monthIsActive($candidateRoleAssignment, $month['key'])) {
+                    $activeRowRoleAssignment = $candidateRoleAssignment;
+                    break;
+                }
+            }
+
+            if ($activeRowRoleAssignment === null) {
+                continue;
+            }
+
+            $capacityValue = (float)$activeRowRoleAssignment->allocation_percent;
+            $globalTotals[$month['key']] += $capacityValue;
+            if ($teamName !== '') {
+                $addToTotals($teamTotals, $teamName, $month['key'], $capacityValue);
+            }
+        }
+    }
+
+    foreach ($rowsByTeam as $teamName => $teamRows) {
+        if (!isset($employeeGridGroups[$teamName])) {
+            $employeeGridGroups[$teamName] = [
+                'team' => $teamName,
+                'employees' => [],
+            ];
+        }
+
+        $defaultAssignment = null;
+        $defaultTeamName = '';
+        foreach ($teamRows as $candidateRow) {
+            if (($candidateRow['assignment'] ?? null) !== null) {
+                $defaultAssignment = $candidateRow['assignment'];
+                $defaultTeamName = (string)($candidateRow['team'] ?? '');
+                break;
+            }
+        }
+
+        $employeeGridGroups[$teamName]['employees'][] = [
+            'employee' => $gridEmployee,
+            'employeeLabel' => $employeeLabel,
+            'rows' => $teamRows,
+            'rowspan' => count($teamRows),
+            'defaultAssignment' => $defaultAssignment,
+            'defaultTeamName' => $defaultTeamName,
+        ];
+    }
+}
 $modalReturnUrl = function (string $modalId): string {
     return $this->Url->build([
         'controller' => 'Employees',
@@ -539,310 +673,209 @@ $modalReturnUrl = function (string $modalId): string {
             </tr>
         </thead>
         <tbody>
-            <?php foreach ($employees as $employee) : ?>
+            <tr class="orbit-total-row" data-total-row="global">
+                <td class="orbit-sticky-col orbit-col-employee"><?= h(__('Total global')) ?></td>
+                <td class="orbit-sticky-col-2 orbit-col-team"></td>
+                <td class="orbit-sticky-col-3 orbit-col-role"></td>
+                <td class="orbit-year-control-spacer"></td>
+                <?php foreach ($months as $month) : ?>
+                    <td class="orbit-month-col" data-total-month="<?= h($month['key']) ?>"><?= h($formatEtp($globalTotals[$month['key']])) ?></td>
+                <?php endforeach; ?>
+                <td class="orbit-year-control-spacer"></td>
+                <td></td>
+            </tr>
+            <?php foreach ($employeeGridGroups as $teamGroup) : ?>
                 <?php
-                $assignments = $employee->employee_team_assignments ?? [];
-                $rows = [];
-                foreach ($assignments as $assignment) {
-                    $teamName = $assignment->team->name ?? __('Équipe inconnue');
-                    $roleAssignments = $assignment->employee_role_assignments ?? [];
-                    $groupedRoleAssignments = [];
-                    foreach ($roleAssignments as $roleAssignment) {
-                        $roleId = (int)$roleAssignment->role_id;
-                        if (!isset($groupedRoleAssignments[$roleId])) {
-                            $groupedRoleAssignments[$roleId] = [
-                                'team' => $teamName,
-                                'roleId' => $roleId,
-                                'role' => $roleAssignment->role->name ?? __('Rôle inconnu'),
-                                'assignment' => $assignment,
-                                'roleAssignments' => [],
-                            ];
-                        }
-                        $groupedRoleAssignments[$roleId]['roleAssignments'][] = $roleAssignment;
-                    }
-
-                    foreach ($groupedRoleAssignments as &$group) {
-                        usort($group['roleAssignments'], static function ($left, $right): int {
-                            return [$left->start_month, $left->end_month ?? '', $left->id] <=> [$right->start_month, $right->end_month ?? '', $right->id];
-                        });
-                        $group['primaryRoleAssignment'] = $group['roleAssignments'][0] ?? null;
-                    }
-                    unset($group);
-                    uasort($groupedRoleAssignments, static function (array $left, array $right): int {
-                        return strcmp($left['role'], $right['role']);
-                    });
-
-                    if ($groupedRoleAssignments === []) {
-                        $rows[] = [
-                            'team' => $teamName,
-                            'role' => '',
-                            'roleId' => null,
-                            'assignment' => $assignment,
-                            'roleAssignments' => [],
-                            'primaryRoleAssignment' => null,
-                            'isAction' => false,
-                            'actionType' => null,
-                        ];
-                        continue;
-                    }
-
-                    foreach ($groupedRoleAssignments as $group) {
-                        $rows[] = $group + [
-                            'isAction' => false,
-                            'actionType' => null,
-                        ];
-                    }
-                }
-
-                if ($rows === []) {
-                    $rows[] = [
-                        'team' => '',
-                        'role' => '',
-                        'roleId' => null,
-                        'assignment' => null,
-                        'roleAssignments' => [],
-                        'primaryRoleAssignment' => null,
-                        'isAction' => false,
-                        'actionType' => null,
-                    ];
-                }
-
-                $rowspan = count($rows);
-                $employeeName = trim($employee->first_name . ' ' . $employee->last_name);
-                $employeeLabel = $employeeName !== '' ? $employeeName : __('Sans nom');
-                $defaultAssignment = null;
-                $defaultTeamName = '';
-                foreach ($rows as $candidateRow) {
-                    if (($candidateRow['assignment'] ?? null) !== null) {
-                        $defaultAssignment = $candidateRow['assignment'];
-                        $defaultTeamName = (string)($candidateRow['team'] ?? '');
-                        break;
-                    }
-                }
+                $teamName = (string)$teamGroup['team'];
+                $totals = $teamTotals[$teamName] ?? $emptyMonthTotals();
                 ?>
-                <?php foreach ($rows as $index => $row) : ?>
+                <?php if ($teamName !== '') : ?>
+                    <tr class="orbit-total-row orbit-subtotal-row" data-total-row="team" data-total-key="<?= h($teamName) ?>">
+                        <td class="orbit-sticky-col orbit-col-employee"><?= h(__('Total équipe')) ?></td>
+                        <td class="orbit-sticky-col-2 orbit-col-team"><?= h($teamName) ?></td>
+                        <td class="orbit-sticky-col-3 orbit-col-role"></td>
+                        <td class="orbit-year-control-spacer"></td>
+                        <?php foreach ($months as $month) : ?>
+                            <td class="orbit-month-col" data-total-month="<?= h($month['key']) ?>"><?= h($formatEtp($totals[$month['key']])) ?></td>
+                        <?php endforeach; ?>
+                        <td class="orbit-year-control-spacer"></td>
+                        <td></td>
+                    </tr>
+                <?php endif; ?>
+                <?php foreach ($teamGroup['employees'] as $employeeGroup) : ?>
                     <?php
-                    $assignment = $row['assignment'];
-                    $roleAssignments = $row['roleAssignments'] ?? [];
-                    $roleAssignment = $row['primaryRoleAssignment'] ?? null;
-                    $isAction = $row['isAction'];
-                    $teamName = (string)$row['team'];
-                    $roleName = (string)$row['role'];
-                    $roleId = $row['roleId'] ?? null;
-                    $rowDiagnosticMessages = [];
-                    foreach ($months as $rowMonth) {
-                        if ($assignment === null || !$monthIsActive($assignment, $rowMonth['key'])) {
-                            continue;
-                        }
+                    $employee = $employeeGroup['employee'];
+                    $employeeLabel = $employeeGroup['employeeLabel'];
+                    $rows = $employeeGroup['rows'];
+                    $rowspan = $employeeGroup['rowspan'];
+                    $defaultAssignment = $employeeGroup['defaultAssignment'];
+                    $defaultTeamName = $employeeGroup['defaultTeamName'];
+                    ?>
+                    <?php foreach ($rows as $index => $row) : ?>
+                        <?php
+                        $assignment = $row['assignment'];
+                        $roleAssignments = $row['roleAssignments'] ?? [];
+                        $roleAssignment = $row['primaryRoleAssignment'] ?? null;
+                        $isAction = $row['isAction'];
+                        $teamName = (string)$row['team'];
+                        $roleName = (string)$row['role'];
+                        $roleId = $row['roleId'] ?? null;
+                        $rowDiagnosticMessages = [];
+                        foreach ($months as $rowMonth) {
+                            if ($assignment === null || !$monthIsActive($assignment, $rowMonth['key'])) {
+                                continue;
+                            }
 
-                        $activeRowRoleAssignment = null;
-                        foreach ($roleAssignments as $candidateRoleAssignment) {
-                            if ($monthIsActive($candidateRoleAssignment, $rowMonth['key'])) {
-                                $activeRowRoleAssignment = $candidateRoleAssignment;
-                                break;
+                            $activeRowRoleAssignment = null;
+                            foreach ($roleAssignments as $candidateRoleAssignment) {
+                                if ($monthIsActive($candidateRoleAssignment, $rowMonth['key'])) {
+                                    $activeRowRoleAssignment = $candidateRoleAssignment;
+                                    break;
+                                }
+                            }
+
+                            if ($activeRowRoleAssignment === null) {
+                                continue;
+                            }
+
+                            $employeeMonthDiagnostic = $employeeDiagnostics['employeeMonths'][(string)$employee->id][$rowMonth['key']] ?? null;
+                            $employeeMessage = $diagnosticMessage($employeeMonthDiagnostic);
+                            if ($employeeMessage !== null) {
+                                $rowDiagnosticMessages[] = $employeeMessage;
                             }
                         }
-
-                        if ($activeRowRoleAssignment === null) {
-                            continue;
-                        }
-
-                        $employeeMonthDiagnostic = $employeeDiagnostics['employeeMonths'][(string)$employee->id][$rowMonth['key']] ?? null;
-                        $employeeMessage = $diagnosticMessage($employeeMonthDiagnostic);
-                        if ($employeeMessage !== null) {
-                            $rowDiagnosticMessages[] = $employeeMessage;
-                        }
-                    }
-                    $rowDiagnosticMessages = array_values(array_unique($rowDiagnosticMessages));
-                    ?>
-                    <tr
-                        class="<?= $isAction ? 'orbit-action-row' : '' ?>"
-                        data-employee-row
-                        data-employee-id="<?= h((string)$employee->id) ?>"
-                        data-employee-name="<?= h($employeeLabel) ?>"
-                        data-employee-team-assignment-id="<?= h($assignment !== null ? (string)$assignment->id : '') ?>"
-                        data-employee-team-name="<?= h($assignment !== null ? $teamName : '') ?>"
-                        data-delete-team-url="<?= h($canManageDepartment && $assignment !== null ? $this->Url->build(['controller' => 'Employees', 'action' => 'deleteTeamAssignment', $assignment->id]) : '') ?>"
-                        data-delete-team-message="<?= h($canManageDepartment && $assignment !== null ? __('Supprimer l’affectation équipe {0} de {1} ? Les rôles liés à cette affectation seront aussi supprimés.', $teamName, $employeeLabel) : '') ?>"
-                        data-role-id="<?= h($roleId !== null ? (string)$roleId : '') ?>"
-                        data-role-assignment-id="<?= h($roleAssignment !== null ? (string)$roleAssignment->id : '') ?>"
-                        data-role-name="<?= h($roleName) ?>"
-                        data-delete-role-url="<?= h($canManageDepartment && $assignment !== null && $roleId !== null && $roleAssignment !== null ? $this->Url->build(['controller' => 'Employees', 'action' => 'deleteRoleAssignment', $roleAssignment->id]) : '') ?>"
-                        data-delete-role-message="<?= h($canManageDepartment && $assignment !== null && $roleId !== null ? __('Supprimer le rôle {0} de {1} dans l’équipe {2} ?', $roleName, $employeeLabel, $teamName) : '') ?>"
-                    >
-                        <?php if ($index === 0) : ?>
-                            <td
-                                class="orbit-sticky-col orbit-col-employee orbit-employee-cell"
-                                rowspan="<?= h((string)$rowspan) ?>"
-                                data-selection-target="resource"
-                                data-employee-id="<?= h((string)$employee->id) ?>"
-                                data-employee-name="<?= h($employeeLabel) ?>"
-                                data-employee-team-assignment-id="<?= h($defaultAssignment !== null ? (string)$defaultAssignment->id : '') ?>"
-                                data-employee-team-name="<?= h($defaultAssignment !== null ? $defaultTeamName : '') ?>"
-                                tabindex="0"
-                            >
-                                <span class="orbit-employee-name"><?= h($employeeLabel) ?></span>
-                                <span class="orbit-employee-meta"><?= h($employee->email) ?></span>
-                                <?php foreach (($employeeDiagnostics['employeeSummary'][(string)$employee->id] ?? []) as $summaryMessage) : ?>
-                                    <span class="orbit-cell-note" data-employee-diagnostic-summary><?= h($summaryMessage) ?></span>
-                                <?php endforeach; ?>
-                            </td>
-                        <?php endif; ?>
-                        <td
-                            class="orbit-sticky-col-2 orbit-col-team orbit-selectable-cell"
-                            data-selection-target="team"
+                        $rowDiagnosticMessages = array_values(array_unique($rowDiagnosticMessages));
+                        ?>
+                        <tr
+                            class="<?= $isAction ? 'orbit-action-row' : '' ?>"
+                            data-employee-row
                             data-employee-id="<?= h((string)$employee->id) ?>"
                             data-employee-name="<?= h($employeeLabel) ?>"
                             data-employee-team-assignment-id="<?= h($assignment !== null ? (string)$assignment->id : '') ?>"
                             data-employee-team-name="<?= h($assignment !== null ? $teamName : '') ?>"
                             data-delete-team-url="<?= h($canManageDepartment && $assignment !== null ? $this->Url->build(['controller' => 'Employees', 'action' => 'deleteTeamAssignment', $assignment->id]) : '') ?>"
                             data-delete-team-message="<?= h($canManageDepartment && $assignment !== null ? __('Supprimer l’affectation équipe {0} de {1} ? Les rôles liés à cette affectation seront aussi supprimés.', $teamName, $employeeLabel) : '') ?>"
-                            tabindex="0"
-                        >
-                            <?= h($teamName) ?>
-                        </td>
-                        <td
-                            class="orbit-sticky-col-3 orbit-col-role orbit-selectable-cell"
-                            data-selection-target="role"
-                            data-employee-id="<?= h((string)$employee->id) ?>"
-                            data-employee-name="<?= h($employeeLabel) ?>"
-                            data-employee-team-assignment-id="<?= h($assignment !== null ? (string)$assignment->id : '') ?>"
-                            data-employee-team-name="<?= h($assignment !== null ? $teamName : '') ?>"
                             data-role-id="<?= h($roleId !== null ? (string)$roleId : '') ?>"
                             data-role-assignment-id="<?= h($roleAssignment !== null ? (string)$roleAssignment->id : '') ?>"
                             data-role-name="<?= h($roleName) ?>"
                             data-delete-role-url="<?= h($canManageDepartment && $assignment !== null && $roleId !== null && $roleAssignment !== null ? $this->Url->build(['controller' => 'Employees', 'action' => 'deleteRoleAssignment', $roleAssignment->id]) : '') ?>"
                             data-delete-role-message="<?= h($canManageDepartment && $assignment !== null && $roleId !== null ? __('Supprimer le rôle {0} de {1} dans l’équipe {2} ?', $roleName, $employeeLabel, $teamName) : '') ?>"
-                            tabindex="0"
                         >
-                            <?= h($roleName) ?>
-                        </td>
-                        <td class="orbit-year-control-spacer"></td>
-                        <?php foreach ($months as $month) : ?>
-                            <?php
-                            $activeAssignment = $assignment !== null && $monthIsActive($assignment, $month['key']);
-                            $activeRowRoleAssignment = null;
-                            foreach ($roleAssignments as $candidateRoleAssignment) {
-                                if ($monthIsActive($candidateRoleAssignment, $month['key'])) {
-                                    $activeRowRoleAssignment = $candidateRoleAssignment;
-                                    break;
-                                }
-                            }
-                            $employeeMonthDiagnostic = $employeeDiagnostics['employeeMonths'][(string)$employee->id][$month['key']] ?? null;
-                            $cellMessages = array_values(array_filter([
-                                $activeRowRoleAssignment !== null ? $diagnosticMessage($employeeMonthDiagnostic) : null,
-                            ]));
-                            $cellDiagnosticMessage = implode(' ', array_unique($cellMessages));
-                            $capacityValue = $activeAssignment && $activeRowRoleAssignment !== null
-                                ? (float)$activeRowRoleAssignment->allocation_percent
-                                : null;
-                            if ($capacityValue !== null) {
-                                $globalTotals[$month['key']] += $capacityValue;
-                                $addToTotals($teamTotals, $teamName, $month['key'], $capacityValue);
-                                $addToTotals($roleTotals, $roleName, $month['key'], $capacityValue);
-                                $addToTotals($teamRoleTotals, $teamRoleKey($teamName, $roleName), $month['key'], $capacityValue);
-                            }
-                            $stateClass = $cellDiagnosticMessage !== '' ? ' orbit-diagnostic-error' : '';
-                            ?>
+                            <?php if ($index === 0) : ?>
+                                <td
+                                    class="orbit-sticky-col orbit-col-employee orbit-employee-cell"
+                                    rowspan="<?= h((string)$rowspan) ?>"
+                                    data-selection-target="resource"
+                                    data-employee-id="<?= h((string)$employee->id) ?>"
+                                    data-employee-name="<?= h($employeeLabel) ?>"
+                                    data-employee-team-assignment-id="<?= h($defaultAssignment !== null ? (string)$defaultAssignment->id : '') ?>"
+                                    data-employee-team-name="<?= h($defaultAssignment !== null ? $defaultTeamName : '') ?>"
+                                    tabindex="0"
+                                >
+                                    <span class="orbit-employee-name"><?= h($employeeLabel) ?></span>
+                                    <span class="orbit-employee-meta"><?= h($employee->email) ?></span>
+                                    <?php foreach (($employeeDiagnostics['employeeSummary'][(string)$employee->id] ?? []) as $summaryMessage) : ?>
+                                        <span class="orbit-cell-note" data-employee-diagnostic-summary><?= h($summaryMessage) ?></span>
+                                    <?php endforeach; ?>
+                                </td>
+                            <?php endif; ?>
                             <td
-                                class="orbit-month-col<?= h($stateClass) ?>"
-                                data-month="<?= h($month['key']) ?>"
-                                data-diagnostic-cell
+                                class="orbit-sticky-col-2 orbit-col-team orbit-selectable-cell"
+                                data-selection-target="team"
                                 data-employee-id="<?= h((string)$employee->id) ?>"
+                                data-employee-name="<?= h($employeeLabel) ?>"
                                 data-employee-team-assignment-id="<?= h($assignment !== null ? (string)$assignment->id : '') ?>"
-                                data-active-assignment="<?= $activeAssignment ? '1' : '0' ?>"
+                                data-employee-team-name="<?= h($assignment !== null ? $teamName : '') ?>"
+                                data-delete-team-url="<?= h($canManageDepartment && $assignment !== null ? $this->Url->build(['controller' => 'Employees', 'action' => 'deleteTeamAssignment', $assignment->id]) : '') ?>"
+                                data-delete-team-message="<?= h($canManageDepartment && $assignment !== null ? __('Supprimer l’affectation équipe {0} de {1} ? Les rôles liés à cette affectation seront aussi supprimés.', $teamName, $employeeLabel) : '') ?>"
+                                tabindex="0"
                             >
+                                <?= h($teamName) ?>
+                            </td>
+                            <td
+                                class="orbit-sticky-col-3 orbit-col-role orbit-selectable-cell"
+                                data-selection-target="role"
+                                data-employee-id="<?= h((string)$employee->id) ?>"
+                                data-employee-name="<?= h($employeeLabel) ?>"
+                                data-employee-team-assignment-id="<?= h($assignment !== null ? (string)$assignment->id : '') ?>"
+                                data-employee-team-name="<?= h($assignment !== null ? $teamName : '') ?>"
+                                data-role-id="<?= h($roleId !== null ? (string)$roleId : '') ?>"
+                                data-role-assignment-id="<?= h($roleAssignment !== null ? (string)$roleAssignment->id : '') ?>"
+                                data-role-name="<?= h($roleName) ?>"
+                                data-delete-role-url="<?= h($canManageDepartment && $assignment !== null && $roleId !== null && $roleAssignment !== null ? $this->Url->build(['controller' => 'Employees', 'action' => 'deleteRoleAssignment', $roleAssignment->id]) : '') ?>"
+                                data-delete-role-message="<?= h($canManageDepartment && $assignment !== null && $roleId !== null ? __('Supprimer le rôle {0} de {1} dans l’équipe {2} ?', $roleName, $employeeLabel, $teamName) : '') ?>"
+                                tabindex="0"
+                            >
+                                <?= h($roleName) ?>
+                            </td>
+                            <td class="orbit-year-control-spacer"></td>
+                            <?php foreach ($months as $month) : ?>
+                                <?php
+                                $activeAssignment = $assignment !== null && $monthIsActive($assignment, $month['key']);
+                                $activeRowRoleAssignment = null;
+                                foreach ($roleAssignments as $candidateRoleAssignment) {
+                                    if ($monthIsActive($candidateRoleAssignment, $month['key'])) {
+                                        $activeRowRoleAssignment = $candidateRoleAssignment;
+                                        break;
+                                    }
+                                }
+                                $employeeMonthDiagnostic = $employeeDiagnostics['employeeMonths'][(string)$employee->id][$month['key']] ?? null;
+                                $cellMessages = array_values(array_filter([
+                                    $activeRowRoleAssignment !== null ? $diagnosticMessage($employeeMonthDiagnostic) : null,
+                                ]));
+                                $cellDiagnosticMessage = implode(' ', array_unique($cellMessages));
+                                $capacityValue = $activeAssignment && $activeRowRoleAssignment !== null
+                                    ? (float)$activeRowRoleAssignment->allocation_percent
+                                    : null;
+                                $stateClass = $cellDiagnosticMessage !== '' ? ' orbit-diagnostic-error' : '';
+                                ?>
+                                <td
+                                    class="orbit-month-col<?= h($stateClass) ?>"
+                                    data-month="<?= h($month['key']) ?>"
+                                    data-diagnostic-cell
+                                    data-employee-id="<?= h((string)$employee->id) ?>"
+                                    data-employee-team-assignment-id="<?= h($assignment !== null ? (string)$assignment->id : '') ?>"
+                                    data-active-assignment="<?= $activeAssignment ? '1' : '0' ?>"
+                                >
+                                    <?php if ($isAction) : ?>
+                                        &nbsp;
+                                        <span class="orbit-cell-note" data-cell-diagnostic<?= $cellDiagnosticMessage === '' ? ' hidden' : '' ?>><?= h($cellDiagnosticMessage) ?></span>
+                                    <?php elseif ($activeAssignment && $activeRowRoleAssignment !== null) : ?>
+                                        <input
+                                            class="orbit-cell-input"
+                                            type="text"
+                                            value="<?= h($formatPercent($activeRowRoleAssignment->allocation_percent)) ?>"
+                                            aria-label="<?= h(__('Affectation {0} {1} {2}', $employeeLabel, $roleName, $month['label'])) ?>"
+                                            data-allocation-input
+                                            data-update-url="<?= h($this->Url->build(['controller' => 'Employees', 'action' => 'updateRoleAllocation', $activeRowRoleAssignment->id])) ?>"
+                                            data-employee-id="<?= h((string)$employee->id) ?>"
+                                            data-employee-team-assignment-id="<?= h((string)$assignment->id) ?>"
+                                            data-role-assignment-id="<?= h((string)$activeRowRoleAssignment->id) ?>"
+                                            data-month="<?= h($month['key']) ?>"
+                                            data-capacity-percent="<?= h($formatPercent($capacityValue)) ?>"
+                                            data-total-team="<?= h($teamName) ?>"
+                                        >
+                                        <span class="orbit-cell-note" data-cell-diagnostic<?= $cellDiagnosticMessage === '' ? ' hidden' : '' ?>><?= h($cellDiagnosticMessage) ?></span>
+                                    <?php else : ?>
+                                        <span class="orbit-cell-note" data-cell-diagnostic<?= $cellDiagnosticMessage === '' ? ' hidden' : '' ?>><?= h($cellDiagnosticMessage) ?></span>
+                                    <?php endif; ?>
+                                </td>
+                            <?php endforeach; ?>
+                            <td class="orbit-year-control-spacer"></td>
+                            <td class="orbit-row-status">
                                 <?php if ($isAction) : ?>
-                                    &nbsp;
-                                    <span class="orbit-cell-note" data-cell-diagnostic<?= $cellDiagnosticMessage === '' ? ' hidden' : '' ?>><?= h($cellDiagnosticMessage) ?></span>
-                                <?php elseif ($activeAssignment && $activeRowRoleAssignment !== null) : ?>
-                                    <input
-                                        class="orbit-cell-input"
-                                        type="text"
-                                        value="<?= h($formatPercent($activeRowRoleAssignment->allocation_percent)) ?>"
-                                        aria-label="<?= h(__('Affectation {0} {1} {2}', $employeeLabel, $roleName, $month['label'])) ?>"
-                                        data-allocation-input
-                                        data-update-url="<?= h($this->Url->build(['controller' => 'Employees', 'action' => 'updateRoleAllocation', $activeRowRoleAssignment->id])) ?>"
-                                        data-employee-id="<?= h((string)$employee->id) ?>"
-                                        data-employee-team-assignment-id="<?= h((string)$assignment->id) ?>"
-                                        data-role-assignment-id="<?= h((string)$activeRowRoleAssignment->id) ?>"
-                                        data-month="<?= h($month['key']) ?>"
-                                        data-capacity-percent="<?= h($formatPercent($capacityValue)) ?>"
-                                        data-total-team="<?= h($teamName) ?>"
-                                        data-total-role="<?= h($roleName) ?>"
-                                        data-total-team-role="<?= h($teamRoleKey($teamName, $roleName)) ?>"
-                                    >
-                                    <span class="orbit-cell-note" data-cell-diagnostic<?= $cellDiagnosticMessage === '' ? ' hidden' : '' ?>><?= h($cellDiagnosticMessage) ?></span>
+                                    <?= h(__('Action')) ?>
+                                <?php elseif ($rowDiagnosticMessages !== []) : ?>
+                                    <span class="orbit-pill orbit-pill-danger" data-row-status><?= h($rowDiagnosticMessages[0]) ?></span>
+                                <?php elseif ($roleAssignments === []) : ?>
+                                    <span class="orbit-pill" data-row-status><?= h(__('Aucun rôle')) ?></span>
                                 <?php else : ?>
-                                    <span class="orbit-cell-note" data-cell-diagnostic<?= $cellDiagnosticMessage === '' ? ' hidden' : '' ?>><?= h($cellDiagnosticMessage) ?></span>
+                                    <span class="orbit-pill" data-row-status><?= h(__('Affecté')) ?></span>
                                 <?php endif; ?>
                             </td>
-                        <?php endforeach; ?>
-                        <td class="orbit-year-control-spacer"></td>
-                        <td class="orbit-row-status">
-                            <?php if ($isAction) : ?>
-                                <?= h(__('Action')) ?>
-                            <?php elseif ($rowDiagnosticMessages !== []) : ?>
-                                <span class="orbit-pill orbit-pill-danger" data-row-status><?= h($rowDiagnosticMessages[0]) ?></span>
-                            <?php elseif ($roleAssignments === []) : ?>
-                                <span class="orbit-pill" data-row-status><?= h(__('Aucun rôle')) ?></span>
-                            <?php else : ?>
-                                <span class="orbit-pill" data-row-status><?= h(__('Affecté')) ?></span>
-                            <?php endif; ?>
-                        </td>
-                    </tr>
+                        </tr>
+                    <?php endforeach; ?>
                 <?php endforeach; ?>
-            <?php endforeach; ?>
-            <tr class="orbit-total-row" data-total-row="global">
-                <td class="orbit-sticky-col orbit-col-employee"><?= h(__('Total global')) ?></td>
-                <td class="orbit-sticky-col-2 orbit-col-team"><?= h(__('Toutes équipes')) ?></td>
-                <td class="orbit-sticky-col-3 orbit-col-role"><?= h(__('Tous rôles')) ?></td>
-                <td class="orbit-year-control-spacer"></td>
-                <?php foreach ($months as $month) : ?>
-                    <td class="orbit-month-col" data-total-month="<?= h($month['key']) ?>"><?= h($formatEtp($globalTotals[$month['key']])) ?></td>
-                <?php endforeach; ?>
-                <td class="orbit-year-control-spacer"></td>
-                <td><?= h(__('Affectations')) ?></td>
-            </tr>
-            <?php foreach ($teamTotals as $teamName => $totals) : ?>
-                <tr class="orbit-total-row orbit-subtotal-row" data-total-row="team" data-total-key="<?= h($teamName) ?>">
-                    <td class="orbit-sticky-col orbit-col-employee"><?= h(__('Total équipe')) ?></td>
-                    <td class="orbit-sticky-col-2 orbit-col-team"><?= h($teamName) ?></td>
-                    <td class="orbit-sticky-col-3 orbit-col-role"><?= h(__('Tous rôles')) ?></td>
-                    <td class="orbit-year-control-spacer"></td>
-                    <?php foreach ($months as $month) : ?>
-                        <td class="orbit-month-col" data-total-month="<?= h($month['key']) ?>"><?= h($formatEtp($totals[$month['key']])) ?></td>
-                    <?php endforeach; ?>
-                    <td class="orbit-year-control-spacer"></td>
-                    <td><?= h(__('Affectations')) ?></td>
-                </tr>
-            <?php endforeach; ?>
-            <?php foreach ($roleTotals as $roleName => $totals) : ?>
-                <tr class="orbit-total-row orbit-subtotal-row" data-total-row="role" data-total-key="<?= h($roleName) ?>">
-                    <td class="orbit-sticky-col orbit-col-employee"><?= h(__('Total rôle')) ?></td>
-                    <td class="orbit-sticky-col-2 orbit-col-team"><?= h(__('Toutes équipes')) ?></td>
-                    <td class="orbit-sticky-col-3 orbit-col-role"><?= h($roleName) ?></td>
-                    <td class="orbit-year-control-spacer"></td>
-                    <?php foreach ($months as $month) : ?>
-                        <td class="orbit-month-col" data-total-month="<?= h($month['key']) ?>"><?= h($formatEtp($totals[$month['key']])) ?></td>
-                    <?php endforeach; ?>
-                    <td class="orbit-year-control-spacer"></td>
-                    <td><?= h(__('Affectations')) ?></td>
-                </tr>
-            <?php endforeach; ?>
-            <?php foreach ($teamRoleTotals as $teamRoleName => $totals) : ?>
-                <?php [$teamName, $roleName] = array_map('rawurldecode', explode('|', $teamRoleName, 2)); ?>
-                <tr class="orbit-total-row orbit-subtotal-row" data-total-row="team-role" data-total-key="<?= h($teamRoleName) ?>">
-                    <td class="orbit-sticky-col orbit-col-employee"><?= h(__('Total équipe/rôle')) ?></td>
-                    <td class="orbit-sticky-col-2 orbit-col-team"><?= h($teamName) ?></td>
-                    <td class="orbit-sticky-col-3 orbit-col-role"><?= h($roleName) ?></td>
-                    <td class="orbit-year-control-spacer"></td>
-                    <?php foreach ($months as $month) : ?>
-                        <td class="orbit-month-col" data-total-month="<?= h($month['key']) ?>"><?= h($formatEtp($totals[$month['key']])) ?></td>
-                    <?php endforeach; ?>
-                    <td class="orbit-year-control-spacer"></td>
-                    <td><?= h(__('Affectations')) ?></td>
-                </tr>
             <?php endforeach; ?>
         </tbody>
     </table>
@@ -1075,8 +1108,6 @@ $modalReturnUrl = function (string $modalId): string {
 
             addTotal('global', '', month, allocation);
             addTotal('team', input.dataset.totalTeam || '', month, allocation);
-            addTotal('role', input.dataset.totalRole || '', month, allocation);
-            addTotal('team-role', input.dataset.totalTeamRole || '', month, allocation);
         });
 
         grid.querySelectorAll('[data-total-row] [data-total-month]').forEach((cell) => {
