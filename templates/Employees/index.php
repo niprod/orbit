@@ -27,6 +27,16 @@ $formatPercent = static function ($value): string {
     return $formatted === '0' ? '' : $formatted;
 };
 
+$formatEtp = static function ($value): string {
+    if ($value === null || $value === '') {
+        return '';
+    }
+
+    $formatted = rtrim(rtrim(number_format((float)$value / 100, 2, ',', ' '), '0'), ',');
+
+    return $formatted === '0' ? '' : $formatted;
+};
+
 $monthIsActive = static function ($item, string $monthKey): bool {
     $start = (string)($item->start_month ?? '');
     $end = (string)($item->end_month ?? '');
@@ -748,7 +758,7 @@ $modalReturnUrl = function (string $modalId): string {
                 <td class="orbit-sticky-col-3 orbit-col-role"><?= h(__('Tous rôles')) ?></td>
                 <td class="orbit-year-control-spacer"></td>
                 <?php foreach ($months as $month) : ?>
-                    <td class="orbit-month-col" data-total-month="<?= h($month['key']) ?>"><?= h($formatPercent($globalTotals[$month['key']])) ?></td>
+                    <td class="orbit-month-col" data-total-month="<?= h($month['key']) ?>"><?= h($formatEtp($globalTotals[$month['key']])) ?></td>
                 <?php endforeach; ?>
                 <td class="orbit-year-control-spacer"></td>
                 <td><?= h(__('Affectations')) ?></td>
@@ -760,7 +770,7 @@ $modalReturnUrl = function (string $modalId): string {
                     <td class="orbit-sticky-col-3 orbit-col-role"><?= h(__('Tous rôles')) ?></td>
                     <td class="orbit-year-control-spacer"></td>
                     <?php foreach ($months as $month) : ?>
-                        <td class="orbit-month-col" data-total-month="<?= h($month['key']) ?>"><?= h($formatPercent($totals[$month['key']])) ?></td>
+                        <td class="orbit-month-col" data-total-month="<?= h($month['key']) ?>"><?= h($formatEtp($totals[$month['key']])) ?></td>
                     <?php endforeach; ?>
                     <td class="orbit-year-control-spacer"></td>
                     <td><?= h(__('Affectations')) ?></td>
@@ -773,7 +783,7 @@ $modalReturnUrl = function (string $modalId): string {
                     <td class="orbit-sticky-col-3 orbit-col-role"><?= h($roleName) ?></td>
                     <td class="orbit-year-control-spacer"></td>
                     <?php foreach ($months as $month) : ?>
-                        <td class="orbit-month-col" data-total-month="<?= h($month['key']) ?>"><?= h($formatPercent($totals[$month['key']])) ?></td>
+                        <td class="orbit-month-col" data-total-month="<?= h($month['key']) ?>"><?= h($formatEtp($totals[$month['key']])) ?></td>
                     <?php endforeach; ?>
                     <td class="orbit-year-control-spacer"></td>
                     <td><?= h(__('Affectations')) ?></td>
@@ -787,7 +797,7 @@ $modalReturnUrl = function (string $modalId): string {
                     <td class="orbit-sticky-col-3 orbit-col-role"><?= h($roleName) ?></td>
                     <td class="orbit-year-control-spacer"></td>
                     <?php foreach ($months as $month) : ?>
-                        <td class="orbit-month-col" data-total-month="<?= h($month['key']) ?>"><?= h($formatPercent($totals[$month['key']])) ?></td>
+                        <td class="orbit-month-col" data-total-month="<?= h($month['key']) ?>"><?= h($formatEtp($totals[$month['key']])) ?></td>
                     <?php endforeach; ?>
                     <td class="orbit-year-control-spacer"></td>
                     <td><?= h(__('Affectations')) ?></td>
@@ -827,6 +837,14 @@ $modalReturnUrl = function (string $modalId): string {
         }
 
         return formatter.format(Math.round(numeric * 10) / 10);
+    };
+    const formatEtp = (value) => {
+        const numeric = Number(value) / 100;
+        if (!Number.isFinite(numeric) || numeric === 0) {
+            return '';
+        }
+
+        return formatter.format(Math.round(numeric * 100) / 100);
     };
 
     const setCellState = (input, state, message) => {
@@ -1021,7 +1039,7 @@ $modalReturnUrl = function (string $modalId): string {
             const type = row?.dataset.totalRow || '';
             const key = row?.dataset.totalKey || '';
             const month = cell.dataset.totalMonth || '';
-            cell.textContent = formatPercent(totals.get(`${type}|${key}|${month}`) || 0);
+            cell.textContent = formatEtp(totals.get(`${type}|${key}|${month}`) || 0);
         });
     };
 

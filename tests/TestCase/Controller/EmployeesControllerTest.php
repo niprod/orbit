@@ -70,6 +70,8 @@ class EmployeesControllerTest extends TestCase
         $this->assertResponseNotContains('data-occupation-input');
         $this->assertResponseContains('data-allocation-input');
         $this->assertResponseContains('update-role-allocation');
+        $this->assertResponseContains('data-total-month="2026-01">1,6<');
+        $this->assertResponseNotContains('data-total-month="2026-01">160<');
         $this->assertResponseNotContains('Occ. équipe');
         $this->assertResponseNotContains('Alloc. rôle');
         $this->assertResponseNotContains('Hors période');
