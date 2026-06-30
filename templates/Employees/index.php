@@ -673,35 +673,11 @@ $modalReturnUrl = function (string $modalId): string {
             </tr>
         </thead>
         <tbody>
-            <tr class="orbit-total-row" data-total-row="global">
-                <td class="orbit-sticky-col orbit-col-employee"><?= h(__('Total global')) ?></td>
-                <td class="orbit-sticky-col-2 orbit-col-team"></td>
-                <td class="orbit-sticky-col-3 orbit-col-role"></td>
-                <td class="orbit-year-control-spacer"></td>
-                <?php foreach ($months as $month) : ?>
-                    <td class="orbit-month-col" data-total-month="<?= h($month['key']) ?>"><?= h($formatEtp($globalTotals[$month['key']])) ?></td>
-                <?php endforeach; ?>
-                <td class="orbit-year-control-spacer"></td>
-                <td></td>
-            </tr>
             <?php foreach ($employeeGridGroups as $teamGroup) : ?>
                 <?php
                 $teamName = (string)$teamGroup['team'];
                 $totals = $teamTotals[$teamName] ?? $emptyMonthTotals();
                 ?>
-                <?php if ($teamName !== '') : ?>
-                    <tr class="orbit-total-row orbit-subtotal-row" data-total-row="team" data-total-key="<?= h($teamName) ?>">
-                        <td class="orbit-sticky-col orbit-col-employee"><?= h(__('Total équipe')) ?></td>
-                        <td class="orbit-sticky-col-2 orbit-col-team"><?= h($teamName) ?></td>
-                        <td class="orbit-sticky-col-3 orbit-col-role"></td>
-                        <td class="orbit-year-control-spacer"></td>
-                        <?php foreach ($months as $month) : ?>
-                            <td class="orbit-month-col" data-total-month="<?= h($month['key']) ?>"><?= h($formatEtp($totals[$month['key']])) ?></td>
-                        <?php endforeach; ?>
-                        <td class="orbit-year-control-spacer"></td>
-                        <td></td>
-                    </tr>
-                <?php endif; ?>
                 <?php foreach ($teamGroup['employees'] as $employeeGroup) : ?>
                     <?php
                     $employee = $employeeGroup['employee'];
@@ -876,7 +852,31 @@ $modalReturnUrl = function (string $modalId): string {
                         </tr>
                     <?php endforeach; ?>
                 <?php endforeach; ?>
+                <?php if ($teamName !== '') : ?>
+                    <tr class="orbit-total-row orbit-subtotal-row" data-total-row="team" data-total-key="<?= h($teamName) ?>">
+                        <td class="orbit-sticky-col orbit-col-employee"><?= h(__('Total équipe')) ?></td>
+                        <td class="orbit-sticky-col-2 orbit-col-team"><?= h($teamName) ?></td>
+                        <td class="orbit-sticky-col-3 orbit-col-role"></td>
+                        <td class="orbit-year-control-spacer"></td>
+                        <?php foreach ($months as $month) : ?>
+                            <td class="orbit-month-col" data-total-month="<?= h($month['key']) ?>"><?= h($formatEtp($totals[$month['key']])) ?></td>
+                        <?php endforeach; ?>
+                        <td class="orbit-year-control-spacer"></td>
+                        <td></td>
+                    </tr>
+                <?php endif; ?>
             <?php endforeach; ?>
+            <tr class="orbit-total-row" data-total-row="global">
+                <td class="orbit-sticky-col orbit-col-employee"><?= h(__('Total global')) ?></td>
+                <td class="orbit-sticky-col-2 orbit-col-team"></td>
+                <td class="orbit-sticky-col-3 orbit-col-role"></td>
+                <td class="orbit-year-control-spacer"></td>
+                <?php foreach ($months as $month) : ?>
+                    <td class="orbit-month-col" data-total-month="<?= h($month['key']) ?>"><?= h($formatEtp($globalTotals[$month['key']])) ?></td>
+                <?php endforeach; ?>
+                <td class="orbit-year-control-spacer"></td>
+                <td></td>
+            </tr>
         </tbody>
     </table>
 </div>
