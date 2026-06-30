@@ -23,7 +23,7 @@ L'interface doit permettre à la fois :
 - la navigation doit combiner une barre haute d'application, un bandeau d'onglets et une zone de travail principale
 - la zone de travail principale doit se comporter comme un grand tableur métier
 - chaque vue doit rester orientée métier
-- les actions fréquentes doivent être accessibles dans le ruban Office-like, sauf les actions attachées à une ligne de tableur
+- les actions doivent être accessibles dans le ruban Office-like, pas dans la zone tableur
 - les vues mensuelles doivent rester lisibles
 - les écarts charge/capacité doivent être visibles immédiatement
 - les vues projet doivent aussi permettre de naviguer dans les activités
@@ -80,7 +80,8 @@ Donner une vision rapide de l'état global.
 
 ## Règle générale des actions
 
-Les boutons d'action globaux doivent être regroupés dans le ruban Office-like.
+Les boutons d'action doivent être regroupés dans le ruban Office-like.
+La zone tableur ne doit pas contenir de boutons d'action métier.
 
 Exemples :
 
@@ -88,22 +89,27 @@ Exemples :
 - créer un projet
 - gérer les rôles
 - gérer les équipes
+- ajouter une activité
+- ajouter une sous-activité
+- supprimer la ligne sélectionnée
 - créer un utilisateur
 - créer un département
 - créer un service
 
-Les seuls boutons autorisés dans la zone tableur sont ceux qui sont directement associés à une ligne ou à une cellule.
+Les actions contextuelles du ruban s'appliquent à la sélection courante dans le tableur.
+Par exemple, l'utilisateur sélectionne une ressource, une affectation, un projet ou une activité, puis déclenche l'action depuis le ruban.
 
-Exemples :
+La grille peut contenir des contrôles qui ne sont pas des boutons d'action métier :
 
-- supprimer une affectation équipe sur la ligne concernée
-- supprimer un rôle sur la ligne concernée
-- ouvrir le projet porté par une ligne
-- ajouter un rôle sous une affectation existante
+- sélection de ligne
+- chevron de dépli/repli
+- cellule éditable
+- lien de navigation si la ligne représente un objet ouvrable
 
 ## Modales de saisie
 
 Les formulaires de création et de modification déclenchés depuis une vue tableur doivent s'afficher en modale.
+Une action qui demande de remplir un formulaire ne doit pas charger une page dédiée depuis la vue tableur.
 
 La modale attendue :
 
@@ -111,7 +117,7 @@ La modale attendue :
 - floute légèrement la zone de travail derrière elle
 - centre une boîte de dialogue visuelle de type Bootstrap modal
 - conserve le ruban et le tableur en arrière-plan
-- contient le formulaire, ses boutons de validation et son bouton d'annulation
+- contient le formulaire, sa validation et son annulation
 
 Les écrans de formulaire pleine page restent possibles pour les accès directs ou les cas d'administration avancée, mais ils ne doivent pas être le comportement principal depuis les vues métier.
 
@@ -158,6 +164,7 @@ Colonnes mensuelles :
 
 Les mois sont affichés sous forme courte pour garder une grille compacte.
 Le format doit rester cohérent sur toutes les vues mensuelles.
+Les vues `Ressources`, `Projet`, `Service`, `Département` et `Société` doivent utiliser le même composant visuel de mois/année : mêmes largeurs de colonnes, même format de libellé, même séparation visuelle des années et même comportement de défilement horizontal.
 
 ### Structure des lignes
 
@@ -166,10 +173,9 @@ Chaque ressource est représentée par un groupe de lignes.
 Le groupe contient :
 
 - une ligne par couple équipe / rôle actif de la ressource
-- une ligne d'action `+ ajouter un rôle` sous chaque équipe
-- une ligne d'action `+ ajouter à une équipe` sous la ressource
 
 Quand une ressource appartient à plusieurs équipes ou possède plusieurs rôles, la cellule `Nom de la ressource` doit être visuellement fusionnée sur toutes les lignes de la même ressource.
+L'ajout d'une équipe ou d'un rôle se fait depuis le ruban sur la ressource ou l'équipe sélectionnée.
 
 Exemple :
 
@@ -177,10 +183,7 @@ Exemple :
 Nom de la ressource | Équipe   | Rôle        | 1-26 | 2-26 | 3-26
 Alice Martin   | Équipe A | Développeur | 1,0  | 0,8  | 0,8
                |          | Manager     | 0,0  | 0,2  | 0,2
-               |          | + ajouter un rôle
                | Équipe B | Lead        | 0,2  | 0,2  | 0,0
-               |          | + ajouter un rôle
-               | + ajouter à une équipe
 ```
 
 ### Edition
@@ -268,8 +271,7 @@ La zone figée à gauche contient :
 
 La zone défilante à droite contient :
 
-- une première ligne d'années
-- une ligne de mois
+- la même structure mois/année que la vue `Ressources`
 - des cellules mensuelles de charge
 - une séparation verticale forte entre deux années
 
@@ -326,6 +328,9 @@ Travailler sur un projet précis avec son arbre d'activités, ses charges mensue
 - lier un jalon à un jalon programme
 - confirmer la suppression d'un jalon utilisé comme dépendance
 - choisir si un jalon recréé reprend l'identité stable d'un jalon absent
+
+Ces actions sont exposées dans le ruban.
+Les actions qui demandent une saisie ouvrent une modale.
 
 ### Comportement
 
@@ -573,7 +578,7 @@ L'administration peut utiliser des modales ou des panneaux dédiés, mais elle d
 ## Comportements d'édition
 
 - les modifications fréquentes doivent être inline quand c'est possible
-- les changements structurants peuvent passer par un formulaire dédié
+- les changements structurants passent par une action du ruban et, si nécessaire, une modale
 - les suppressions doivent être prudentes
 - les éléments liés doivent être validés avant enregistrement
 - les cellules de tableur doivent s'enregistrer automatiquement après modification

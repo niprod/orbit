@@ -123,8 +123,12 @@ Ces deux axes doivent rester distincts.
 - la barre haute doit afficher l'icône, le nom de l'application et l'utilisateur connecté
 - la barre haute doit aussi intégrer, dans un premier temps, un combo-box d'utilisateur et un bouton permettant de changer dynamiquement l'utilisateur courant
 - le bandeau sous la barre haute doit exposer des onglets et des actions contextuelles
+- les boutons d'action métier doivent être dans le bandeau Office-like, pas dans la zone tableur
+- les actions du bandeau doivent pouvoir s'appliquer à la sélection courante du tableur
+- les actions qui nécessitent un formulaire doivent ouvrir une modale depuis la vue tableur
 - la zone principale doit être une grille métier de type tableur quand la vue s'y prête
 - l'édition de cellule doit enregistrer automatiquement les modifications sans bouton de sauvegarde global
+- les vues mensuelles doivent partager le même composant mois/année que la vue `Ressources`
 - un projet doit aussi servir de conteneur visuel
 - une vue doit permettre d'afficher à la fois les projets et leurs activités
 - la vue département doit permettre de voir les projets du département et des services associés
@@ -138,7 +142,7 @@ Il doit fournir uniquement les comportements nécessaires aux vues métier :
 - colonnes mensuelles compactes
 - édition inline des cellules autorisées
 - fusion visuelle de cellules pour les groupes de lignes, notamment le nom du salarié
-- lignes d'action intégrées, par exemple `+ ajouter un rôle` ou `+ ajouter à une équipe`
+- sélection de ligne pour appliquer les actions contextuelles depuis le ruban
 - totaux recalculés après modification
 - états visuels par cellule : normal, en cours d'enregistrement, enregistré, erreur
 - fond rouge pâle pour toute cellule invalide, incohérente ou non enregistrée

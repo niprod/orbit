@@ -414,6 +414,10 @@ Toutes les vues principales doivent s'inscrire dans un shell inspiré de Microso
 - bandeau d'onglets avec actions contextuelles
 - zone principale sous forme de tableur métier quand la saisie mensuelle ou l'analyse consolidée le justifie
 
+Les boutons d'action métier doivent rester dans le bandeau d'actions.
+La zone tableur sert à sélectionner, consulter et éditer les cellules métier, mais elle ne doit pas contenir de boutons d'action.
+Quand une action demande de remplir un formulaire, elle ouvre une boîte de dialogue modale depuis la vue courante.
+
 Les cellules éditables doivent s'enregistrer automatiquement après modification.
 Une cellule en erreur doit apparaître sur fond rouge pâle.
 
@@ -425,8 +429,7 @@ Une cellule en erreur doit apparaître sur fond rouge pâle.
 - colonnes mensuelles au format court, par exemple `1-26`, `2-26`, `3-26`
 - groupe de lignes par ressource
 - nom de la ressource visuellement fusionné sur les lignes de la même ressource
-- ligne `+ ajouter à une équipe` sous chaque ressource
-- ligne `+ ajouter un rôle` sous chaque équipe de la ressource
+- ajout d'une équipe ou d'un rôle via le bandeau d'actions sur la ligne sélectionnée
 - suppression d'une ligne de rôle possible
 - sortie automatique d'une équipe si la ressource n'y porte plus aucun rôle
 - totaux par rôle, par équipe et par couple équipe / rôle

@@ -152,7 +152,9 @@ Le MVP doit être exploitable rapidement par un petit groupe d'utilisateurs pilo
 - rôle applicatif édité dans la fiche utilisateur, sans vue séparée de table `droits`
 - formulaires de création et modification ouverts en modale depuis les vues tableur
 - actions globales regroupées dans le ruban Office-like
-- boutons dans le tableur limités aux actions associées à une ligne ou une cellule
+- aucun bouton d'action métier dans la zone tableur
+- actions contextuelles du ruban appliquées à la sélection courante du tableur
+- même composant de colonnes mois/année pour les vues `Ressources`, `Projet`, `Service`, `Département` et `Société`
 - lignes hiérarchiques repliables dans la vue projet
 - lignes de synthèse visuellement distinctes des lignes d'activité
 
@@ -219,8 +221,8 @@ Les fonctions à repousser :
 
 1. ouvrir l'onglet `Ressources`
 2. ajouter une ressource depuis le bandeau d'actions
-3. ajouter la ressource à une équipe
-4. ajouter un ou plusieurs rôles dans cette équipe
+3. sélectionner la ressource puis ajouter une équipe depuis le ruban
+4. sélectionner l'équipe puis ajouter un ou plusieurs rôles depuis le ruban
 5. saisir les valeurs mensuelles directement dans la grille
 6. laisser chaque cellule s'enregistrer automatiquement
 7. corriger les cellules sur fond rouge pâle
