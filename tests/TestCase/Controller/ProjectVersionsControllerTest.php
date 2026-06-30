@@ -21,9 +21,11 @@ class ProjectVersionsControllerTest extends TestCase
      * @var array<string>
      */
     protected array $fixtures = [
-        'app.ProjectVersions',
         'app.Projects',
+        'app.ProjectVersions',
+        'app.Roles',
         'app.Activities',
+        'app.ActivityRoleLoads',
         'app.Milestones',
         'app.PublicationReports',
     ];

@@ -21,9 +21,11 @@ class ActivityRoleLoadsControllerTest extends TestCase
      * @var array<string>
      */
     protected array $fixtures = [
-        'app.ActivityRoleLoads',
+        'app.Projects',
+        'app.ProjectVersions',
         'app.Activities',
         'app.Roles',
+        'app.ActivityRoleLoads',
     ];
 
     /**

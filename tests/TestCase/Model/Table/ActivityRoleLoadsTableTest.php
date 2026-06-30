@@ -24,9 +24,11 @@ class ActivityRoleLoadsTableTest extends TestCase
      * @var array<string>
      */
     protected array $fixtures = [
-        'app.ActivityRoleLoads',
         'app.Activities',
+        'app.ProjectVersions',
+        'app.Projects',
         'app.Roles',
+        'app.ActivityRoleLoads',
     ];
 
     /**
@@ -61,7 +63,14 @@ class ActivityRoleLoadsTableTest extends TestCase
      */
     public function testValidationDefault(): void
     {
-        $this->markTestIncomplete('Not implemented yet.');
+        $load = $this->ActivityRoleLoads->newEntity([
+            'activity_id' => 1,
+            'role_id' => 1,
+            'month_key' => '2026-07',
+            'load_value' => 0.5,
+        ]);
+
+        $this->assertSame([], $load->getErrors());
     }
 
     /**
@@ -72,6 +81,21 @@ class ActivityRoleLoadsTableTest extends TestCase
      */
     public function testBuildRules(): void
     {
-        $this->markTestIncomplete('Not implemented yet.');
+        $matchingLoad = $this->ActivityRoleLoads->newEntity([
+            'activity_id' => 1,
+            'role_id' => 1,
+            'month_key' => '2026-07',
+            'load_value' => 0.5,
+        ]);
+        $this->assertNotFalse($this->ActivityRoleLoads->save($matchingLoad));
+
+        $mismatchedLoad = $this->ActivityRoleLoads->newEntity([
+            'activity_id' => 1,
+            'role_id' => 2,
+            'month_key' => '2026-08',
+            'load_value' => 0.5,
+        ]);
+        $this->assertFalse($this->ActivityRoleLoads->save($mismatchedLoad));
+        $this->assertArrayHasKey('role_id', $mismatchedLoad->getErrors());
     }
 }

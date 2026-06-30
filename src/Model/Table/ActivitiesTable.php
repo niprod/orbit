@@ -13,6 +13,7 @@ use Cake\Validation\Validator;
  * @property \App\Model\Table\ProjectVersionsTable&\Cake\ORM\Association\BelongsTo $ProjectVersions
  * @property \App\Model\Table\ProjectsTable&\Cake\ORM\Association\BelongsTo $Projects
  * @property \App\Model\Table\ActivitiesTable&\Cake\ORM\Association\BelongsTo $ParentActivities
+ * @property \App\Model\Table\RolesTable&\Cake\ORM\Association\BelongsTo $Roles
  * @property \App\Model\Table\ActivityMilestoneDependenciesTable&\Cake\ORM\Association\HasMany $ActivityMilestoneDependencies
  * @property \App\Model\Table\ActivityRoleLoadsTable&\Cake\ORM\Association\HasMany $ActivityRoleLoads
  * @property \App\Model\Table\MilestonesTable&\Cake\ORM\Association\HasMany $Milestones
@@ -58,6 +59,9 @@ class ActivitiesTable extends Table
             'foreignKey' => 'parent_activity_id',
             'className' => 'Activities',
         ]);
+        $this->belongsTo('Roles', [
+            'foreignKey' => 'role_id',
+        ]);
         $this->hasMany('ChildActivities', [
             'foreignKey' => 'parent_activity_id',
             'className' => 'Activities',
@@ -89,6 +93,9 @@ class ActivitiesTable extends Table
 
         $validator
             ->allowEmptyString('parent_activity_id');
+
+        $validator
+            ->allowEmptyString('role_id');
 
         $validator
             ->scalar('name')
@@ -141,6 +148,7 @@ class ActivitiesTable extends Table
         $rules->add($rules->existsIn(['project_version_id'], 'ProjectVersions'), ['errorField' => 'project_version_id']);
         $rules->add($rules->existsIn(['project_id'], 'Projects'), ['errorField' => 'project_id']);
         $rules->add($rules->existsIn(['parent_activity_id'], 'ParentActivities'), ['errorField' => 'parent_activity_id']);
+        $rules->add($rules->existsIn(['role_id'], 'Roles'), ['errorField' => 'role_id']);
         $rules->add(function ($entity) {
             if (empty($entity->project_version_id) || empty($entity->project_id)) {
                 return false;
@@ -158,12 +166,24 @@ class ActivitiesTable extends Table
                 return true;
             }
 
-            $parent = $this->ParentActivities->get((int)$entity->parent_activity_id);
+            $parent = $this->ParentActivities->get((int)$entity->parent_activity_id, contain: ['ActivityRoleLoads']);
 
-            return (int)$parent->project_version_id === (int)$entity->project_version_id;
+            return (int)$parent->project_version_id === (int)$entity->project_version_id
+                && empty($parent->role_id)
+                && ($parent->activity_role_loads ?? []) === [];
         }, 'sameVersionParent', [
             'errorField' => 'parent_activity_id',
-            'message' => __('The parent activity must belong to the same version.'),
+            'message' => __('The parent activity must belong to the same version and must not carry a role or loads.'),
+        ]);
+        $rules->add(function ($entity) {
+            if (empty($entity->id) || empty($entity->role_id)) {
+                return true;
+            }
+
+            return !$this->ChildActivities->exists(['parent_activity_id' => (int)$entity->id]);
+        }, 'parentActivityHasNoRole', [
+            'errorField' => 'role_id',
+            'message' => __('Parent activities are calculated summaries and cannot carry a role.'),
         ]);
 
         return $rules;

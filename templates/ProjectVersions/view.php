@@ -5,318 +5,377 @@
  * @var array<int, string> $activityOptions
  * @var array<int, string> $milestoneOptions
  * @var bool $canManageProject
- * @var array<int, \App\Model\Entity\Activity> $leafActivities
- * @var array<int, string> $monthKeys
+ * @var array<int, array{key:string,label:string,shortLabel:string,year:string}> $months
+ * @var array<string, array{months:array<int, array{key:string,label:string,shortLabel:string,year:string}>}> $monthGroups
+ * @var string $currentMonthKey
+ * @var int $gridYearsBefore
+ * @var int $gridYearsAfter
  * @var array<int, string> $roleOptions
- * @var array<int, array<int, array<string, \App\Model\Entity\ActivityRoleLoad>>> $loadsByCell
+ * @var array<int, array<string, \App\Model\Entity\ActivityRoleLoad>> $loadsByCell
+ * @var array<int, array<string, mixed>> $activityRows
+ * @var array<string, float> $totalLoadByMonth
+ * @var array<string, float> $possibleByMonth
+ * @var array<string, float> $remainingByMonth
+ * @var \App\Model\Entity\Activity $activity
+ * @var \App\Model\Entity\Milestone $milestone
  * @var array<int, \App\Model\Entity\ActivityRoleLoad> $outOfPeriodLoads
  */
-$canEditLoads = $projectVersion->status === 'draft' && $canManageProject;
+$project = $projectVersion->project;
+$canEditPlanning = $projectVersion->status === 'draft' && $canManageProject;
 $loadUpdateUrl = $this->Url->build(['controller' => 'ActivityRoleLoads', 'action' => 'autosave']);
+$deleteActivityUrlTemplate = $this->Url->build(['controller' => 'Activities', 'action' => 'delete', '__ID__']);
+$gridShellBeforeUrl = $this->Url->build([
+    'controller' => 'ProjectVersions',
+    'action' => 'view',
+    $projectVersion->id,
+    '?' => [
+        'grid_years_before' => $gridYearsBefore + 1,
+        'grid_years_after' => $gridYearsAfter,
+    ],
+]);
+$gridShellAfterUrl = $this->Url->build([
+    'controller' => 'ProjectVersions',
+    'action' => 'view',
+    $projectVersion->id,
+    '?' => [
+        'grid_years_before' => $gridYearsBefore,
+        'grid_years_after' => $gridYearsAfter + 1,
+    ],
+]);
+
+$formatNumber = static function ($value): string {
+    $number = (float)$value;
+    if (abs($number) < 0.005) {
+        return '';
+    }
+
+    return rtrim(rtrim(number_format($number, 2, ',', ' '), '0'), ',');
+};
+
+$formatDate = static function ($date): string {
+    return $date ? $date->format('d/m/Y') : '';
+};
+
+$projectLabel = $project ? trim((string)$project->code . ' - ' . (string)$project->name) : __('Projet');
 ?>
-<div class="project-versions view content">
-    <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:16px; margin-bottom:18px;">
-        <div>
-            <h3 style="margin-bottom:4px;"><?= h($projectVersion->name) ?></h3>
-            <p style="margin:0; color:#667085;">
-                <?= $projectVersion->project ? h($projectVersion->project->code) . ' · ' . h($projectVersion->project->name) : __('Unknown project') ?>
-                · <?= h($projectVersion->status) ?>
-            </p>
-        </div>
-        <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <?= $this->Html->link(__('Back to project'), ['controller' => 'Projects', 'action' => 'view', $projectVersion->project_id], ['class' => 'button']) ?>
-            <?= $this->Html->link(__('All versions'), ['action' => 'index'], ['class' => 'button']) ?>
-        </div>
+
+<div class="orbit-page-header orbit-project-planning-header">
+    <div class="orbit-page-title">
+        <h1><?= h($projectLabel) ?></h1>
+        <p>
+            <?= h($projectVersion->name) ?>
+            · <?= h($projectVersion->status) ?>
+            · <?= h(__('Planning mensuel par activité mono-rôle')) ?>
+        </p>
     </div>
-
-    <div style="display:grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap:12px; margin-bottom:20px;">
-        <div class="card"><strong><?= h($projectVersion->status) ?></strong><div><?= __('Version status') ?></div></div>
-        <div class="card"><strong><?= $projectVersion->published_at ? h($projectVersion->published_at->format('d/m/Y H:i')) : __('-') ?></strong><div><?= __('Published at') ?></div></div>
-        <div class="card"><strong><?= h((string)count($projectVersion->activities ?? [])) ?></strong><div><?= __('Activities') ?></div></div>
-        <div class="card"><strong><?= h((string)count($projectVersion->milestones ?? [])) ?></strong><div><?= __('Milestones') ?></div></div>
+    <div class="orbit-status-row">
+        <span class="orbit-pill"><?= h(__('Version {0}', $projectVersion->status)) ?></span>
+        <span class="orbit-pill"><?= h(__('{0} activité(s)', count($activityRows))) ?></span>
+        <?php if ($outOfPeriodLoads !== []): ?>
+            <span class="orbit-pill orbit-pill-danger"><?= h(__('{0} charge(s) hors période', count($outOfPeriodLoads))) ?></span>
+        <?php endif; ?>
     </div>
-
-    <section style="margin-bottom:24px;">
-        <h4><?= __('Project scope') ?></h4>
-        <ul>
-            <li><?= __('Parent project') ?>: <?= $projectVersion->project && $projectVersion->project->parent_project ? h($projectVersion->project->parent_project->name) : __('None') ?></li>
-            <li><?= __('Department') ?>: <?= $projectVersion->project && $projectVersion->project->department ? h($projectVersion->project->department->name) : __('None') ?></li>
-            <li><?= __('Service') ?>: <?= $projectVersion->project && $projectVersion->project->service ? h($projectVersion->project->service->name) : __('None') ?></li>
-            <li><?= __('Team') ?>: <?= $projectVersion->project && $projectVersion->project->team ? h($projectVersion->project->team->name) : __('None') ?></li>
-        </ul>
-    </section>
-
-    <?php if ($projectVersion->status === 'draft' && $canManageProject): ?>
-    <section style="margin-bottom:24px;">
-        <h4><?= __('Quick add') ?></h4>
-        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:16px;">
-            <div>
-                <h5 style="margin-top:0;"><?= __('Activity') ?></h5>
-                <?= $this->Form->create(null, ['url' => ['controller' => 'Activities', 'action' => 'add']]) ?>
-                <?= $this->Form->hidden('project_version_id', ['value' => $projectVersion->id]) ?>
-                <?= $this->Form->hidden('project_id', ['value' => $projectVersion->project_id]) ?>
-                <?= $this->Form->control('parent_activity_id', ['options' => $activityOptions, 'empty' => __('None'), 'label' => __('Parent')]) ?>
-                <?= $this->Form->control('name') ?>
-                <div style="display:grid; grid-template-columns: 1fr 1fr 1fr; gap:12px;">
-                    <?= $this->Form->control('start_date', ['empty' => true]) ?>
-                    <?= $this->Form->control('end_date', ['empty' => true]) ?>
-                    <?= $this->Form->control('sort_order', ['value' => 0]) ?>
-                </div>
-                <?= $this->Form->button(__('Create activity')) ?>
-                <?= $this->Form->end() ?>
-            </div>
-            <div>
-                <h5 style="margin-top:0;"><?= __('Milestone') ?></h5>
-                <?= $this->Form->create(null, ['url' => ['controller' => 'Milestones', 'action' => 'add']]) ?>
-                <?= $this->Form->hidden('project_version_id', ['value' => $projectVersion->id]) ?>
-                <?= $this->Form->hidden('project_id', ['value' => $projectVersion->project_id]) ?>
-                <?= $this->Form->control('stable_key') ?>
-                <?= $this->Form->control('name') ?>
-                <div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px;">
-                    <?= $this->Form->control('type', ['options' => ['fixed_date' => 'fixed_date', 'activity_end' => 'activity_end']]) ?>
-                    <?= $this->Form->control('visibility', ['options' => ['private' => 'private', 'public' => 'public']]) ?>
-                </div>
-                <div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px;">
-                    <?= $this->Form->control('fixed_date', ['empty' => true]) ?>
-                    <?= $this->Form->control('activity_id', ['options' => $activityOptions, 'empty' => __('None'), 'label' => __('Activity')]) ?>
-                </div>
-                <?= $this->Form->control('linked_program_milestone_id', ['options' => $milestoneOptions, 'empty' => __('None')]) ?>
-                <?= $this->Form->button(__('Create milestone')) ?>
-                <?= $this->Form->end() ?>
-            </div>
-        </div>
-    </section>
-    <?php endif; ?>
-
-    <section class="orbit-version-loads" style="margin-bottom:24px;">
-        <div class="orbit-section-heading">
-            <div>
-                <h4><?= __('Monthly role loads') ?></h4>
-                <p>
-                    <?= $canEditLoads
-                        ? __('Draft version: editable cells are saved automatically.')
-                        : __('Published, archived or read-only version: loads are displayed read-only.') ?>
-                </p>
-            </div>
-            <?php if ($outOfPeriodLoads !== []): ?>
-                <span class="orbit-pill orbit-pill-danger"><?= __('Out-of-period loads') ?>: <?= h((string)count($outOfPeriodLoads)) ?></span>
-            <?php endif; ?>
-        </div>
-
-        <?php if ($leafActivities === []): ?>
-            <p><?= __('No leaf activity yet. Create activities before entering monthly loads.') ?></p>
-        <?php elseif ($roleOptions === []): ?>
-            <p><?= __('No role is available for this project scope yet.') ?></p>
-        <?php else: ?>
-            <div class="orbit-grid-shell orbit-version-load-grid-shell">
-                <table class="orbit-grid orbit-version-load-grid" data-role-load-grid data-update-url="<?= h($loadUpdateUrl) ?>">
-                    <thead>
-                        <tr>
-                            <th class="orbit-sticky-col orbit-col-activity"><?= __('Activity') ?></th>
-                            <th class="orbit-sticky-col-2 orbit-col-role"><?= __('Role') ?></th>
-                            <th class="orbit-col-dates"><?= __('Dates') ?></th>
-                            <?php foreach ($monthKeys as $monthKey): ?>
-                                <th class="orbit-month-col"><?= h($monthKey) ?></th>
-                            <?php endforeach; ?>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <?php foreach ($leafActivities as $activity): ?>
-                            <?php
-                            $startMonth = $activity->start_date?->format('Y-m');
-                            $endMonth = $activity->end_date?->format('Y-m');
-                            $hasDateRange = $startMonth !== null && $endMonth !== null;
-                            $dateLabel = ($activity->start_date ? $activity->start_date->format('d/m/Y') : '-')
-                                . ' - '
-                                . ($activity->end_date ? $activity->end_date->format('d/m/Y') : '-');
-                            ?>
-                            <?php foreach ($roleOptions as $roleId => $roleName): ?>
-                                <tr>
-                                    <td class="orbit-sticky-col orbit-col-activity">
-                                        <strong><?= h($activity->name) ?></strong>
-                                        <?php if ($activity->parent_activity): ?>
-                                            <span class="orbit-col-hint"><?= __('Parent') ?>: <?= h($activity->parent_activity->name) ?></span>
-                                        <?php endif; ?>
-                                    </td>
-                                    <td class="orbit-sticky-col-2 orbit-col-role"><?= h($roleName) ?></td>
-                                    <td class="orbit-col-dates"><?= h($dateLabel) ?></td>
-                                    <?php foreach ($monthKeys as $monthKey): ?>
-                                        <?php
-                                        $load = $loadsByCell[$activity->id][$roleId][$monthKey] ?? null;
-                                        $isCovered = !$hasDateRange || ($monthKey >= $startMonth && $monthKey <= $endMonth);
-                                        $isOutOfPeriodLoad = $load !== null && !$isCovered;
-                                        $isEditableCell = $canEditLoads && $isCovered;
-                                        $cellClasses = ['orbit-month-col'];
-                                        if ($isOutOfPeriodLoad) {
-                                            $cellClasses[] = 'orbit-cell-error';
-                                        }
-                                        ?>
-                                        <td class="<?= h(implode(' ', $cellClasses)) ?>">
-                                            <?php if ($isEditableCell): ?>
-                                                <input
-                                                    type="number"
-                                                    min="0"
-                                                    step="0.25"
-                                                    class="orbit-cell-input"
-                                                    value="<?= h($load ? (string)(float)$load->load_value : '0') ?>"
-                                                    data-role-load-input
-                                                    data-activity-id="<?= h((string)$activity->id) ?>"
-                                                    data-role-id="<?= h((string)$roleId) ?>"
-                                                    data-month-key="<?= h($monthKey) ?>"
-                                                    aria-label="<?= h($activity->name . ' / ' . $roleName . ' / ' . $monthKey) ?>"
-                                                >
-                                            <?php elseif ($load !== null): ?>
-                                                <span class="orbit-readonly-load"><?= h((string)(float)$load->load_value) ?></span>
-                                            <?php else: ?>
-                                                <span class="orbit-muted-cell"><?= $isCovered ? '0' : '-' ?></span>
-                                            <?php endif; ?>
-                                            <?php if ($isOutOfPeriodLoad): ?>
-                                                <span class="orbit-cell-note"><?= __('Outside dates') ?></span>
-                                            <?php endif; ?>
-                                        </td>
-                                    <?php endforeach; ?>
-                                </tr>
-                            <?php endforeach; ?>
-                        <?php endforeach; ?>
-                    </tbody>
-                </table>
-            </div>
-            <div class="orbit-grid-status" data-role-load-status aria-live="polite"></div>
-        <?php endif; ?>
-    </section>
-
-    <section style="margin-bottom:24px;">
-        <h4><?= __('Activities') ?></h4>
-        <?php if ($projectVersion->activities === []): ?>
-            <p><?= __('No activity yet.') ?></p>
-        <?php else: ?>
-            <div class="table-responsive">
-                <table>
-                    <thead>
-                        <tr>
-                            <th><?= __('Name') ?></th>
-                            <th><?= __('Dates') ?></th>
-                            <th><?= __('Parent') ?></th>
-                            <th><?= __('Loads') ?></th>
-                            <th><?= __('Dependencies') ?></th>
-                            <th class="actions"><?= __('Actions') ?></th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <?php foreach ($projectVersion->activities as $activity): ?>
-                        <tr>
-                            <td><?= h($activity->name) ?></td>
-                            <td>
-                                <?= $activity->start_date ? h($activity->start_date->format('d/m/Y')) : __('-') ?>
-                                -
-                                <?= $activity->end_date ? h($activity->end_date->format('d/m/Y')) : __('-') ?>
-                            </td>
-                            <td><?= $activity->parent_activity ? h($activity->parent_activity->name) : __('None') ?></td>
-                            <td><?= h((string)count($activity->activity_role_loads ?? [])) ?></td>
-                            <td><?= h((string)count($activity->activity_milestone_dependencies ?? [])) ?></td>
-                            <td class="actions">
-                                <?= $this->Html->link(__('View'), ['controller' => 'Activities', 'action' => 'view', $activity->id]) ?>
-                            </td>
-                        </tr>
-                        <?php endforeach; ?>
-                    </tbody>
-                </table>
-            </div>
-        <?php endif; ?>
-    </section>
-
-    <section style="margin-bottom:24px;">
-        <h4><?= __('Milestones') ?></h4>
-        <?php if ($projectVersion->milestones === []): ?>
-            <p><?= __('No milestone yet.') ?></p>
-        <?php else: ?>
-            <div class="table-responsive">
-                <table>
-                    <thead>
-                        <tr>
-                            <th><?= __('Stable key') ?></th>
-                            <th><?= __('Name') ?></th>
-                            <th><?= __('Type') ?></th>
-                            <th><?= __('Visibility') ?></th>
-                            <th><?= __('Date') ?></th>
-                            <th><?= __('Activity') ?></th>
-                            <th><?= __('Linked milestone') ?></th>
-                            <th class="actions"><?= __('Actions') ?></th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <?php foreach ($projectVersion->milestones as $milestone): ?>
-                        <tr>
-                            <td><?= h($milestone->stable_key) ?></td>
-                            <td><?= h($milestone->name) ?></td>
-                            <td><?= h($milestone->type) ?></td>
-                            <td><?= h($milestone->visibility) ?></td>
-                            <td><?= $milestone->fixed_date ? h($milestone->fixed_date->format('d/m/Y')) : ($milestone->activity ? h($milestone->activity->end_date?->format('d/m/Y') ?? '-') : __('-')) ?></td>
-                            <td><?= $milestone->activity ? h($milestone->activity->name) : __('None') ?></td>
-                            <td><?= $milestone->linked_program_milestone ? h($milestone->linked_program_milestone->stable_key) : __('None') ?></td>
-                            <td class="actions">
-                                <?= $this->Html->link(__('View'), ['controller' => 'Milestones', 'action' => 'view', $milestone->id]) ?>
-                            </td>
-                        </tr>
-                        <?php endforeach; ?>
-                    </tbody>
-                </table>
-            </div>
-        <?php endif; ?>
-    </section>
-
-    <section style="margin-bottom:24px;">
-        <h4><?= __('Publication reports') ?></h4>
-        <?php if ($projectVersion->publication_reports === []): ?>
-            <p><?= __('No publication report for this version.') ?></p>
-        <?php else: ?>
-            <div class="table-responsive">
-                <table>
-                    <thead>
-                        <tr>
-                            <th><?= __('Title') ?></th>
-                            <th><?= __('Created') ?></th>
-                            <th><?= __('Items') ?></th>
-                            <th class="actions"><?= __('Actions') ?></th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <?php foreach ($projectVersion->publication_reports as $publicationReport): ?>
-                        <tr>
-                            <td><?= h($publicationReport->title) ?></td>
-                            <td><?= h($publicationReport->created_at->format('d/m/Y H:i')) ?></td>
-                            <td><?= h((string)count($publicationReport->publication_report_items ?? [])) ?></td>
-                            <td class="actions">
-                                <?= $this->Html->link(__('View'), ['controller' => 'PublicationReports', 'action' => 'view', $publicationReport->id]) ?>
-                            </td>
-                        </tr>
-                        <?php endforeach; ?>
-                    </tbody>
-                </table>
-            </div>
-        <?php endif; ?>
-    </section>
 </div>
 
+<?php if ($canEditPlanning): ?>
+<div id="orbit-project-activity-modal" class="orbit-modal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="orbit-project-activity-modal-title">
+    <button class="orbit-modal-backdrop" type="button" data-modal-close aria-label="<?= h(__('Fermer')) ?>"></button>
+    <div class="orbit-modal-dialog">
+        <div class="orbit-modal-header">
+            <h2 id="orbit-project-activity-modal-title" data-project-activity-modal-title><?= h(__('Créer une activité')) ?></h2>
+            <button class="orbit-modal-close" type="button" data-modal-close aria-label="<?= h(__('Fermer')) ?>">x</button>
+        </div>
+        <?= $this->Form->create($activity, ['url' => ['controller' => 'Activities', 'action' => 'add'], 'class' => 'orbit-modal-form']) ?>
+        <?= $this->Form->hidden('project_version_id', ['value' => $projectVersion->id]) ?>
+        <?= $this->Form->hidden('project_id', ['value' => $projectVersion->project_id]) ?>
+        <?= $this->Form->hidden('parent_activity_id', ['value' => '', 'data-project-activity-parent' => true]) ?>
+        <div class="orbit-modal-body">
+            <div class="orbit-form-context" data-project-activity-context><?= h(__('Racine du projet')) ?></div>
+            <?= $this->Form->control('name', ['label' => __('Nom de l’activité')]) ?>
+            <?= $this->Form->control('role_id', [
+                'label' => __('Rôle unique'),
+                'options' => $roleOptions,
+                'empty' => __('Aucun rôle - ligne de synthèse'),
+            ]) ?>
+            <?= $this->Form->control('start_date', ['label' => __('Début'), 'empty' => true]) ?>
+            <?= $this->Form->control('end_date', ['label' => __('Fin'), 'empty' => true]) ?>
+            <?= $this->Form->control('sort_order', ['label' => __('Ordre'), 'value' => 0]) ?>
+        </div>
+        <div class="orbit-modal-footer">
+            <button class="button button-outline" type="button" data-modal-close><?= h(__('Annuler')) ?></button>
+            <?= $this->Form->button(__('Créer l’activité'), ['class' => 'orbit-command orbit-command-primary']) ?>
+        </div>
+        <?= $this->Form->end() ?>
+    </div>
+</div>
+
+<div id="orbit-project-milestone-modal" class="orbit-modal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="orbit-project-milestone-modal-title">
+    <button class="orbit-modal-backdrop" type="button" data-modal-close aria-label="<?= h(__('Fermer')) ?>"></button>
+    <div class="orbit-modal-dialog">
+        <div class="orbit-modal-header">
+            <h2 id="orbit-project-milestone-modal-title"><?= h(__('Créer un jalon')) ?></h2>
+            <button class="orbit-modal-close" type="button" data-modal-close aria-label="<?= h(__('Fermer')) ?>">x</button>
+        </div>
+        <?= $this->Form->create($milestone, ['url' => ['controller' => 'Milestones', 'action' => 'add'], 'class' => 'orbit-modal-form']) ?>
+        <?= $this->Form->hidden('project_version_id', ['value' => $projectVersion->id]) ?>
+        <?= $this->Form->hidden('project_id', ['value' => $projectVersion->project_id]) ?>
+        <div class="orbit-modal-body">
+            <?= $this->Form->control('stable_key', ['label' => __('Clé stable')]) ?>
+            <?= $this->Form->control('name', ['label' => __('Nom')]) ?>
+            <?= $this->Form->control('type', ['label' => __('Type'), 'options' => ['fixed_date' => __('Date fixe'), 'activity_end' => __('Fin d’activité')]]) ?>
+            <?= $this->Form->control('visibility', ['label' => __('Visibilité'), 'options' => ['private' => __('Privé'), 'public' => __('Public')]]) ?>
+            <?= $this->Form->control('fixed_date', ['label' => __('Date fixe'), 'empty' => true]) ?>
+            <?= $this->Form->control('activity_id', ['label' => __('Activité'), 'options' => $activityOptions, 'empty' => __('Aucune')]) ?>
+            <?= $this->Form->control('linked_program_milestone_id', ['label' => __('Jalon programme'), 'options' => $milestoneOptions, 'empty' => __('Aucun')]) ?>
+        </div>
+        <div class="orbit-modal-footer">
+            <button class="button button-outline" type="button" data-modal-close><?= h(__('Annuler')) ?></button>
+            <?= $this->Form->button(__('Créer le jalon'), ['class' => 'orbit-command orbit-command-primary']) ?>
+        </div>
+        <?= $this->Form->end() ?>
+    </div>
+</div>
+
+<?= $this->Form->create(null, [
+    'url' => ['controller' => 'Activities', 'action' => 'delete', 0],
+    'id' => 'orbit-project-activity-delete-form',
+    'class' => 'orbit-hidden-form',
+]) ?>
+<?= $this->Form->hidden('project_version_id', ['value' => $projectVersion->id]) ?>
+<?= $this->Form->end() ?>
+<?php endif; ?>
+
+<div class="orbit-project-meta-strip">
+    <div>
+        <strong><?= h(__('Périmètre')) ?></strong>
+        <span>
+            <?= $project?->department ? h($project->department->name) : h(__('Société')) ?>
+            <?= $project?->service ? ' / ' . h($project->service->name) : '' ?>
+            <?= $project?->team ? ' / ' . h($project->team->name) : '' ?>
+        </span>
+    </div>
+    <div>
+        <strong><?= h(__('Règle')) ?></strong>
+        <span><?= h(__('Les lignes parentes sont des synthèses calculées, sans charge directe.')) ?></span>
+    </div>
+</div>
+
+<div class="orbit-grid-shell orbit-project-grid-shell"
+    data-project-grid-shell
+    data-grid-current-month="<?= h($currentMonthKey) ?>"
+    data-grid-prev-url="<?= h(htmlspecialchars_decode($gridShellBeforeUrl, ENT_QUOTES)) ?>"
+    data-grid-next-url="<?= h(htmlspecialchars_decode($gridShellAfterUrl, ENT_QUOTES)) ?>">
+    <table class="orbit-grid orbit-project-grid" data-project-planning-grid data-update-url="<?= h($loadUpdateUrl) ?>">
+        <thead>
+            <tr>
+                <th class="orbit-sticky-col orbit-project-task-col orbit-year-sticky-spacer"></th>
+                <th class="orbit-sticky-col-2 orbit-project-role-col orbit-year-sticky-spacer"></th>
+                <th class="orbit-sticky-col-3 orbit-project-start-col orbit-year-sticky-spacer"></th>
+                <th class="orbit-project-end-col orbit-project-sticky-4 orbit-year-sticky-spacer"></th>
+                <th class="orbit-project-total-col orbit-project-sticky-5 orbit-year-sticky-spacer"></th>
+                <?php foreach ($monthGroups as $year => $yearGroup): ?>
+                    <th class="orbit-year-col" colspan="<?= h((string)count($yearGroup['months'])) ?>"><?= h($year) ?></th>
+                <?php endforeach; ?>
+            </tr>
+            <tr>
+                <th class="orbit-sticky-col orbit-project-task-col"><?= h(__('Workpackage / Task')) ?></th>
+                <th class="orbit-sticky-col-2 orbit-project-role-col"><?= h(__('Rôle')) ?></th>
+                <th class="orbit-sticky-col-3 orbit-project-start-col"><?= h(__('Début')) ?></th>
+                <th class="orbit-project-end-col orbit-project-sticky-4"><?= h(__('Fin')) ?></th>
+                <th class="orbit-project-total-col orbit-project-sticky-5"><?= h(__('CHA.')) ?></th>
+                <?php foreach ($months as $month): ?>
+                    <th class="orbit-month-col orbit-month-header-cell" data-month-column="<?= h($month['key']) ?>"><?= h($month['shortLabel']) ?></th>
+                <?php endforeach; ?>
+            </tr>
+        </thead>
+        <tbody>
+            <tr class="orbit-project-summary-row orbit-project-summary-total">
+                <td class="orbit-sticky-col orbit-project-task-col" colspan="5"><?= h(__('Charge total')) ?></td>
+                <?php foreach ($months as $month): ?>
+                    <td class="orbit-month-col"><?= h($formatNumber($totalLoadByMonth[$month['key']] ?? 0)) ?></td>
+                <?php endforeach; ?>
+            </tr>
+            <tr class="orbit-project-summary-row">
+                <td class="orbit-sticky-col orbit-project-task-col" colspan="5"><?= h(__('Charge restant')) ?></td>
+                <?php foreach ($months as $month): ?>
+                    <?php $remaining = (float)($remainingByMonth[$month['key']] ?? 0); ?>
+                    <td class="orbit-month-col<?= $remaining < 0 ? ' orbit-cell-error' : '' ?>"><?= h($formatNumber($remaining)) ?></td>
+                <?php endforeach; ?>
+            </tr>
+            <tr class="orbit-project-summary-row orbit-project-summary-possible">
+                <td class="orbit-sticky-col orbit-project-task-col" colspan="5"><?= h(__('Charge possible')) ?></td>
+                <?php foreach ($months as $month): ?>
+                    <td class="orbit-month-col"><?= h($formatNumber($possibleByMonth[$month['key']] ?? 0)) ?></td>
+                <?php endforeach; ?>
+            </tr>
+            <?php if ($activityRows === []): ?>
+                <tr>
+                    <td class="orbit-sticky-col orbit-project-task-col" colspan="<?= h((string)(5 + count($months))) ?>">
+                        <?= h(__('Aucune activité. Utilisez le ruban pour créer la première ligne.')) ?>
+                    </td>
+                </tr>
+            <?php endif; ?>
+            <?php foreach ($activityRows as $row): ?>
+                <?php
+                $rowActivity = $row['activity'];
+                $level = (int)$row['level'];
+                $isLeaf = (bool)$row['is_leaf'];
+                $roleId = $rowActivity->role_id !== null ? (int)$rowActivity->role_id : null;
+                $hasDirectLoads = false;
+                foreach ($rowActivity->activity_role_loads ?? [] as $existingLoad) {
+                    if ((float)$existingLoad->load_value > 0) {
+                        $hasDirectLoads = true;
+                        break;
+                    }
+                }
+                $canReceiveChild = !$hasDirectLoads && $roleId === null;
+                $rowClasses = ['orbit-project-activity-row'];
+                if (!$isLeaf) {
+                    $rowClasses[] = 'orbit-project-parent-row';
+                }
+                ?>
+                <tr
+                    class="<?= h(implode(' ', $rowClasses)) ?>"
+                    data-project-activity-row
+                    data-activity-id="<?= h((string)$rowActivity->id) ?>"
+                    data-activity-name="<?= h($rowActivity->name) ?>"
+                    data-activity-level="<?= h((string)$level) ?>"
+                    data-can-receive-child="<?= $canReceiveChild ? '1' : '0' ?>"
+                    data-can-delete="<?= $isLeaf ? '1' : '0' ?>"
+                    data-delete-url="<?= h($this->Url->build(['controller' => 'Activities', 'action' => 'delete', $rowActivity->id])) ?>"
+                >
+                    <td class="orbit-sticky-col orbit-project-task-col orbit-project-task-cell" style="--activity-level: <?= h((string)$level) ?>">
+                        <?php if (!$isLeaf): ?>
+                            <button class="orbit-tree-toggle" type="button" data-tree-toggle aria-label="<?= h(__('Replier')) ?>">-</button>
+                        <?php else: ?>
+                            <span class="orbit-tree-spacer"></span>
+                        <?php endif; ?>
+                        <span class="orbit-project-task-name"><?= h($rowActivity->name) ?></span>
+                    </td>
+                    <td class="orbit-sticky-col-2 orbit-project-role-col"><?= $rowActivity->role ? h($rowActivity->role->name) : '' ?></td>
+                    <td class="orbit-sticky-col-3 orbit-project-start-col"><?= h($formatDate($rowActivity->start_date)) ?></td>
+                    <td class="orbit-project-end-col orbit-project-sticky-4"><?= h($formatDate($rowActivity->end_date)) ?></td>
+                    <td class="orbit-project-total-col orbit-project-sticky-5"><?= h($formatNumber($row['total'])) ?></td>
+                    <?php foreach ($months as $month): ?>
+                        <?php
+                        $monthKey = $month['key'];
+                        $load = $loadsByCell[(int)$rowActivity->id][$monthKey] ?? null;
+                        $value = $isLeaf ? (float)($load?->load_value ?? 0.0) : (float)($row['month_totals'][$monthKey] ?? 0.0);
+                        $hasDates = $rowActivity->start_date !== null && $rowActivity->end_date !== null;
+                        $startMonth = $rowActivity->start_date?->format('Y-m');
+                        $endMonth = $rowActivity->end_date?->format('Y-m');
+                        $isCovered = !$hasDates || ($monthKey >= $startMonth && $monthKey <= $endMonth);
+                        $isOutOfPeriodLoad = $load !== null && !$isCovered;
+                        $isEditableCell = $canEditPlanning && $isLeaf && $roleId !== null && $isCovered;
+                        $cellClasses = ['orbit-month-col'];
+                        if (!$isCovered) {
+                            $cellClasses[] = 'orbit-cell-disabled';
+                        }
+                        if ($isOutOfPeriodLoad) {
+                            $cellClasses[] = 'orbit-cell-error';
+                        }
+                        ?>
+                        <td class="<?= h(implode(' ', $cellClasses)) ?>" data-project-month="<?= h($monthKey) ?>">
+                            <?php if ($isEditableCell): ?>
+                                <input
+                                    class="orbit-cell-input"
+                                    type="text"
+                                    inputmode="decimal"
+                                    value="<?= h($formatNumber($value)) ?>"
+                                    data-project-load-input
+                                    data-activity-id="<?= h((string)$rowActivity->id) ?>"
+                                    data-month-key="<?= h($monthKey) ?>"
+                                    aria-label="<?= h($rowActivity->name . ' ' . $month['label']) ?>"
+                                >
+                            <?php else: ?>
+                                <span class="orbit-readonly-load"><?= h($formatNumber($value)) ?></span>
+                            <?php endif; ?>
+                        </td>
+                    <?php endforeach; ?>
+                </tr>
+            <?php endforeach; ?>
+        </tbody>
+    </table>
+</div>
+
+<div class="orbit-grid-status" data-project-load-status aria-live="polite"></div>
+
+<?php if (($projectVersion->milestones ?? []) !== [] || ($projectVersion->publication_reports ?? []) !== []): ?>
+<div class="orbit-project-secondary">
+    <?php if (($projectVersion->milestones ?? []) !== []): ?>
+        <section>
+            <h2><?= h(__('Jalons')) ?></h2>
+            <div class="orbit-compact-list">
+                <?php foreach ($projectVersion->milestones as $projectMilestone): ?>
+                    <a href="<?= h($this->Url->build(['controller' => 'Milestones', 'action' => 'view', $projectMilestone->id])) ?>">
+                        <?= h($projectMilestone->name) ?>
+                        <span><?= h($projectMilestone->visibility) ?></span>
+                    </a>
+                <?php endforeach; ?>
+            </div>
+        </section>
+    <?php endif; ?>
+    <?php if (($projectVersion->publication_reports ?? []) !== []): ?>
+        <section>
+            <h2><?= h(__('Rapports de publication')) ?></h2>
+            <div class="orbit-compact-list">
+                <?php foreach ($projectVersion->publication_reports as $publicationReport): ?>
+                    <a href="<?= h($this->Url->build(['controller' => 'PublicationReports', 'action' => 'view', $publicationReport->id])) ?>">
+                        <?= h($publicationReport->title) ?>
+                        <span><?= h($publicationReport->created_at->format('d/m/Y H:i')) ?></span>
+                    </a>
+                <?php endforeach; ?>
+            </div>
+        </section>
+    <?php endif; ?>
+</div>
+<?php endif; ?>
+
 <script>
-(function () {
-    const grid = document.querySelector('[data-role-load-grid]');
+(() => {
+    const grid = document.querySelector('[data-project-planning-grid]');
+    const gridShell = document.querySelector('[data-project-grid-shell]');
     if (!grid) {
         return;
     }
 
-    const csrfToken = document.querySelector('meta[name="csrfToken"]')?.content || '';
+    const csrfToken = document.querySelector('meta[name="csrfToken"]')?.getAttribute('content') || '';
     const updateUrl = grid.dataset.updateUrl || '';
-    const status = document.querySelector('[data-role-load-status]');
+    const currentMonthKey = gridShell?.dataset.gridCurrentMonth || '';
+    const status = document.querySelector('[data-project-load-status]');
+    const rootButton = document.querySelector('[data-project-add-root-button]');
+    const childButton = document.querySelector('[data-project-add-child-button]');
+    const deleteButton = document.querySelector('[data-project-delete-activity-button]');
+    const deleteForm = document.getElementById('orbit-project-activity-delete-form');
+    const parentInput = document.querySelector('[data-project-activity-parent]');
+    const activityContext = document.querySelector('[data-project-activity-context]');
+    const activityModalTitle = document.querySelector('[data-project-activity-modal-title]');
+    let selectedActivity = null;
 
-    const setMessage = (message, isError) => {
+    const parseNumber = (value) => {
+        const normalized = String(value || '').trim().replace(/\s/g, '').replace(',', '.');
+        if (normalized === '') {
+            return 0;
+        }
+
+        const parsed = Number(normalized);
+        return Number.isFinite(parsed) ? parsed : Number.NaN;
+    };
+    const formatNumber = (value) => {
+        const numeric = Number(value);
+        if (!Number.isFinite(numeric) || Math.abs(numeric) < 0.005) {
+            return '';
+        }
+
+        return new Intl.NumberFormat('fr-FR', {maximumFractionDigits: 2}).format(Math.round(numeric * 100) / 100);
+    };
+    const setMessage = (message, isError = false) => {
         if (!status) {
             return;
         }
         status.textContent = message || '';
-        status.classList.toggle('orbit-grid-status-error', Boolean(isError));
+        status.classList.toggle('orbit-grid-status-error', isError);
     };
-
     const setCellState = (input, state, message) => {
         const cell = input.closest('td');
         if (!cell) {
@@ -329,14 +388,104 @@ $loadUpdateUrl = $this->Url->build(['controller' => 'ActivityRoleLoads', 'action
         input.title = message || '';
         setMessage(message || '', state === 'error');
     };
+    const setActivityParent = (activityId, label) => {
+        if (parentInput) {
+            parentInput.value = activityId || '';
+        }
+        if (activityContext) {
+            activityContext.textContent = label || 'Racine du projet';
+        }
+        if (activityModalTitle) {
+            activityModalTitle.textContent = activityId ? 'Créer une sous-activité' : 'Créer une activité';
+        }
+    };
+    const openModal = (modalId) => {
+        const modal = document.getElementById(modalId);
+        if (!modal) {
+            return;
+        }
+        modal.classList.add('is-open');
+        modal.setAttribute('aria-hidden', 'false');
+        document.body.classList.add('orbit-modal-active');
+        modal.querySelector('input, select, textarea, button, a')?.focus();
+    };
+
+    rootButton?.addEventListener('click', () => {
+        setActivityParent('', 'Racine du projet');
+        openModal('orbit-project-activity-modal');
+    });
+    childButton?.addEventListener('click', () => {
+        if (!selectedActivity || !selectedActivity.canReceiveChild) {
+            return;
+        }
+        setActivityParent(selectedActivity.activityId, `Sous-activité de ${selectedActivity.activityName}`);
+        openModal('orbit-project-activity-modal');
+    });
+    deleteButton?.addEventListener('click', () => {
+        if (!selectedActivity?.canDelete || !deleteForm) {
+            return;
+        }
+        if (!window.confirm(`Supprimer l’activité ${selectedActivity.activityName} ?`)) {
+            return;
+        }
+        deleteForm.action = selectedActivity.deleteUrl;
+        deleteForm.submit();
+    });
+
+    const selectRow = (row) => {
+        grid.querySelectorAll('[data-project-activity-row].is-selected').forEach((selectedRow) => {
+            selectedRow.classList.remove('is-selected');
+        });
+        row.classList.add('is-selected');
+        selectedActivity = {
+            activityId: row.dataset.activityId || '',
+            activityName: row.dataset.activityName || '',
+            canReceiveChild: row.dataset.canReceiveChild === '1',
+            canDelete: row.dataset.canDelete === '1',
+            deleteUrl: row.dataset.deleteUrl || '',
+        };
+        childButton && (childButton.disabled = !selectedActivity.canReceiveChild);
+        deleteButton && (deleteButton.disabled = !selectedActivity.canDelete);
+        window.dispatchEvent(new CustomEvent('orbit:project-activity-selected', {detail: selectedActivity}));
+    };
+
+    grid.querySelectorAll('[data-project-activity-row]').forEach((row) => {
+        row.addEventListener('click', (event) => {
+            if (event.target.closest('input, button, a')) {
+                return;
+            }
+            selectRow(row);
+        });
+    });
+
+    grid.querySelectorAll('[data-tree-toggle]').forEach((toggle) => {
+        toggle.addEventListener('click', (event) => {
+            event.stopPropagation();
+            const row = toggle.closest('[data-project-activity-row]');
+            if (!row) {
+                return;
+            }
+            const level = Number(row.dataset.activityLevel || '0');
+            const collapse = toggle.textContent !== '+';
+            toggle.textContent = collapse ? '+' : '-';
+            let cursor = row.nextElementSibling;
+            while (cursor && cursor.matches('[data-project-activity-row]')) {
+                const cursorLevel = Number(cursor.dataset.activityLevel || '0');
+                if (cursorLevel <= level) {
+                    break;
+                }
+                cursor.hidden = collapse;
+                cursor = cursor.nextElementSibling;
+            }
+        });
+    });
 
     const saveLoad = async (input) => {
-        const value = Number(input.value);
+        const value = parseNumber(input.value);
         if (!Number.isFinite(value) || value < 0) {
             setCellState(input, 'error', 'Charge positive requise');
             return;
         }
-
         setCellState(input, 'saving', 'Enregistrement...');
         try {
             const response = await fetch(updateUrl, {
@@ -348,7 +497,6 @@ $loadUpdateUrl = $this->Url->build(['controller' => 'ActivityRoleLoads', 'action
                 },
                 body: JSON.stringify({
                     activity_id: input.dataset.activityId,
-                    role_id: input.dataset.roleId,
                     month_key: input.dataset.monthKey,
                     load_value: value,
                 }),
@@ -357,15 +505,34 @@ $loadUpdateUrl = $this->Url->build(['controller' => 'ActivityRoleLoads', 'action
             if (!response.ok || !payload.success) {
                 throw new Error(payload.message || 'Erreur serveur');
             }
-            input.value = String(payload.load_value ?? value);
+            input.value = formatNumber(payload.load_value ?? value);
             setCellState(input, 'saved', payload.message || 'Enregistré');
         } catch (error) {
             setCellState(input, 'error', error.message || 'Erreur serveur');
         }
     };
 
-    grid.querySelectorAll('[data-role-load-input]').forEach((input) => {
+    grid.querySelectorAll('[data-project-load-input]').forEach((input) => {
         input.addEventListener('change', () => saveLoad(input));
+        input.addEventListener('focus', () => {
+            input.select();
+        });
     });
+
+    const decodeGridUrl = (url) => String(url || '').replace(/&amp;/g, '&');
+    grid.querySelectorAll('[data-grid-shift]').forEach((button) => {
+        button.addEventListener('click', () => {
+            const url = button.dataset.gridShift === 'previous'
+                ? gridShell?.dataset.gridPrevUrl
+                : gridShell?.dataset.gridNextUrl;
+            if (url) {
+                window.location.assign(decodeGridUrl(url));
+            }
+        });
+    });
+
+    if (gridShell && currentMonthKey) {
+        grid.querySelector(`thead [data-month-column="${currentMonthKey}"]`)?.scrollIntoView({block: 'nearest', inline: 'start'});
+    }
 })();
 </script>

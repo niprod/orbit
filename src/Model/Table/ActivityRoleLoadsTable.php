@@ -119,6 +119,18 @@ class ActivityRoleLoadsTable extends Table
             'message' => __('Role load entries are only allowed on leaf activities.'),
         ]);
         $rules->add(function ($entity) {
+            if (empty($entity->activity_id) || empty($entity->role_id)) {
+                return false;
+            }
+
+            $activity = $this->Activities->get((int)$entity->activity_id);
+
+            return !empty($activity->role_id) && (int)$activity->role_id === (int)$entity->role_id;
+        }, 'activityRoleMatchesLoad', [
+            'errorField' => 'role_id',
+            'message' => __('The load role must match the unique role carried by the activity.'),
+        ]);
+        $rules->add(function ($entity) {
             if (empty($entity->activity_id)) {
                 return false;
             }

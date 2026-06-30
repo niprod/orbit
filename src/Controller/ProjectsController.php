@@ -478,6 +478,7 @@ class ProjectsController extends AppController
                     'project_version_id' => $targetVersion->id,
                     'project_id' => $targetVersion->project_id,
                     'parent_activity_id' => $parentId !== null ? $activityMap[(string)$parentId] : null,
+                    'role_id' => $sourceActivity->role_id,
                     'name' => $sourceActivity->name,
                     'start_date' => $sourceActivity->start_date,
                     'end_date' => $sourceActivity->end_date,

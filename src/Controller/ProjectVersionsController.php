@@ -42,7 +42,7 @@ class ProjectVersionsController extends AppController
         $projectVersion = $this->ProjectVersions->get($id, contain: [
             'Projects' => ['ParentProjects', 'Departments', 'Services', 'Teams'],
             'Activities' => function (SelectQuery $query): SelectQuery {
-                return $query->contain(['ParentActivities', 'ChildActivities', 'ActivityRoleLoads' => ['Roles'], 'ActivityMilestoneDependencies'])
+                return $query->contain(['ParentActivities', 'ChildActivities', 'Roles', 'ActivityRoleLoads' => ['Roles'], 'ActivityMilestoneDependencies'])
                     ->orderBy(['Activities.sort_order' => 'ASC', 'Activities.id' => 'ASC']);
             },
             'Milestones' => function (SelectQuery $query): SelectQuery {
@@ -60,21 +60,15 @@ class ProjectVersionsController extends AppController
         $canManageProject = $this->canManageProject($projectVersion->project);
         $activityOptions = [];
         $milestoneOptions = [];
-        $leafActivities = [];
-        $monthKeys = [];
         $loadsByCell = [];
+        $activityLoadTotals = [];
         $outOfPeriodLoads = [];
         foreach ($projectVersion->activities ?? [] as $activity) {
             $activityOptions[$activity->id] = $activity->name;
-            if (($activity->child_activities ?? []) === []) {
-                $leafActivities[] = $activity;
-                foreach ($this->activityMonthKeys($activity->start_date, $activity->end_date) as $monthKey) {
-                    $monthKeys[$monthKey] = $monthKey;
-                }
-            }
             foreach ($activity->activity_role_loads ?? [] as $load) {
-                $loadsByCell[$activity->id][$load->role_id][$load->month_key] = $load;
-                $monthKeys[$load->month_key] = $load->month_key;
+                $loadsByCell[$activity->id][$load->month_key] = $load;
+                $activityLoadTotals[$activity->id][$load->month_key] =
+                    ($activityLoadTotals[$activity->id][$load->month_key] ?? 0.0) + (float)$load->load_value;
                 if (!$this->activityCoversMonth($activity->start_date, $activity->end_date, $load->month_key)) {
                     $outOfPeriodLoads[] = $load;
                 }
@@ -83,52 +77,281 @@ class ProjectVersionsController extends AppController
         foreach ($projectVersion->milestones ?? [] as $milestone) {
             $milestoneOptions[$milestone->id] = $milestone->name;
         }
-        if ($monthKeys === []) {
-            $monthKeys[(new \DateTimeImmutable('first day of this month'))->format('Y-m')] = (new \DateTimeImmutable('first day of this month'))->format('Y-m');
+        $currentMonth = new \DateTimeImmutable('first day of this month');
+        $gridYearsBefore = max(1, (int)$this->request->getQuery('grid_years_before', 1));
+        $gridYearsAfter = max(2, (int)$this->request->getQuery('grid_years_after', 2));
+        $months = $this->buildGridMonths($currentMonth, $gridYearsBefore, $gridYearsAfter);
+        $currentMonthKey = $currentMonth->format('Y-m');
+        $monthGroups = [];
+        foreach ($months as $month) {
+            $monthGroups[$month['year']]['months'][] = $month;
         }
-        ksort($monthKeys);
-        $monthKeys = array_values($monthKeys);
 
         $rolesQuery = $this->fetchTable('Roles')->find('list')->orderBy(['Roles.name' => 'ASC']);
-        if ($projectVersion->project?->department_id !== null) {
-            $rolesQuery->where(['Roles.department_id' => $projectVersion->project->department_id]);
+        $roleDepartmentId = $this->projectRoleDepartmentId($projectVersion->project);
+        if ($roleDepartmentId !== null) {
+            $rolesQuery->where(['Roles.department_id' => $roleDepartmentId]);
         }
         $roleOptions = $rolesQuery->all()->toArray();
+        $activityRows = $this->buildActivityRows($projectVersion->activities ?? [], $activityLoadTotals, $months);
+        $totalLoadByMonth = $this->emptyMonthTotals($months);
+        foreach ($activityRows as $row) {
+            if (!$row['is_leaf']) {
+                continue;
+            }
+            foreach ($months as $month) {
+                $totalLoadByMonth[$month['key']] += (float)($row['month_totals'][$month['key']] ?? 0);
+            }
+        }
+        $capacityByRoleMonth = $this->projectCapacityByRoleMonth($projectVersion->project, $months);
+        $possibleByMonth = $this->emptyMonthTotals($months);
+        foreach ($capacityByRoleMonth as $roleMonthTotals) {
+            foreach ($months as $month) {
+                $possibleByMonth[$month['key']] += (float)($roleMonthTotals[$month['key']] ?? 0);
+            }
+        }
+        $remainingByMonth = $this->emptyMonthTotals($months);
+        foreach ($months as $month) {
+            $remainingByMonth[$month['key']] = round($possibleByMonth[$month['key']] - $totalLoadByMonth[$month['key']], 2);
+            $possibleByMonth[$month['key']] = round($possibleByMonth[$month['key']], 2);
+            $totalLoadByMonth[$month['key']] = round($totalLoadByMonth[$month['key']], 2);
+        }
+        $activity = $this->ProjectVersions->Activities->newEmptyEntity();
+        $milestone = $this->ProjectVersions->Milestones->newEmptyEntity();
 
         $this->set(compact(
             'projectVersion',
             'activityOptions',
             'milestoneOptions',
             'canManageProject',
-            'leafActivities',
-            'monthKeys',
+            'months',
+            'monthGroups',
+            'currentMonthKey',
+            'gridYearsBefore',
+            'gridYearsAfter',
             'roleOptions',
             'loadsByCell',
+            'activityRows',
+            'totalLoadByMonth',
+            'possibleByMonth',
+            'remainingByMonth',
+            'capacityByRoleMonth',
+            'activity',
+            'milestone',
             'outOfPeriodLoads'
         ));
     }
 
     /**
-     * @return array<int, string>
+     * @return array<int, array{key:string,label:string,shortLabel:string,year:string}>
      */
-    private function activityMonthKeys(Date|\DateTimeInterface|null $startDate, Date|\DateTimeInterface|null $endDate): array
+    private function buildGridMonths(\DateTimeImmutable $currentMonth, int $yearsBefore, int $yearsAfter): array
     {
-        if ($startDate === null || $endDate === null) {
-            return [];
-        }
-
-        $start = new \DateTimeImmutable($startDate->format('Y-m-01'));
-        $end = new \DateTimeImmutable($endDate->format('Y-m-01'));
-        if ($start > $end) {
-            return [];
-        }
-
+        $start = $currentMonth->modify(sprintf('-%d years', $yearsBefore))->modify('first day of January');
+        $end = $currentMonth->modify(sprintf('+%d years', $yearsAfter))->modify('last day of December');
+        $monthLabels = [
+            1 => 'janv',
+            2 => 'févr',
+            3 => 'mars',
+            4 => 'avr',
+            5 => 'mai',
+            6 => 'juin',
+            7 => 'juil',
+            8 => 'août',
+            9 => 'sept',
+            10 => 'oct',
+            11 => 'nov',
+            12 => 'déc',
+        ];
         $months = [];
+
         for ($cursor = $start; $cursor <= $end; $cursor = $cursor->modify('+1 month')) {
-            $months[] = $cursor->format('Y-m');
+            $monthNumber = (int)$cursor->format('n');
+            $year = $cursor->format('Y');
+            $shortLabel = $monthLabels[$monthNumber] ?? $cursor->format('m');
+            $months[] = [
+                'key' => $cursor->format('Y-m'),
+                'label' => $shortLabel . ' ' . $year,
+                'shortLabel' => $shortLabel,
+                'year' => $year,
+            ];
         }
 
         return $months;
+    }
+
+    /**
+     * @param array<int, array{key:string}> $months
+     * @return array<string, float>
+     */
+    private function emptyMonthTotals(array $months): array
+    {
+        $totals = [];
+        foreach ($months as $month) {
+            $totals[$month['key']] = 0.0;
+        }
+
+        return $totals;
+    }
+
+    /**
+     * @param iterable<\App\Model\Entity\Activity> $activities
+     * @param array<int, array<string, float>> $activityLoadTotals
+     * @param array<int, array{key:string}> $months
+     * @return array<int, array<string, mixed>>
+     */
+    private function buildActivityRows(iterable $activities, array $activityLoadTotals, array $months): array
+    {
+        $activityList = is_array($activities) ? $activities : iterator_to_array($activities);
+        $childrenByParent = [];
+        foreach ($activityList as $activity) {
+            $parentKey = $activity->parent_activity_id === null ? 'root' : (string)$activity->parent_activity_id;
+            $childrenByParent[$parentKey][] = $activity;
+        }
+
+        foreach ($childrenByParent as &$children) {
+            usort($children, static function ($left, $right): int {
+                return [(int)$left->sort_order, (int)$left->id] <=> [(int)$right->sort_order, (int)$right->id];
+            });
+        }
+        unset($children);
+
+        $buildTotals = function ($activity) use (&$buildTotals, $childrenByParent, $activityLoadTotals, $months): array {
+            $totals = $this->emptyMonthTotals($months);
+            $children = $childrenByParent[(string)$activity->id] ?? [];
+            if ($children === []) {
+                foreach ($months as $month) {
+                    $totals[$month['key']] = (float)($activityLoadTotals[(int)$activity->id][$month['key']] ?? 0.0);
+                }
+
+                return $totals;
+            }
+
+            foreach ($children as $child) {
+                $childTotals = $buildTotals($child);
+                foreach ($months as $month) {
+                    $totals[$month['key']] += (float)$childTotals[$month['key']];
+                }
+            }
+
+            return $totals;
+        };
+
+        $rows = [];
+        $appendRows = function ($parentKey, int $level) use (&$appendRows, &$rows, $childrenByParent, $buildTotals, $months): void {
+            foreach ($childrenByParent[$parentKey] ?? [] as $activity) {
+                $children = $childrenByParent[(string)$activity->id] ?? [];
+                $monthTotals = $buildTotals($activity);
+                $total = 0.0;
+                foreach ($months as $month) {
+                    $total += (float)$monthTotals[$month['key']];
+                }
+                $rows[] = [
+                    'activity' => $activity,
+                    'level' => $level,
+                    'is_leaf' => $children === [],
+                    'month_totals' => $monthTotals,
+                    'total' => round($total, 2),
+                ];
+                $appendRows((string)$activity->id, $level + 1);
+            }
+        };
+        $appendRows('root', 0);
+
+        return $rows;
+    }
+
+    private function projectRoleDepartmentId($project): ?int
+    {
+        if ($project === null) {
+            return null;
+        }
+        if ($project->department_id !== null) {
+            return (int)$project->department_id;
+        }
+        if ($project->service_id !== null) {
+            $service = $this->fetchTable('Services')->find()
+                ->select(['id', 'department_id'])
+                ->where(['Services.id' => (int)$project->service_id])
+                ->first();
+
+            return $service?->department_id !== null ? (int)$service->department_id : null;
+        }
+        if ($project->team_id !== null) {
+            $team = $this->fetchTable('Teams')->find()
+                ->contain(['Services'])
+                ->where(['Teams.id' => (int)$project->team_id])
+                ->first();
+            if ($team?->service?->department_id !== null) {
+                return (int)$team->service->department_id;
+            }
+
+            return $team?->department_id !== null ? (int)$team->department_id : null;
+        }
+
+        return null;
+    }
+
+    /**
+     * @param array<int, array{key:string}> $months
+     * @return array<int, array<string, float>>
+     */
+    private function projectCapacityByRoleMonth($project, array $months): array
+    {
+        $capacity = [];
+        $assignments = $this->fetchTable('EmployeeTeamAssignments')->find()
+            ->contain(['Teams' => ['Services'], 'EmployeeRoleAssignments'])
+            ->all();
+
+        foreach ($assignments as $assignment) {
+            if (!$this->assignmentMatchesProjectScope($assignment, $project)) {
+                continue;
+            }
+            foreach ($assignment->employee_role_assignments ?? [] as $roleAssignment) {
+                $roleId = (int)$roleAssignment->role_id;
+                if (!isset($capacity[$roleId])) {
+                    $capacity[$roleId] = $this->emptyMonthTotals($months);
+                }
+                foreach ($months as $month) {
+                    if (
+                        $this->monthWithinRange($month['key'], (string)$assignment->start_month, $assignment->end_month)
+                        && $this->monthWithinRange($month['key'], (string)$roleAssignment->start_month, $roleAssignment->end_month)
+                    ) {
+                        $capacity[$roleId][$month['key']] += round((float)$roleAssignment->allocation_percent / 100, 2);
+                    }
+                }
+            }
+        }
+
+        return $capacity;
+    }
+
+    private function assignmentMatchesProjectScope($assignment, $project): bool
+    {
+        if ($project === null || $assignment->team === null) {
+            return false;
+        }
+        if ($project->team_id !== null) {
+            return (int)$assignment->team_id === (int)$project->team_id;
+        }
+        if ($project->service_id !== null) {
+            return (int)($assignment->team->service_id ?? 0) === (int)$project->service_id;
+        }
+        if ($project->department_id !== null) {
+            return (int)($assignment->team->department_id ?? 0) === (int)$project->department_id
+                || (int)($assignment->team->service->department_id ?? 0) === (int)$project->department_id;
+        }
+
+        return true;
+    }
+
+    private function monthWithinRange(string $month, ?string $startMonth, ?string $endMonth): bool
+    {
+        if ($startMonth !== null && $startMonth !== '' && $month < $startMonth) {
+            return false;
+        }
+
+        return $endMonth === null || $endMonth === '' || $month <= $endMonth;
     }
 
     private function activityCoversMonth(Date|\DateTimeInterface|null $startDate, Date|\DateTimeInterface|null $endDate, string $monthKey): bool

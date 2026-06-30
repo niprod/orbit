@@ -31,6 +31,10 @@
                     <td><?= $activity->hasValue('parent_activity') ? $this->Html->link($activity->parent_activity->name, ['controller' => 'Activities', 'action' => 'view', $activity->parent_activity->id]) : '' ?></td>
                 </tr>
                 <tr>
+                    <th><?= __('Role') ?></th>
+                    <td><?= $activity->hasValue('role') ? h($activity->role->name) : __('None') ?></td>
+                </tr>
+                <tr>
                     <th><?= __('Name') ?></th>
                     <td><?= h($activity->name) ?></td>
                 </tr>

@@ -27,6 +27,7 @@ class ActivitiesTableTest extends TestCase
         'app.Activities',
         'app.ProjectVersions',
         'app.Projects',
+        'app.Roles',
         'app.ActivityMilestoneDependencies',
         'app.ActivityRoleLoads',
         'app.Milestones',
@@ -64,7 +65,18 @@ class ActivitiesTableTest extends TestCase
      */
     public function testValidationDefault(): void
     {
-        $this->markTestIncomplete('Not implemented yet.');
+        $activity = $this->Activities->newEntity([
+            'project_version_id' => 1,
+            'project_id' => 1,
+            'parent_activity_id' => null,
+            'role_id' => null,
+            'name' => 'Summary activity',
+            'start_date' => '2026-06-01',
+            'end_date' => '2026-07-31',
+            'sort_order' => 2,
+        ]);
+
+        $this->assertSame([], $activity->getErrors());
     }
 
     /**
@@ -75,6 +87,45 @@ class ActivitiesTableTest extends TestCase
      */
     public function testBuildRules(): void
     {
-        $this->markTestIncomplete('Not implemented yet.');
+        $summary = $this->Activities->newEntity([
+            'project_version_id' => 1,
+            'project_id' => 1,
+            'parent_activity_id' => null,
+            'role_id' => null,
+            'name' => 'Summary activity',
+            'start_date' => '2026-06-01',
+            'end_date' => '2026-07-31',
+            'sort_order' => 2,
+        ]);
+        $this->assertNotFalse($this->Activities->save($summary));
+
+        $child = $this->Activities->newEntity([
+            'project_version_id' => 1,
+            'project_id' => 1,
+            'parent_activity_id' => $summary->id,
+            'role_id' => 1,
+            'name' => 'Leaf activity',
+            'start_date' => '2026-06-01',
+            'end_date' => '2026-06-30',
+            'sort_order' => 1,
+        ]);
+        $this->assertNotFalse($this->Activities->save($child));
+
+        $summaryWithRole = $this->Activities->patchEntity($summary, ['role_id' => 1]);
+        $this->assertFalse($this->Activities->save($summaryWithRole));
+        $this->assertArrayHasKey('role_id', $summaryWithRole->getErrors());
+
+        $childUnderLoadedActivity = $this->Activities->newEntity([
+            'project_version_id' => 1,
+            'project_id' => 1,
+            'parent_activity_id' => 1,
+            'role_id' => 1,
+            'name' => 'Invalid child',
+            'start_date' => '2026-06-01',
+            'end_date' => '2026-06-30',
+            'sort_order' => 1,
+        ]);
+        $this->assertFalse($this->Activities->save($childUnderLoadedActivity));
+        $this->assertArrayHasKey('parent_activity_id', $childUnderLoadedActivity->getErrors());
     }
 }

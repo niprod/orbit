@@ -24,12 +24,11 @@ class ActivityRoleLoadsController extends AppController
 
         $data = $this->request->getData();
         $activityId = isset($data['activity_id']) ? (int)$data['activity_id'] : 0;
-        $roleId = isset($data['role_id']) ? (int)$data['role_id'] : 0;
         $monthKey = trim((string)($data['month_key'] ?? ''));
         $loadValue = $data['load_value'] ?? null;
 
-        if ($activityId <= 0 || $roleId <= 0) {
-            return $this->jsonResponse(false, __('Activity and role are required.'), 422);
+        if ($activityId <= 0) {
+            return $this->jsonResponse(false, __('Activity is required.'), 422);
         }
         if (!$this->isValidMonthKey($monthKey)) {
             return $this->jsonResponse(false, __('The month must use the YYYY-MM format.'), 422);
@@ -45,8 +44,10 @@ class ActivityRoleLoadsController extends AppController
             'ChildActivities',
             'Projects',
             'ProjectVersions' => ['Projects'],
+            'Roles',
         ]);
         $project = $activity->project ?? $activity->project_version->project;
+        $roleId = (int)($activity->role_id ?? 0);
 
         if (!$this->canManageProject($project)) {
             return $this->jsonResponse(false, __('You do not have permission to manage this project.'), 403);
@@ -57,11 +58,11 @@ class ActivityRoleLoadsController extends AppController
         if (($activity->child_activities ?? []) !== []) {
             return $this->jsonResponse(false, __('Role load entries are only allowed on leaf activities.'), 422);
         }
+        if ($roleId <= 0) {
+            return $this->jsonResponse(false, __('Choose the activity role before entering loads.'), 422);
+        }
         if (!$this->activityCoversMonth($activity->start_date, $activity->end_date, $monthKey)) {
             return $this->jsonResponse(false, __('This month is outside the activity dates.'), 422);
-        }
-        if (!$this->ActivityRoleLoads->Roles->exists(['Roles.id' => $roleId])) {
-            return $this->jsonResponse(false, __('The selected role does not exist.'), 422);
         }
 
         $load = $this->ActivityRoleLoads->find()
@@ -92,6 +93,7 @@ class ActivityRoleLoadsController extends AppController
             'id' => $load->id,
             'activity_id' => $load->activity_id,
             'role_id' => $load->role_id,
+            'role_name' => $activity->role?->name,
             'month_key' => $load->month_key,
             'load_value' => (float)$load->load_value,
         ]);

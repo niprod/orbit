@@ -99,12 +99,13 @@ class CapacityControllerTest extends TestCase
             ])
             ->execute();
         $this->getTableLocator()->get('Activities')->insertQuery()
-            ->insert(['id', 'project_version_id', 'project_id', 'parent_activity_id', 'name', 'start_date', 'end_date', 'sort_order', 'created_at', 'updated_at'])
+            ->insert(['id', 'project_version_id', 'project_id', 'parent_activity_id', 'role_id', 'name', 'start_date', 'end_date', 'sort_order', 'created_at', 'updated_at'])
             ->values([
                 'id' => 10,
                 'project_version_id' => 10,
                 'project_id' => 4,
                 'parent_activity_id' => null,
+                'role_id' => 1,
                 'name' => 'Atelier UX',
                 'start_date' => '2026-01-01',
                 'end_date' => '2026-12-31',

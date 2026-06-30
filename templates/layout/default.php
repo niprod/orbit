@@ -133,6 +133,17 @@ $currentRole = $orbitCurrentPermission !== null ? $orbitCurrentPermission->role 
                         <?= $this->Html->link('<span class="orbit-command-icon">+</span><span>' . __('Nouveau projet') . '</span>', ['controller' => 'Projects', 'action' => 'add'], ['class' => 'orbit-command orbit-command-primary', 'escape' => false]) ?>
                         <?= $this->Html->link('<span class="orbit-command-icon">C</span><span>' . __('Capacité') . '</span>', ['controller' => 'Capacity', 'action' => 'index'], ['class' => 'orbit-command', 'escape' => false]) ?>
                     </div>
+                    <?php if ($controller === 'ProjectVersions' && $action === 'view' && !empty($canManageProject) && isset($projectVersion) && $projectVersion->status === 'draft') : ?>
+                        <div class="orbit-command-group orbit-command-group-labeled" aria-label="<?= h(__('Planning')) ?>">
+                            <div class="orbit-command-set">
+                                <button class="orbit-command orbit-command-primary" type="button" data-project-add-root-button><span class="orbit-command-icon">+</span><span><?= h(__('Activité')) ?></span></button>
+                                <button class="orbit-command" type="button" data-project-add-child-button disabled><span class="orbit-command-icon">+</span><span><?= h(__('Sous-activité')) ?></span></button>
+                                <button class="orbit-command" type="button" data-modal-open="orbit-project-milestone-modal"><span class="orbit-command-icon">J</span><span><?= h(__('Jalon')) ?></span></button>
+                                <button class="orbit-command orbit-command-secondary" type="button" data-project-delete-activity-button disabled><span class="orbit-command-icon">-</span><span><?= h(__('Supprimer activité')) ?></span></button>
+                            </div>
+                            <div class="orbit-command-group-label"><?= h(__('Planning')) ?></div>
+                        </div>
+                    <?php endif; ?>
                 <?php elseif ($activeTab === 'service') : ?>
                     <div class="orbit-command-group">
                         <?= $this->Html->link('<span class="orbit-command-icon">+</span><span>' . __('Nouveau projet') . '</span>', ['controller' => 'Projects', 'action' => 'add'], ['class' => 'orbit-command orbit-command-primary', 'escape' => false]) ?>

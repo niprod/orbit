@@ -22,7 +22,7 @@ class ActivitiesController extends AppController
         $query = $this->accessibleProjectsQuery($this->Activities->find()->matching('Projects', function (SelectQuery $query): SelectQuery {
             return $this->accessibleProjectsQuery($query);
         }))
-            ->contain(['ProjectVersions', 'Projects', 'ParentActivities']);
+            ->contain(['ProjectVersions', 'Projects', 'ParentActivities', 'Roles']);
         $activities = $this->paginate($query);
 
         $this->set(compact('activities'));
@@ -37,7 +37,7 @@ class ActivitiesController extends AppController
      */
     public function view(?string $id = null)
     {
-        $activity = $this->Activities->get($id, contain: ['ProjectVersions' => ['Projects'], 'Projects', 'ParentActivities', 'ActivityMilestoneDependencies', 'ActivityRoleLoads', 'Milestones']);
+        $activity = $this->Activities->get($id, contain: ['ProjectVersions' => ['Projects'], 'Projects', 'ParentActivities', 'Roles', 'ActivityMilestoneDependencies', 'ActivityRoleLoads', 'Milestones']);
         if ($response = $this->projectAccessDeniedResponse($activity->project_version->project ?? $activity->project)) {
             return $response;
         }
@@ -75,7 +75,8 @@ class ActivitiesController extends AppController
         $projectVersions = $this->Activities->ProjectVersions->find('list', limit: 200)->all();
         $projects = $this->Activities->Projects->find('list', limit: 200)->all();
         $parentActivities = $this->Activities->ParentActivities->find('list', limit: 200)->all();
-        $this->set(compact('activity', 'projectVersions', 'projects', 'parentActivities'));
+        $roles = $this->Activities->Roles->find('list', limit: 200)->orderBy(['Roles.name' => 'ASC'])->all();
+        $this->set(compact('activity', 'projectVersions', 'projects', 'parentActivities', 'roles'));
     }
 
     /**
@@ -114,7 +115,8 @@ class ActivitiesController extends AppController
         $projectVersions = $this->Activities->ProjectVersions->find('list', limit: 200)->all();
         $projects = $this->Activities->Projects->find('list', limit: 200)->all();
         $parentActivities = $this->Activities->ParentActivities->find('list', limit: 200)->all();
-        $this->set(compact('activity', 'projectVersions', 'projects', 'parentActivities'));
+        $roles = $this->Activities->Roles->find('list', limit: 200)->orderBy(['Roles.name' => 'ASC'])->all();
+        $this->set(compact('activity', 'projectVersions', 'projects', 'parentActivities', 'roles'));
     }
 
     /**
@@ -128,6 +130,7 @@ class ActivitiesController extends AppController
     {
         $this->request->allowMethod(['post', 'delete']);
         $activity = $this->Activities->get($id, contain: ['ProjectVersions' => ['Projects']]);
+        $redirectVersionId = (int)($this->request->getData('project_version_id') ?? $activity->project_version_id);
         if ($response = $this->projectManageDeniedResponse($activity->project_version->project)) {
             return $response;
         }
@@ -135,6 +138,10 @@ class ActivitiesController extends AppController
             $this->Flash->success(__('The activity has been deleted.'));
         } else {
             $this->Flash->error(__('The activity could not be deleted. Please, try again.'));
+        }
+
+        if ($redirectVersionId > 0) {
+            return $this->redirect(['controller' => 'ProjectVersions', 'action' => 'view', $redirectVersionId]);
         }
 
         return $this->redirect(['action' => 'index']);
