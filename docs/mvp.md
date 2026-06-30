@@ -99,6 +99,7 @@ Le MVP doit être exploitable rapidement par un petit groupe d'utilisateurs pilo
 - limiter la saisie des charges aux mois couverts par les dates de l'activité
 - conserver les charges existantes devenues hors période après modification des dates et les afficher en erreur
 - autoriser les charges uniquement sur les activités feuilles
+- traiter les activités parentes comme des synthèses calculées, sans charge directe
 - empêcher qu'une activité chargée devienne parente sans déplacement ou suppression des charges
 
 ### Charges et capacité

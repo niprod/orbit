@@ -278,6 +278,8 @@ Elles doivent être visuellement distinctes des lignes de travail.
 
 Les lignes de projet, de lot ou de total utilisent un fond bleu léger.
 Les lignes d'activité restent sobres et proches d'un tableur.
+Les lignes parentes sont uniquement des lignes de synthèse calculées.
+Elles ne permettent pas de saisir une charge directe.
 Les mois hors période d'une activité sont grisés.
 Les cellules en erreur utilisent un fond rouge pâle ou une valeur rouge selon le type d'erreur.
 

@@ -444,6 +444,7 @@ Règles :
 - le système ne suit pas l'avancement des activités
 - une activité chargeable possède un seul rôle
 - une activité parente ne porte pas de rôle ni de charge directement
+- une activité parente est toujours une synthèse calculée de ses enfants
 - une activité qui possède des enfants ne peut pas avoir de charges
 - une activité qui possède des charges ne peut pas recevoir d'enfant sans déplacement ou suppression préalable des charges
 

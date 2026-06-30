@@ -525,6 +525,7 @@ Règles :
 - une activité chargeable possède un seul rôle via `role_id`
 - une activité parente ne doit pas porter de rôle directement
 - seules les activités feuilles peuvent porter des charges
+- une activité parente est toujours une synthèse calculée de ses enfants
 - une activité parente ne doit pas avoir de ligne dans `activity_role_loads`
 - une activité déjà chargée ne doit pas recevoir d'enfant sans déplacement ou suppression préalable de ses charges
 
