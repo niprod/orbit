@@ -7,7 +7,7 @@ Définir un socle SQL simple et cohérent pour :
 - l'organisation de l'entreprise
 - la gestion des projets
 - l'arborescence des activités
-- la charge mensuelle par rôle
+- la charge mensuelle des activités mono-rôle
 - les jalons
 
 Le modèle doit rester lisible et évolutif.
@@ -493,6 +493,7 @@ Champs :
 - `project_version_id`
 - `project_id`
 - `parent_activity_id`
+- `role_id`
 - `name`
 - `start_date`
 - `end_date`
@@ -506,6 +507,7 @@ Contraintes :
 - `project_id` obligatoire
 - `name` obligatoire
 - `parent_activity_id` nullable
+- `role_id` nullable
 - `start_date` nullable
 - `end_date` nullable
 - une activité appartient à un seul projet
@@ -520,6 +522,8 @@ Règles :
 - un jalon lié à une activité utilise le `end_date` de cette activité
 - les activités n'ont pas de statut métier dans le MVP
 - le système ne suit pas l'avancement des activités
+- une activité chargeable possède un seul rôle via `role_id`
+- une activité parente ne doit pas porter de rôle directement
 - seules les activités feuilles peuvent porter des charges
 - une activité parente ne doit pas avoir de ligne dans `activity_role_loads`
 - une activité déjà chargée ne doit pas recevoir d'enfant sans déplacement ou suppression préalable de ses charges
@@ -529,19 +533,20 @@ Index :
 - `(project_version_id)`
 - `(project_id)`
 - `(parent_activity_id)`
+- `(role_id)`
 - `(project_id, parent_activity_id, sort_order)`
 - `(start_date)`
 - `(end_date)`
 
 ### `activity_role_loads`
 
-Charge mensuelle par activité et par rôle.
+Charge mensuelle par activité.
+Le nom historique de la table peut rester `activity_role_loads`, mais le rôle métier de l'activité est porté par `activities.role_id`.
 
 Champs :
 
 - `id`
 - `activity_id`
-- `role_id`
 - `month_key`
 - `load_value`
 - `created_at`
@@ -550,7 +555,6 @@ Champs :
 Contraintes :
 
 - `activity_id` obligatoire
-- `role_id` obligatoire
 - `month_key` obligatoire
 - `load_value` obligatoire
 - `load_value >= 0`
@@ -560,15 +564,15 @@ Règles :
 - une ligne = une charge pour un mois donné
 - les décimales sont autorisées
 - la charge n'est pas nominative
+- la charge utilise le rôle unique porté par l'activité
 - la charge est autorisée uniquement si l'activité ciblée est une feuille
 - la charge est autorisée uniquement si `month_key` est compris dans la période couverte par `start_date` et `end_date` de l'activité
 - si les dates d'une activité changent, les charges existantes devenues hors période sont conservées et signalées en erreur
 
 Index :
 
-- `(activity_id, role_id, month_key)` unique recommandé
+- `(activity_id, month_key)` unique recommandé
 - `(month_key)`
-- `(role_id)`
 
 ### `milestones`
 
@@ -703,7 +707,7 @@ Le stockage doit permettre :
 - la lecture par mois
 - la somme des capacités par équipe
 - la somme des capacités par équipe et par rôle
-- la comparaison entre une charge mensuelle par rôle et la capacité disponible sur ce même rôle
+- la comparaison entre la charge mensuelle d'une activité et la capacité disponible sur le rôle unique de cette activité
 - la détection d'un salarié occupé à plus de 100 %, sans blocage de saisie
 - la détection d'une répartition de rôles incomplète ou incohérente, sans blocage de saisie
 

@@ -243,13 +243,43 @@ Les vues `Projet`, `Service`, `Département` et `Société` ont le même but : a
 La granularité doit varier selon la vue, mais la structure visuelle doit rester cohérente :
 
 - lignes de synthèse de capacité et charge en haut
-- colonnes fixes à gauche
+- colonnes fixes à gauche pour l'arbre, les dates, le rôle et la charge totale
 - mois en colonnes
 - séparation visuelle des années
 - lignes de projet et d'activité hiérarchiques
 - cellules colorées selon l'écart charge/capacité
 
 Les vues doivent reprendre l'esprit des anciens tableurs Excel : une lecture horizontale par mois, avec totaux, charges possibles, charges restantes et lignes de travail.
+Elles doivent aussi reprendre l'esprit Microsoft Project pour la structure : niveaux hiérarchiques, lignes repliables, indentation et lignes de synthèse.
+En revanche, elles ne doivent pas afficher un Gantt détaillé ni gérer de planification automatique complexe.
+
+### Tableur projet mensuel
+
+Le tableur projet est organisé en deux zones.
+
+La zone figée à gauche contient :
+
+- un contrôle de dépli/repli quand la ligne possède des enfants
+- le nom du projet, du lot ou de l'activité
+- le rôle unique de l'activité quand la ligne est chargeable
+- la date de début
+- la date de fin
+- la charge totale de la ligne
+
+La zone défilante à droite contient :
+
+- une première ligne d'années
+- une ligne de mois
+- des cellules mensuelles de charge
+- une séparation verticale forte entre deux années
+
+Les lignes de synthèse en haut du tableur affichent `Charge total`, `Charge restant` et `Charge possible`.
+Elles doivent être visuellement distinctes des lignes de travail.
+
+Les lignes de projet, de lot ou de total utilisent un fond bleu léger.
+Les lignes d'activité restent sobres et proches d'un tableur.
+Les mois hors période d'une activité sont grisés.
+Les cellules en erreur utilisent un fond rouge pâle ou une valeur rouge selon le type d'erreur.
 
 ## Vue projet
 
@@ -270,7 +300,8 @@ Travailler sur un projet précis avec son arbre d'activités, ses charges mensue
 - rapports de publication de la hiérarchie
 - activités du projet
 - sous-activités
-- charges mensuelles par rôle
+- rôle unique de chaque activité chargeable
+- charges mensuelles de chaque activité
 - jalons du projet
 - lien vers le projet parent ou le programme
 
@@ -287,7 +318,8 @@ Travailler sur un projet précis avec son arbre d'activités, ses charges mensue
 - consulter les rapports de publication de la hiérarchie
 - créer une activité
 - créer une sous-activité
-- affecter une charge à un rôle
+- choisir le rôle unique d'une activité
+- saisir la charge mensuelle d'une activité
 - créer un jalon
 - lier un jalon à un jalon programme
 - confirmer la suppression d'un jalon utilisé comme dépendance
@@ -298,6 +330,9 @@ Travailler sur un projet précis avec son arbre d'activités, ses charges mensue
 - l'arbre des activités doit être visible directement
 - le projet doit aussi servir de conteneur visuel
 - la charge mensuelle doit être éditable rapidement
+- les colonnes de gauche restent figées pendant le défilement horizontal
+- les activités peuvent être repliées et dépliées par niveau
+- les totaux de ligne et les lignes de synthèse sont recalculés depuis les cellules mensuelles
 - les modifications de planning restent dans la version de travail tant qu'elles ne sont pas publiées
 - les autres projets utilisent uniquement la version publiée pour les jalons publics
 - les rapports de publication sont visibles par tous les projets du même arbre racine
@@ -317,13 +352,15 @@ Gérer finement une activité et ses charges.
 - activité parente
 - ordre d'affichage
 - enfants
-- charges mensuelles par rôle
+- rôle unique si l'activité est chargeable
+- charges mensuelles
 
 ### Actions
 
 - renommer
 - réordonner
 - ajouter une sous-activité
+- choisir le rôle unique
 - affecter une charge mensuelle
 - consulter les jalons liés
 
@@ -510,17 +547,19 @@ L'administration peut utiliser des modales ou des panneaux dédiés, mais elle d
 5. créer ou ouvrir une version de planning de travail
 6. choisir une version source ou démarrer vide si une nouvelle version est créée
 7. ajouter les activités
-8. répartir les charges mensuelles
-9. ajouter les jalons
-10. publier la version si elle doit être visible par les autres projets
+8. choisir le rôle des activités chargeables
+9. saisir les charges mensuelles
+10. ajouter les jalons
+11. publier la version si elle doit être visible par les autres projets
 
 ### Parcours 2 : organiser les activités
 
 1. ouvrir une vue projet
 2. créer une activité racine
 3. ajouter des sous-activités
-4. affecter les charges par rôle
-5. réordonner l'arbre
+4. choisir le rôle unique des activités chargeables
+5. saisir les charges mois par mois
+6. réordonner l'arbre
 
 ### Parcours 3 : contrôler un écart charge/capacité
 
@@ -538,6 +577,8 @@ L'administration peut utiliser des modales ou des panneaux dédiés, mais elle d
 - les cellules de tableur doivent s'enregistrer automatiquement après modification
 - l'interface doit distinguer visuellement les états `en cours`, `enregistré` et `erreur`
 - les erreurs de cellule doivent utiliser un fond rouge pâle
+- les cellules hors période doivent être non éditables et visuellement grisées
+- les changements de rôle d'une activité déjà chargée doivent être confirmés
 
 ## Cas d'alerte visuelle
 
@@ -566,8 +607,7 @@ Les autres vues peuvent venir ensuite si elles ne sont pas indispensables au pre
 
 - quel niveau de fidélité Fluent Design faut-il viser au départ ?
 - faut-il prévoir un vrai ruban Office complet ou un bandeau d'actions plus simple ?
-- faut-il figer les colonnes ressource, équipe et rôle pendant le défilement horizontal ?
-- faut-il afficher les mois sur 26 mois glissants ou sur une année civile sélectionnée ?
+- faut-il afficher les mois sur 24, 26 ou 36 mois glissants ?
 - faut-il afficher les activités en arbre repliable par défaut ?
 
 ## Prochaine étape

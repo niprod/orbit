@@ -7,7 +7,8 @@ Livrer une première version utile du logiciel avec le minimum de fonctionnalit�
 - structurer l'organisation
 - créer et lier les projets
 - gérer les activités en arbre
-- saisir la charge mensuelle par rôle
+- affecter un rôle unique aux activités chargeables
+- saisir la charge mensuelle des activités
 - visualiser les capacités et les écarts charge/capacité
 
 Le MVP doit être exploitable rapidement par un petit groupe d'utilisateurs pilotes.
@@ -49,6 +50,10 @@ Le MVP doit être exploitable rapidement par un petit groupe d'utilisateurs pilo
 - stocker un saut de niveau avec un simple indicateur booléen
 - afficher les projets dans les vues métier
 - utiliser une même logique de tableur projet pour les vues `Projet`, `Service`, `Département` et `Société`
+- mélanger une structure type Microsoft Project simplifiée avec une saisie mensuelle type tableur de charge
+- afficher les années et les mois en colonnes
+- figer les colonnes d'arbre, de rôle, de dates et de charge totale à gauche
+- afficher les lignes `Charge total`, `Charge restant` et `Charge possible` en haut du tableur
 - afficher un seul projet dans `Projet`
 - afficher tous les projets d'un service dans `Service`
 - afficher tous les projets d'un département et de ses services dans `Département`
@@ -89,7 +94,8 @@ Le MVP doit être exploitable rapidement par un petit groupe d'utilisateurs pilo
 - afficher l'arbre des activités
 - ne pas gérer de statut métier ou d'avancement sur les activités
 - saisir une date de début et une date de fin sur une activité
-- rattacher une charge mensuelle à un rôle pour une activité
+- rattacher un rôle unique à chaque activité chargeable
+- saisir les charges mensuelles d'une activité pour son rôle unique
 - limiter la saisie des charges aux mois couverts par les dates de l'activité
 - conserver les charges existantes devenues hors période après modification des dates et les afficher en erreur
 - autoriser les charges uniquement sur les activités feuilles
@@ -146,6 +152,8 @@ Le MVP doit être exploitable rapidement par un petit groupe d'utilisateurs pilo
 - formulaires de création et modification ouverts en modale depuis les vues tableur
 - actions globales regroupées dans le ruban Office-like
 - boutons dans le tableur limités aux actions associées à une ligne ou une cellule
+- lignes hiérarchiques repliables dans la vue projet
+- lignes de synthèse visuellement distinctes des lignes d'activité
 
 ## Ce que le MVP ne doit pas faire
 
@@ -223,8 +231,9 @@ Les fonctions à repousser :
 2. choisir son niveau
 3. définir son parent
 4. créer les activités
-5. répartir les charges par rôle et par mois
-6. créer les jalons
+5. choisir le rôle unique des activités chargeables
+6. saisir les charges mois par mois
+7. créer les jalons
 
 ### Contrôle
 
@@ -265,7 +274,7 @@ Le MVP est réussi si l'on peut :
 - modifier une cellule et voir la donnée enregistrée sans bouton de sauvegarde
 - suivre plusieurs projets liés à un programme
 - voir les activités sous forme d'arbre
-- saisir une charge mensuelle par rôle
+- saisir une charge mensuelle sur une activité mono-rôle
 - comparer cette charge à la capacité mensuelle disponible sur le même rôle
 - visualiser les écarts charge/capacité sans bloquer la saisie
 - visualiser l'égalité charge/capacité en vert

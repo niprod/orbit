@@ -424,6 +424,7 @@ Règles :
 - `project_version_id`
 - `project_id`
 - `parent_activity_id` nullable
+- `role_id` nullable
 - `name`
 - `start_date`
 - `end_date`
@@ -441,16 +442,18 @@ Règles :
 - un jalon lié à la fin d'une activité utilise `end_date`
 - une activité n'a pas de statut métier dans le MVP
 - le système ne suit pas l'avancement des activités
+- une activité chargeable possède un seul rôle
+- une activité parente ne porte pas de rôle ni de charge directement
 - une activité qui possède des enfants ne peut pas avoir de charges
 - une activité qui possède des charges ne peut pas recevoir d'enfant sans déplacement ou suppression préalable des charges
 
 ### `activity_role_loads`
 
-Charge mensuelle affectée à une activité pour un rôle.
+Charge mensuelle affectée à une activité.
+Le rôle utilisé pour les comparaisons charge/capacité vient de l'activité.
 
 - `id`
 - `activity_id`
-- `role_id`
 - `month_key`
 - `load_value`
 - `created_at`
@@ -461,6 +464,7 @@ Règles :
 - la charge est mensuelle
 - la charge peut être décimale
 - la charge ne cible pas un salarié précis
+- la charge utilise le rôle unique de l'activité
 - la charge ne peut être saisie que sur un mois couvert par `start_date` et `end_date` de l'activité
 - si un changement de dates rend une charge existante hors période, la charge est conservée et signalée en erreur
 
@@ -576,9 +580,10 @@ Le calcul de charge doit être fait côté serveur pour garantir la cohérence e
 - vue département
 - vue société
 
-La comparaison charge/capacité doit se faire sur le même rôle :
+La comparaison charge/capacité doit se faire sur le rôle unique de l'activité :
 
-- charge mensuelle d'une activité pour un rôle
+- charge mensuelle d'une activité
+- rôle porté par l'activité
 - capacité mensuelle disponible sur ce rôle dans l'équipe, le service ou le département concerné
 - capacité de rôle calculée à partir de l'occupation mensuelle de l'affectation équipe et de sa répartition entre rôles
 
@@ -596,6 +601,7 @@ Affiche :
 - le projet courant
 - ses sous-projets ou projets liés dans la hiérarchie
 - ses activités et sous-activités
+- les colonnes figées d'arbre, rôle, dates et charge totale
 - les charges par mois
 - les jalons
 

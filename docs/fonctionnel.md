@@ -2,14 +2,14 @@
 
 ## Objectif
 
-Mettre en place un outil de gestion de projet simple, rapide à utiliser et lisible, avec un accent fort sur la planification des charges par rôle et par mois.
+Mettre en place un outil de gestion de projet simple, rapide à utiliser et lisible, avec un accent fort sur la planification mensuelle des activités par rôle.
 
 Le système doit permettre de :
 
 - structurer l'organisation de l'entreprise
 - créer des projets et des programmes
 - décomposer les projets en activités hiérarchiques
-- affecter des charges par rôle, sans assigner les ressources individuellement
+- affecter un rôle unique à chaque activité chargeable, sans assigner les ressources individuellement
 - visualiser les écarts charge/capacité par mois
 - suivre des jalons de projet et de programme
 
@@ -127,6 +127,37 @@ Les vues `Projet`, `Service`, `Département` et `Société` partagent donc la m�
 - `Société` affiche tous les projets et programmes de la société
 
 Elles doivent toutes présenter un tableur mensuel cohérent avec les anciens fichiers Excel : lignes de capacité et de charge en haut, projets et activités en dessous, années séparées visuellement, mois en colonnes et écarts charge/capacité immédiatement lisibles.
+
+L'esprit attendu mélange deux références :
+
+- Microsoft Project pour la structuration des projets en lots, activités et sous-activités
+- les tableurs de charge existants pour la saisie mensuelle, les totaux et la lecture charge/capacité
+
+Le système ne doit pas chercher à reproduire un Gantt complet.
+La vue principale reste une grille mensuelle.
+Les dates servent à cadrer la période de saisie et à griser les mois hors période, mais la charge est saisie mois par mois.
+
+La partie gauche du tableur doit rester figée pendant le défilement horizontal.
+Elle contient au minimum :
+
+- le nom du projet, du lot ou de l'activité, avec indentation hiérarchique
+- le rôle affecté à l'activité quand la ligne est chargeable
+- la date de début
+- la date de fin
+- la charge totale de la ligne
+
+La partie droite contient les années et les mois.
+Chaque mois est une cellule de saisie ou de lecture.
+Les années sont séparées visuellement pour retrouver la lecture des fichiers Excel actuels.
+
+Les lignes de synthèse en haut de grille affichent au minimum :
+
+- charge totale
+- charge restante
+- charge possible
+
+Ces lignes sont calculées à partir des charges des activités et de la capacité disponible.
+Elles doivent rester visibles ou facilement accessibles pendant la navigation dans le planning.
 
 Il faut donc distinguer :
 
@@ -319,13 +350,17 @@ Une activité parente ne peut pas porter de charge directement.
 L’affectation fonctionne en charge et non en affectation nominative :
 
 - on ne choisit pas une ressource précise
-- on choisit une charge par rôle
-- cette charge est exprimée mois par mois
+- on choisit un seul rôle responsable pour l'activité
+- les charges mensuelles de l'activité concernent toujours ce rôle
+- cette charge est exprimée mois par mois dans la grille projet
 - les valeurs décimales sont autorisées
 - une charge ne peut être saisie que sur un mois compris entre la date de début et la date de fin de l'activité
 - si les dates d'une activité sont modifiées et rendent des charges existantes hors période, ces charges sont conservées et affichées en erreur
 
 Le rôle affecté doit être disponible dans l’équipe, le service ou le département lié au projet.
+
+Cette limitation mono-rôle est volontaire.
+Si un même sujet nécessite plusieurs rôles, il doit être découpé en plusieurs activités ou sous-activités, chacune avec son propre rôle.
 
 Si une activité porte déjà des charges, elle ne peut pas recevoir de sous-activité sans déplacer ou supprimer ses charges.
 Cette règle évite de compter deux fois une charge entre une activité parente et ses enfants.
