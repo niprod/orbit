@@ -94,6 +94,9 @@ class EmployeesControllerTest extends TestCase
         $this->assertResponseContains('orbit-team-add-service-1');
         $this->assertResponseContains('Créer l’équipe');
         $this->assertResponseContains('URLSearchParams(window.location.search).get');
+        $this->assertResponseNotContains('< previous');
+        $this->assertResponseNotContains('next >');
+        $this->assertResponseNotContains('Page {{page}}');
         $this->assertResponseNotContains('name="created_at"');
         $this->assertResponseNotContains('name="updated_at"');
     }

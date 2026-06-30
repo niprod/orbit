@@ -27,7 +27,7 @@ class EmployeesController extends AppController
                 ],
             ])
             ->orderBy(['Employees.last_name' => 'ASC', 'Employees.first_name' => 'ASC']);
-        $employees = $this->paginate($query);
+        $employees = $query->all();
 
         $currentMonth = new \DateTimeImmutable('first day of this month');
         $gridYearsBefore = max(1, (int)$this->request->getQuery('grid_years_before', 1));
