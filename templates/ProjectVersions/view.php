@@ -351,23 +351,23 @@ $projectStatusOptions = [
             </tr>
         </thead>
         <tbody>
-            <tr class="orbit-project-summary-row orbit-project-summary-total">
+            <tr class="orbit-project-summary-row orbit-project-summary-total" data-project-summary-row="total">
                 <td class="orbit-sticky-col orbit-project-task-col" colspan="5"><?= h(__('Charge total')) ?></td>
                 <?php foreach ($months as $month): ?>
-                    <td class="orbit-month-col"><?= h($formatNumber($totalLoadByMonth[$month['key']] ?? 0)) ?></td>
+                    <td class="orbit-month-col" data-project-summary-month="<?= h($month['key']) ?>"><?= h($formatNumber($totalLoadByMonth[$month['key']] ?? 0)) ?></td>
                 <?php endforeach; ?>
             </tr>
-            <tr class="orbit-project-summary-row">
+            <tr class="orbit-project-summary-row" data-project-summary-row="remaining">
                 <td class="orbit-sticky-col orbit-project-task-col" colspan="5"><?= h(__('Charge restant')) ?></td>
                 <?php foreach ($months as $month): ?>
                     <?php $remaining = (float)($remainingByMonth[$month['key']] ?? 0); ?>
-                    <td class="orbit-month-col<?= $remaining < 0 ? ' orbit-cell-error' : '' ?>"><?= h($formatNumber($remaining)) ?></td>
+                    <td class="orbit-month-col<?= $remaining < 0 ? ' orbit-cell-error' : '' ?>" data-project-summary-month="<?= h($month['key']) ?>"><?= h($formatNumber($remaining)) ?></td>
                 <?php endforeach; ?>
             </tr>
-            <tr class="orbit-project-summary-row orbit-project-summary-possible">
+            <tr class="orbit-project-summary-row orbit-project-summary-possible" data-project-summary-row="possible">
                 <td class="orbit-sticky-col orbit-project-task-col" colspan="5"><?= h(__('Charge possible')) ?></td>
                 <?php foreach ($months as $month): ?>
-                    <td class="orbit-month-col"><?= h($formatNumber($possibleByMonth[$month['key']] ?? 0)) ?></td>
+                    <td class="orbit-month-col" data-project-summary-month="<?= h($month['key']) ?>" data-project-possible-value="<?= h((string)($possibleByMonth[$month['key']] ?? 0)) ?>"><?= h($formatNumber($possibleByMonth[$month['key']] ?? 0)) ?></td>
                 <?php endforeach; ?>
             </tr>
             <?php if ($activityRows === []): ?>
@@ -402,6 +402,7 @@ $projectStatusOptions = [
                     data-activity-id="<?= h((string)$rowActivity->id) ?>"
                     data-activity-name="<?= h($rowActivity->name) ?>"
                     data-activity-level="<?= h((string)$level) ?>"
+                    data-activity-is-leaf="<?= $isLeaf ? '1' : '0' ?>"
                     data-can-receive-child="<?= $canReceiveChild ? '1' : '0' ?>"
                     data-can-delete="<?= $isLeaf ? '1' : '0' ?>"
                     data-delete-url="<?= h($this->Url->build(['controller' => 'Activities', 'action' => 'delete', $rowActivity->id])) ?>"
@@ -417,7 +418,7 @@ $projectStatusOptions = [
                     <td class="orbit-sticky-col-2 orbit-project-role-col"><?= $rowActivity->role ? h($rowActivity->role->name) : '' ?></td>
                     <td class="orbit-sticky-col-3 orbit-project-start-col"><?= h($formatDate($rowActivity->start_date)) ?></td>
                     <td class="orbit-project-end-col orbit-project-sticky-4"><?= h($formatDate($rowActivity->end_date)) ?></td>
-                    <td class="orbit-project-total-col orbit-project-sticky-5"><?= h($formatNumber($row['total'])) ?></td>
+                    <td class="orbit-project-total-col orbit-project-sticky-5" data-project-row-total><?= h($formatNumber($row['total'])) ?></td>
                     <?php foreach ($months as $month): ?>
                         <?php
                         $monthKey = $month['key'];
@@ -642,6 +643,89 @@ $projectStatusOptions = [
         });
     });
 
+    const readLoadCellValue = (row, monthKey) => {
+        const cell = row.querySelector(`[data-project-month="${monthKey}"]`);
+        if (!cell) {
+            return 0;
+        }
+
+        const input = cell.querySelector('[data-project-load-input]');
+        if (input) {
+            const value = parseNumber(input.value);
+            return Number.isFinite(value) ? value : 0;
+        }
+
+        const value = parseNumber(cell.querySelector('.orbit-readonly-load')?.textContent || '');
+        return Number.isFinite(value) ? value : 0;
+    };
+
+    const setLoadCellValue = (row, monthKey, value) => {
+        const cell = row.querySelector(`[data-project-month="${monthKey}"]`);
+        const output = cell?.querySelector('.orbit-readonly-load');
+        if (output) {
+            output.textContent = formatNumber(value);
+        }
+    };
+
+    const monthKeys = Array.from(grid.querySelectorAll('thead [data-month-column]'))
+        .map((header) => header.dataset.monthColumn || '')
+        .filter(Boolean);
+
+    const recalculatePlanningTotals = () => {
+        const activityRows = Array.from(grid.querySelectorAll('[data-project-activity-row]'));
+        const totalByMonth = new Map(monthKeys.map((monthKey) => [monthKey, 0]));
+
+        activityRows.forEach((row) => {
+            let rowTotal = 0;
+
+            monthKeys.forEach((monthKey) => {
+                let value = 0;
+                if (row.dataset.activityIsLeaf === '1') {
+                    value = readLoadCellValue(row, monthKey);
+                    totalByMonth.set(monthKey, (totalByMonth.get(monthKey) || 0) + value);
+                } else {
+                    const rowLevel = Number(row.dataset.activityLevel || '0');
+                    let cursor = row.nextElementSibling;
+                    while (cursor?.matches('[data-project-activity-row]')) {
+                        const cursorLevel = Number(cursor.dataset.activityLevel || '0');
+                        if (cursorLevel <= rowLevel) {
+                            break;
+                        }
+                        if (cursor.dataset.activityIsLeaf === '1') {
+                            value += readLoadCellValue(cursor, monthKey);
+                        }
+                        cursor = cursor.nextElementSibling;
+                    }
+                    setLoadCellValue(row, monthKey, value);
+                }
+
+                rowTotal += value;
+            });
+
+            const rowTotalCell = row.querySelector('[data-project-row-total]');
+            if (rowTotalCell) {
+                rowTotalCell.textContent = formatNumber(rowTotal);
+            }
+        });
+
+        monthKeys.forEach((monthKey) => {
+            const total = totalByMonth.get(monthKey) || 0;
+            const possibleCell = grid.querySelector(`[data-project-summary-row="possible"] [data-project-summary-month="${monthKey}"]`);
+            const possible = parseNumber(possibleCell?.dataset.projectPossibleValue || possibleCell?.textContent || '');
+            const remaining = (Number.isFinite(possible) ? possible : 0) - total;
+            const totalCell = grid.querySelector(`[data-project-summary-row="total"] [data-project-summary-month="${monthKey}"]`);
+            const remainingCell = grid.querySelector(`[data-project-summary-row="remaining"] [data-project-summary-month="${monthKey}"]`);
+
+            if (totalCell) {
+                totalCell.textContent = formatNumber(total);
+            }
+            if (remainingCell) {
+                remainingCell.textContent = formatNumber(remaining);
+                remainingCell.classList.toggle('orbit-cell-error', remaining < 0);
+            }
+        });
+    };
+
     const saveLoad = async (input) => {
         const value = parseNumber(input.value);
         if (!Number.isFinite(value) || value < 0) {
@@ -668,6 +752,7 @@ $projectStatusOptions = [
                 throw new Error(payload.message || 'Erreur serveur');
             }
             input.value = formatNumber(payload.load_value ?? value);
+            recalculatePlanningTotals();
             setCellState(input, 'saved', payload.message || 'Enregistré');
         } catch (error) {
             setCellState(input, 'error', error.message || 'Erreur serveur');
@@ -675,6 +760,7 @@ $projectStatusOptions = [
     };
 
     grid.querySelectorAll('[data-project-load-input]').forEach((input) => {
+        input.addEventListener('input', () => recalculatePlanningTotals());
         input.addEventListener('change', () => saveLoad(input));
         input.addEventListener('focus', () => {
             input.select();

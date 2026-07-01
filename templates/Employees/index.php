@@ -1157,6 +1157,7 @@ $modalReturnUrl = function (string $modalId): string {
     };
 
     grid.querySelectorAll('[data-allocation-input]').forEach((input) => {
+        input.addEventListener('input', () => recalculateTotals());
         input.addEventListener('change', () => saveAllocation(input));
     });
 
