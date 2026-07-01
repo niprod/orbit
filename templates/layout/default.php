@@ -129,11 +129,61 @@ $currentRole = $orbitCurrentPermission !== null ? $orbitCurrentPermission->role 
                         <div class="orbit-command-group-label"><?= h(__('Ressource sélectionnée')) ?></div>
                     </div>
                 <?php elseif ($activeTab === 'projects') : ?>
-                    <div class="orbit-command-group">
-                        <?= $this->Html->link('<span class="orbit-command-icon">+</span><span>' . __('Nouveau projet') . '</span>', ['controller' => 'Projects', 'action' => 'add'], ['class' => 'orbit-command orbit-command-primary', 'escape' => false]) ?>
-                        <?= $this->Html->link('<span class="orbit-command-icon">C</span><span>' . __('Capacité') . '</span>', ['controller' => 'Capacity', 'action' => 'index'], ['class' => 'orbit-command', 'escape' => false]) ?>
-                    </div>
-                    <?php if ($controller === 'ProjectVersions' && $action === 'view' && !empty($canManageProject) && isset($projectVersion) && $projectVersion->status === 'draft') : ?>
+                    <?php if ($controller === 'ProjectVersions' && $action === 'view' && isset($projectVersion)) : ?>
+                        <?php
+                        $projectRibbonStatusLabels = [
+                            'draft' => __('Travail'),
+                            'published' => __('Publiée'),
+                            'archived' => __('Archivée'),
+                        ];
+                        ?>
+                        <div class="orbit-command-group orbit-command-group-labeled" aria-label="<?= h(__('Navigation')) ?>">
+                            <div class="orbit-command-set">
+                                <?= $this->Html->link('<span class="orbit-command-icon">←</span><span>' . __('Projets') . '</span>', ['controller' => 'Projects', 'action' => 'index'], ['class' => 'orbit-command', 'escape' => false]) ?>
+                                <?= $this->Html->link('<span class="orbit-command-icon">C</span><span>' . __('Capacité') . '</span>', ['controller' => 'Capacity', 'action' => 'index'], ['class' => 'orbit-command', 'escape' => false]) ?>
+                            </div>
+                            <div class="orbit-command-group-label"><?= h(__('Navigation')) ?></div>
+                        </div>
+                        <?php if (!empty($canManageProject)) : ?>
+                        <div class="orbit-command-group orbit-command-group-labeled" aria-label="<?= h(__('Projet')) ?>">
+                            <div class="orbit-command-set">
+                                <button class="orbit-command" type="button" data-modal-open="orbit-project-edit-modal"><span class="orbit-command-icon">P</span><span><?= h(__('Modifier')) ?></span></button>
+                                <button class="orbit-command orbit-command-secondary" type="button" data-submit-form="orbit-project-archive-form" data-confirm="<?= h(__('Archiver ce projet ? Les versions non publiées seront supprimées.')) ?>"><span class="orbit-command-icon">A</span><span><?= h(__('Archiver')) ?></span></button>
+                                <button class="orbit-command orbit-command-danger" type="button" data-submit-form="orbit-project-delete-form" data-confirm="<?= h(__('Supprimer ce projet ?')) ?>"><span class="orbit-command-icon">x</span><span><?= h(__('Supprimer')) ?></span></button>
+                            </div>
+                            <div class="orbit-command-group-label"><?= h(__('Projet')) ?></div>
+                        </div>
+                        <?php endif; ?>
+                        <div class="orbit-command-group orbit-command-group-labeled orbit-command-group-wide" aria-label="<?= h(__('Version')) ?>">
+                            <div class="orbit-command-set orbit-command-set-version">
+                                <label class="orbit-ribbon-select-wrap">
+                                    <span><?= h(__('Version')) ?></span>
+                                    <select class="orbit-ribbon-select" data-project-version-switch aria-label="<?= h(__('Version du projet')) ?>">
+                                        <?php foreach (($projectRibbonVersions ?? []) as $ribbonVersion) : ?>
+                                            <?php
+                                            $ribbonStatus = (string)$ribbonVersion->status;
+                                            $ribbonLabel = ($projectRibbonStatusLabels[$ribbonStatus] ?? $ribbonStatus) . ' - ' . (string)$ribbonVersion->name;
+                                            ?>
+                                            <option
+                                                value="<?= h($this->Url->build(['controller' => 'ProjectVersions', 'action' => 'view', $ribbonVersion->id])) ?>"
+                                                <?= (int)$ribbonVersion->id === (int)$projectVersion->id ? 'selected' : '' ?>
+                                            >
+                                                <?= h($ribbonLabel) ?>
+                                            </option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                </label>
+                                <?php if (!empty($canManageProject)) : ?>
+                                    <button class="orbit-command" type="button" data-modal-open="orbit-project-version-modal"><span class="orbit-command-icon">+</span><span><?= h(__('Nouvelle')) ?></span></button>
+                                    <?php if ($projectVersion->status === 'draft') : ?>
+                                        <button class="orbit-command" type="button" data-modal-open="orbit-project-publish-modal"><span class="orbit-command-icon">✓</span><span><?= h(__('Publier')) ?></span></button>
+                                        <button class="orbit-command orbit-command-secondary" type="button" data-submit-form="orbit-project-version-delete-form" data-confirm="<?= h(__('Supprimer cette version de travail ?')) ?>"><span class="orbit-command-icon">-</span><span><?= h(__('Suppr. version')) ?></span></button>
+                                    <?php endif; ?>
+                                <?php endif; ?>
+                            </div>
+                            <div class="orbit-command-group-label"><?= h(__('Version')) ?></div>
+                        </div>
+                        <?php if (!empty($canManageProject) && $projectVersion->status === 'draft') : ?>
                         <div class="orbit-command-group orbit-command-group-labeled" aria-label="<?= h(__('Planning')) ?>">
                             <div class="orbit-command-set">
                                 <button class="orbit-command orbit-command-primary" type="button" data-project-add-root-button><span class="orbit-command-icon">+</span><span><?= h(__('Activité')) ?></span></button>
@@ -142,6 +192,20 @@ $currentRole = $orbitCurrentPermission !== null ? $orbitCurrentPermission->role 
                                 <button class="orbit-command orbit-command-secondary" type="button" data-project-delete-activity-button disabled><span class="orbit-command-icon">-</span><span><?= h(__('Supprimer activité')) ?></span></button>
                             </div>
                             <div class="orbit-command-group-label"><?= h(__('Planning')) ?></div>
+                        </div>
+                        <?php endif; ?>
+                        <div class="orbit-command-group orbit-command-group-labeled" aria-label="<?= h(__('Affichage')) ?>">
+                            <div class="orbit-command-set">
+                                <button class="orbit-command" type="button" data-grid-today><span class="orbit-command-icon">T</span><span><?= h(__('Aujourd’hui')) ?></span></button>
+                                <button class="orbit-command" type="button" data-grid-shift="previous"><span class="orbit-command-icon">←</span><span><?= h(__('Avant')) ?></span></button>
+                                <button class="orbit-command" type="button" data-grid-shift="next"><span class="orbit-command-icon">→</span><span><?= h(__('Après')) ?></span></button>
+                            </div>
+                            <div class="orbit-command-group-label"><?= h(__('Affichage')) ?></div>
+                        </div>
+                    <?php else : ?>
+                        <div class="orbit-command-group">
+                            <?= $this->Html->link('<span class="orbit-command-icon">+</span><span>' . __('Nouveau projet') . '</span>', ['controller' => 'Projects', 'action' => 'add'], ['class' => 'orbit-command orbit-command-primary', 'escape' => false]) ?>
+                            <?= $this->Html->link('<span class="orbit-command-icon">C</span><span>' . __('Capacité') . '</span>', ['controller' => 'Capacity', 'action' => 'index'], ['class' => 'orbit-command', 'escape' => false]) ?>
                         </div>
                     <?php endif; ?>
                 <?php elseif ($activeTab === 'service') : ?>
@@ -204,6 +268,28 @@ $currentRole = $orbitCurrentPermission !== null ? $orbitCurrentPermission->role 
         openButtons.forEach((button) => {
             button.addEventListener('click', () => {
                 openModal(button.dataset.modalOpen);
+            });
+        });
+
+        document.querySelectorAll('[data-submit-form]').forEach((button) => {
+            button.addEventListener('click', () => {
+                const form = document.getElementById(button.dataset.submitForm || '');
+                if (!form) {
+                    return;
+                }
+                const confirmation = button.dataset.confirm || '';
+                if (confirmation && !window.confirm(confirmation)) {
+                    return;
+                }
+                form.submit();
+            });
+        });
+
+        document.querySelectorAll('[data-project-version-switch]').forEach((select) => {
+            select.addEventListener('change', () => {
+                if (select.value) {
+                    window.location.assign(select.value);
+                }
             });
         });
 

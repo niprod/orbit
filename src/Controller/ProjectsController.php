@@ -59,91 +59,13 @@ class ProjectsController extends AppController
 
     public function view($id = null): ?Response
     {
-        $project = $this->Projects->get($id, contain: [
-            'ParentProjects',
-            'Departments',
-            'Services',
-            'Teams' => ['Departments', 'Services' => ['Departments']],
-            'ProjectVersions' => function (SelectQuery $query): SelectQuery {
-                return $query
-                    ->contain([
-                        'Activities' => function (SelectQuery $activityQuery): SelectQuery {
-                            return $activityQuery
-                                ->contain(['ActivityRoleLoads', 'ActivityMilestoneDependencies', 'ParentActivities'])
-                                ->orderBy(['Activities.sort_order' => 'ASC', 'Activities.id' => 'ASC']);
-                        },
-                        'Milestones',
-                        'PublicationReports',
-                    ])
-                    ->orderBy(['ProjectVersions.created_at' => 'DESC', 'ProjectVersions.id' => 'DESC']);
-            },
-            'PublicationReports' => function (SelectQuery $query): SelectQuery {
-                return $query
-                    ->contain(['PublicationReportItems'])
-                    ->orderBy(['PublicationReports.created_at' => 'DESC', 'PublicationReports.id' => 'DESC']);
-            },
-        ]);
+        $project = $this->Projects->get($id);
 
         if ($response = $this->projectAccessDeniedResponse($project)) {
             return $response;
         }
 
-        $canManageProject = $this->canManageProject($project);
-
-        $publishedVersion = null;
-        $draftVersions = [];
-        $archivedVersions = [];
-        $versionMetrics = [];
-        foreach ($project->project_versions ?? [] as $version) {
-            $activityCount = count($version->activities ?? []);
-            $leafActivityCount = 0;
-            $loadCount = 0;
-            $parentActivityIds = [];
-            foreach ($version->activities ?? [] as $activity) {
-                if ($activity->parent_activity_id !== null) {
-                    $parentActivityIds[(int)$activity->parent_activity_id] = true;
-                }
-                $loadCount += count($activity->activity_role_loads ?? []);
-            }
-            foreach ($version->activities ?? [] as $activity) {
-                if (!isset($parentActivityIds[(int)$activity->id])) {
-                    $leafActivityCount++;
-                }
-            }
-            $versionMetrics[(int)$version->id] = [
-                'activities' => $activityCount,
-                'leaf_activities' => $leafActivityCount,
-                'milestones' => count($version->milestones ?? []),
-                'loads' => $loadCount,
-                'reports' => count($version->publication_reports ?? []),
-            ];
-            if ($version->status === 'published' && $publishedVersion === null) {
-                $publishedVersion = $version;
-                continue;
-            }
-            if ($version->status === 'draft') {
-                $draftVersions[] = $version;
-                continue;
-            }
-            $archivedVersions[] = $version;
-        }
-
-        $projectVersions = $this->Projects->ProjectVersions->find('list')
-            ->where(['project_id' => $project->id])
-            ->orderBy(['created_at' => 'DESC'])
-            ->all();
-
-        $this->set(compact(
-            'project',
-            'publishedVersion',
-            'draftVersions',
-            'archivedVersions',
-            'projectVersions',
-            'canManageProject',
-            'versionMetrics',
-        ));
-
-        return null;
+        return $this->projectWorkspaceRedirect((int)$project->id);
     }
 
     public function add(): ?Response
@@ -177,6 +99,7 @@ class ProjectsController extends AppController
     public function edit($id = null): ?Response
     {
         $project = $this->Projects->get($id, contain: []);
+        $returnVersionId = (int)($this->request->getData('return_version_id') ?? 0);
         if (!$this->canManageProject($project)) {
             $this->Flash->error(__('You do not have permission to manage this project.'));
 
@@ -195,6 +118,10 @@ class ProjectsController extends AppController
             }
             if ($this->Projects->save($project)) {
                 $this->Flash->success(__('The project has been saved.'));
+
+                if ($returnVersionId > 0) {
+                    return $this->redirect(['controller' => 'ProjectVersions', 'action' => 'view', $returnVersionId]);
+                }
 
                 return $this->redirect(['action' => 'view', $project->id]);
             }
@@ -236,13 +163,14 @@ class ProjectsController extends AppController
             if ((int)$sourceVersion->project_id !== (int)$project->id) {
                 $this->Flash->error(__('The selected source version does not belong to this project.'));
 
-                return $this->redirect(['action' => 'view', $project->id]);
+                return $this->projectWorkspaceRedirect((int)$project->id);
             }
         }
 
         $connection = $this->Projects->getConnection();
+        $createdVersionId = null;
         try {
-            $connection->transactional(function () use ($project, $name, $sourceVersion): void {
+            $connection->transactional(function () use ($project, $name, $sourceVersion, &$createdVersionId): void {
                 $version = $this->Projects->ProjectVersions->newEntity([
                     'project_id' => $project->id,
                     'name' => $name,
@@ -250,6 +178,7 @@ class ProjectsController extends AppController
                     'published_at' => null,
                 ]);
                 $version = $this->Projects->ProjectVersions->saveOrFail($version);
+                $createdVersionId = (int)$version->id;
 
                 if ($sourceVersion !== null) {
                     $this->copyVersionSnapshot($sourceVersion, $version);
@@ -260,7 +189,11 @@ class ProjectsController extends AppController
             $this->Flash->error($exception->getMessage());
         }
 
-        return $this->redirect(['action' => 'view', $project->id]);
+        if ($createdVersionId !== null) {
+            return $this->redirect(['controller' => 'ProjectVersions', 'action' => 'view', $createdVersionId]);
+        }
+
+        return $this->projectWorkspaceRedirect((int)$project->id);
     }
 
     public function publishVersion($projectId = null, $versionId = null): Response
@@ -279,13 +212,13 @@ class ProjectsController extends AppController
         if ((int)$version->project_id !== (int)$project->id) {
             $this->Flash->error(__('The selected version does not belong to this project.'));
 
-            return $this->redirect(['action' => 'view', $project->id]);
+            return $this->projectWorkspaceRedirect((int)$project->id);
         }
 
         if ($version->status !== 'draft') {
             $this->Flash->error(__('Only a draft version can be published.'));
 
-            return $this->redirect(['action' => 'view', $project->id]);
+            return $this->redirect(['controller' => 'ProjectVersions', 'action' => 'view', $version->id]);
         }
 
         $comment = trim((string)$this->request->getData('comment'));
@@ -344,7 +277,7 @@ class ProjectsController extends AppController
             $this->Flash->error($exception->getMessage());
         }
 
-        return $this->redirect(['action' => 'view', $project->id]);
+        return $this->redirect(['controller' => 'ProjectVersions', 'action' => 'view', $version->id]);
     }
 
     public function deleteDraftVersion($projectId = null, $versionId = null): Response
@@ -360,13 +293,13 @@ class ProjectsController extends AppController
         if ((int)$version->project_id !== (int)$project->id) {
             $this->Flash->error(__('The selected version does not belong to this project.'));
 
-            return $this->redirect(['action' => 'view', $project->id]);
+            return $this->projectWorkspaceRedirect((int)$project->id);
         }
 
         if ($version->status !== 'draft') {
             $this->Flash->error(__('Only a draft version can be deleted from the project cockpit.'));
 
-            return $this->redirect(['action' => 'view', $project->id]);
+            return $this->redirect(['controller' => 'ProjectVersions', 'action' => 'view', $version->id]);
         }
 
         $connection = $this->Projects->getConnection();
@@ -402,7 +335,7 @@ class ProjectsController extends AppController
             $this->Flash->error($exception->getMessage());
         }
 
-        return $this->redirect(['action' => 'view', $project->id]);
+        return $this->projectWorkspaceRedirect((int)$project->id);
     }
 
     public function archive($projectId = null): Response
@@ -431,7 +364,7 @@ class ProjectsController extends AppController
             $this->Flash->error($exception->getMessage());
         }
 
-        return $this->redirect(['action' => 'view', $project->id]);
+        return $this->projectWorkspaceRedirect((int)$project->id);
     }
 
     public function delete($id = null): Response
@@ -459,6 +392,37 @@ class ProjectsController extends AppController
         }
 
         return $this->redirect(['action' => 'index']);
+    }
+
+    private function projectWorkspaceRedirect(int $projectId): Response
+    {
+        $version = $this->selectProjectWorkspaceVersion($projectId);
+        if ($version === null) {
+            $this->Flash->warning(__('This project has no planning version yet.'));
+
+            return $this->redirect(['action' => 'index']);
+        }
+
+        return $this->redirect(['controller' => 'ProjectVersions', 'action' => 'view', $version->id]);
+    }
+
+    private function selectProjectWorkspaceVersion(int $projectId): ?object
+    {
+        $versions = $this->Projects->ProjectVersions->find()
+            ->where(['project_id' => $projectId])
+            ->orderBy(['created_at' => 'DESC', 'id' => 'DESC'])
+            ->all()
+            ->toList();
+
+        foreach (['draft', 'published', 'archived'] as $status) {
+            foreach ($versions as $version) {
+                if ($version->status === $status) {
+                    return $version;
+                }
+            }
+        }
+
+        return null;
     }
 
     private function copyVersionSnapshot(object $sourceVersion, object $targetVersion): void

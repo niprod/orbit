@@ -261,11 +261,19 @@ textarea {
     padding: 0 12px;
 }
 
+.orbit-command-group-wide {
+    min-width: 270px;
+}
+
 .orbit-command-set {
     display: flex;
     align-items: flex-start;
     justify-content: center;
     gap: 8px;
+}
+
+.orbit-command-set-version {
+    align-items: stretch;
 }
 
 .orbit-command-group-label {
@@ -395,6 +403,27 @@ textarea {
     color: #1f7a45;
     font-size: 18px;
     font-weight: 800;
+}
+
+.orbit-ribbon-select-wrap {
+    display: grid;
+    gap: 5px;
+    min-width: 150px;
+    margin: 0;
+    color: var(--orbit-muted);
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.orbit-ribbon-select {
+    width: 100%;
+    min-height: 30px;
+    border: 1px solid var(--orbit-border-strong);
+    border-radius: 4px;
+    background: #ffffff;
+    color: var(--orbit-text);
+    padding: 4px 8px;
+    font-size: 12px;
 }
 
 .orbit-main {
@@ -544,8 +573,14 @@ textarea {
 }
 
 .orbit-modal-body input,
-.orbit-modal-body select {
+.orbit-modal-body select,
+.orbit-modal-body textarea {
     width: 100%;
+}
+
+.orbit-modal-body textarea {
+    min-height: 92px;
+    resize: vertical;
 }
 
 .orbit-modal-inline-action {

@@ -93,6 +93,26 @@ class ProjectVersionsController extends AppController
             $rolesQuery->where(['Roles.department_id' => $roleDepartmentId]);
         }
         $roleOptions = $rolesQuery->all()->toArray();
+        $projectRibbonVersions = $this->ProjectVersions->find()
+            ->where(['project_id' => $projectVersion->project_id])
+            ->orderBy(['created_at' => 'DESC', 'id' => 'DESC'])
+            ->all()
+            ->toList();
+        $projectVersionSourceOptions = [];
+        foreach ($projectRibbonVersions as $ribbonVersion) {
+            $projectVersionSourceOptions[(int)$ribbonVersion->id] = sprintf(
+                '%s - %s',
+                (string)$ribbonVersion->status,
+                (string)$ribbonVersion->name
+            );
+        }
+        $parentProjects = $this->fetchTable('Projects')->find('list', limit: 200)
+            ->where(['Projects.id !=' => $projectVersion->project_id])
+            ->orderBy(['Projects.name' => 'ASC'])
+            ->all();
+        $departments = $this->fetchTable('Departments')->find('list', limit: 200)->all();
+        $services = $this->fetchTable('Services')->find('list', limit: 200)->all();
+        $teams = $this->fetchTable('Teams')->find('list', limit: 200)->all();
         $activityRows = $this->buildActivityRows($projectVersion->activities ?? [], $activityLoadTotals, $months);
         $totalLoadByMonth = $this->emptyMonthTotals($months);
         foreach ($activityRows as $row) {
@@ -130,6 +150,12 @@ class ProjectVersionsController extends AppController
             'gridYearsBefore',
             'gridYearsAfter',
             'roleOptions',
+            'projectRibbonVersions',
+            'projectVersionSourceOptions',
+            'parentProjects',
+            'departments',
+            'services',
+            'teams',
             'loadsByCell',
             'activityRows',
             'totalLoadByMonth',

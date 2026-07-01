@@ -16,7 +16,6 @@ $pageDescription = $isSocietyScope
             <h3 style="margin-bottom:4px;"><?= h($pageTitle) ?></h3>
             <p style="margin:0; color:#667085;"><?= h($pageDescription) ?></p>
         </div>
-        <?= $this->Html->link(__('New Project'), ['action' => 'add'], ['class' => 'button']) ?>
     </div>
 
     <div style="display:grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap:12px; margin-bottom:20px;">
@@ -40,7 +39,6 @@ $pageDescription = $isSocietyScope
                     <th><?= $this->Paginator->sort('status') ?></th>
                     <th><?= __('Latest version') ?></th>
                     <th><?= $isSocietyScope ? __('Program link') : __('Scope') ?></th>
-                    <th class="actions"><?= __('Actions') ?></th>
                 </tr>
             </thead>
             <tbody>
@@ -75,15 +73,6 @@ $pageDescription = $isSocietyScope
                             echo $scope !== [] ? h(implode(' / ', $scope)) : __('Global');
                         }
                         ?>
-                    </td>
-                    <td class="actions">
-                        <?= $this->Html->link(__('View'), ['action' => 'view', $project->id]) ?>
-                        <?= $this->Html->link(__('Edit'), ['action' => 'edit', $project->id]) ?>
-                        <?= $this->Form->postLink(
-                            __('Delete'),
-                            ['action' => 'delete', $project->id],
-                            ['confirm' => __('Delete project {0}?', $project->code)]
-                        ) ?>
                     </td>
                 </tr>
                 <?php endforeach; ?>

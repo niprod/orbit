@@ -11,6 +11,12 @@
  * @var int $gridYearsBefore
  * @var int $gridYearsAfter
  * @var array<int, string> $roleOptions
+ * @var array<int, \App\Model\Entity\ProjectVersion> $projectRibbonVersions
+ * @var array<int, string> $projectVersionSourceOptions
+ * @var \Cake\Collection\CollectionInterface|string[] $parentProjects
+ * @var \Cake\Collection\CollectionInterface|string[] $departments
+ * @var \Cake\Collection\CollectionInterface|string[] $services
+ * @var \Cake\Collection\CollectionInterface|string[] $teams
  * @var array<int, array<string, \App\Model\Entity\ActivityRoleLoad>> $loadsByCell
  * @var array<int, array<string, mixed>> $activityRows
  * @var array<string, float> $totalLoadByMonth
@@ -57,6 +63,17 @@ $formatDate = static function ($date): string {
 };
 
 $projectLabel = $project ? trim((string)$project->code . ' - ' . (string)$project->name) : __('Projet');
+$projectLevelOptions = [
+    'team' => __('Équipe'),
+    'service' => __('Service'),
+    'department' => __('Département'),
+    'society' => __('Société / programme'),
+];
+$projectStatusOptions = [
+    'draft' => __('Brouillon'),
+    'active' => __('Actif'),
+    'archived' => __('Archivé'),
+];
 ?>
 
 <div class="orbit-page-header orbit-project-planning-header">
@@ -76,6 +93,151 @@ $projectLabel = $project ? trim((string)$project->code . ' - ' . (string)$projec
         <?php endif; ?>
     </div>
 </div>
+
+<?php if ($canManageProject && $project !== null): ?>
+<div id="orbit-project-edit-modal" class="orbit-modal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="orbit-project-edit-modal-title">
+    <button class="orbit-modal-backdrop" type="button" data-modal-close aria-label="<?= h(__('Fermer')) ?>"></button>
+    <div class="orbit-modal-dialog orbit-modal-dialog-wide">
+        <div class="orbit-modal-header">
+            <h2 id="orbit-project-edit-modal-title"><?= h(__('Modifier le projet')) ?></h2>
+            <button class="orbit-modal-close" type="button" data-modal-close aria-label="<?= h(__('Fermer')) ?>">x</button>
+        </div>
+        <?= $this->Form->create($project, ['url' => ['controller' => 'Projects', 'action' => 'edit', $project->id], 'class' => 'orbit-modal-form']) ?>
+        <?= $this->Form->hidden('return_version_id', ['value' => $projectVersion->id]) ?>
+        <?= $this->Form->hidden('organization_level', ['value' => $project->organization_level]) ?>
+        <div class="orbit-modal-body">
+            <?= $this->Form->control('name', ['label' => __('Nom du projet')]) ?>
+            <?= $this->Form->control('code', ['label' => __('Code projet')]) ?>
+            <?= $this->Form->control('description', ['label' => __('Description'), 'type' => 'textarea', 'class' => 'orbit-form-wide']) ?>
+            <?= $this->Form->control('department_id', [
+                'label' => __('Département'),
+                'options' => $departments,
+                'empty' => __('Aucun département'),
+                'required' => false,
+            ]) ?>
+            <?= $this->Form->control('service_id', [
+                'label' => __('Service'),
+                'options' => $services,
+                'empty' => __('Aucun service'),
+                'required' => false,
+            ]) ?>
+            <?= $this->Form->control('team_id', [
+                'label' => __('Équipe'),
+                'options' => $teams,
+                'empty' => __('Aucune équipe'),
+                'required' => false,
+            ]) ?>
+            <?= $this->Form->control('parent_project_id', [
+                'label' => __('Projet parent'),
+                'options' => $parentProjects,
+                'empty' => __('Aucun parent'),
+                'required' => false,
+            ]) ?>
+            <?= $this->Form->control('status', [
+                'label' => __('Statut'),
+                'options' => $projectStatusOptions,
+                'required' => true,
+            ]) ?>
+            <?= $this->Form->control('has_level_skip', [
+                'type' => 'checkbox',
+                'label' => __('Rattachement avec saut de niveau volontaire'),
+            ]) ?>
+            <div class="orbit-form-context">
+                <?= h(__('Niveau fixe : {0}', $projectLevelOptions[$project->organization_level] ?? $project->organization_level)) ?>
+            </div>
+        </div>
+        <div class="orbit-modal-footer">
+            <button class="button button-outline" type="button" data-modal-close><?= h(__('Annuler')) ?></button>
+            <?= $this->Form->button(__('Enregistrer'), ['class' => 'orbit-command orbit-command-primary']) ?>
+        </div>
+        <?= $this->Form->end() ?>
+    </div>
+</div>
+
+<div id="orbit-project-version-modal" class="orbit-modal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="orbit-project-version-modal-title">
+    <button class="orbit-modal-backdrop" type="button" data-modal-close aria-label="<?= h(__('Fermer')) ?>"></button>
+    <div class="orbit-modal-dialog">
+        <div class="orbit-modal-header">
+            <h2 id="orbit-project-version-modal-title"><?= h(__('Créer une version de travail')) ?></h2>
+            <button class="orbit-modal-close" type="button" data-modal-close aria-label="<?= h(__('Fermer')) ?>">x</button>
+        </div>
+        <?= $this->Form->create(null, ['url' => ['controller' => 'Projects', 'action' => 'createVersion', $project->id], 'class' => 'orbit-modal-form']) ?>
+        <div class="orbit-modal-body orbit-modal-body-single">
+            <?= $this->Form->control('name', [
+                'label' => __('Nom de version'),
+                'required' => false,
+                'placeholder' => __('Draft AAAA-MM si vide'),
+            ]) ?>
+            <?= $this->Form->control('source_version_id', [
+                'label' => __('Copier depuis'),
+                'options' => $projectVersionSourceOptions,
+                'empty' => __('Démarrer vide'),
+                'required' => false,
+            ]) ?>
+        </div>
+        <div class="orbit-modal-footer">
+            <button class="button button-outline" type="button" data-modal-close><?= h(__('Annuler')) ?></button>
+            <?= $this->Form->button(__('Créer la version'), ['class' => 'orbit-command orbit-command-primary']) ?>
+        </div>
+        <?= $this->Form->end() ?>
+    </div>
+</div>
+
+<?php if ($projectVersion->status === 'draft'): ?>
+<div id="orbit-project-publish-modal" class="orbit-modal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="orbit-project-publish-modal-title">
+    <button class="orbit-modal-backdrop" type="button" data-modal-close aria-label="<?= h(__('Fermer')) ?>"></button>
+    <div class="orbit-modal-dialog">
+        <div class="orbit-modal-header">
+            <h2 id="orbit-project-publish-modal-title"><?= h(__('Publier la version')) ?></h2>
+            <button class="orbit-modal-close" type="button" data-modal-close aria-label="<?= h(__('Fermer')) ?>">x</button>
+        </div>
+        <?= $this->Form->create(null, [
+            'url' => ['controller' => 'Projects', 'action' => 'publishVersion', $project->id, $projectVersion->id],
+            'class' => 'orbit-modal-form',
+        ]) ?>
+        <div class="orbit-modal-body orbit-modal-body-single">
+            <div class="orbit-form-context">
+                <?= h(__('La version publiée actuelle sera archivée automatiquement.')) ?>
+            </div>
+            <?= $this->Form->control('comment', [
+                'label' => __('Commentaire de publication'),
+                'type' => 'textarea',
+                'rows' => 4,
+                'required' => false,
+            ]) ?>
+        </div>
+        <div class="orbit-modal-footer">
+            <button class="button button-outline" type="button" data-modal-close><?= h(__('Annuler')) ?></button>
+            <?= $this->Form->button(__('Publier'), ['class' => 'orbit-command orbit-command-primary']) ?>
+        </div>
+        <?= $this->Form->end() ?>
+    </div>
+</div>
+<?php endif; ?>
+
+<?= $this->Form->create(null, [
+    'url' => ['controller' => 'Projects', 'action' => 'archive', $project->id],
+    'id' => 'orbit-project-archive-form',
+    'class' => 'orbit-hidden-form',
+]) ?>
+<?= $this->Form->end() ?>
+
+<?= $this->Form->create(null, [
+    'url' => ['controller' => 'Projects', 'action' => 'delete', $project->id],
+    'id' => 'orbit-project-delete-form',
+    'class' => 'orbit-hidden-form',
+]) ?>
+<?= $this->Form->end() ?>
+
+<?php if ($projectVersion->status === 'draft'): ?>
+<?= $this->Form->create(null, [
+    'url' => ['controller' => 'Projects', 'action' => 'deleteDraftVersion', $project->id, $projectVersion->id],
+    'id' => 'orbit-project-version-delete-form',
+    'class' => 'orbit-hidden-form',
+]) ?>
+<?= $this->Form->end() ?>
+<?php endif; ?>
+<?php endif; ?>
 
 <?php if ($canEditPlanning): ?>
 <div id="orbit-project-activity-modal" class="orbit-modal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="orbit-project-activity-modal-title">
@@ -520,7 +682,7 @@ $projectLabel = $project ? trim((string)$project->code . ' - ' . (string)$projec
     });
 
     const decodeGridUrl = (url) => String(url || '').replace(/&amp;/g, '&');
-    grid.querySelectorAll('[data-grid-shift]').forEach((button) => {
+    document.querySelectorAll('[data-grid-shift]').forEach((button) => {
         button.addEventListener('click', () => {
             const url = button.dataset.gridShift === 'previous'
                 ? gridShell?.dataset.gridPrevUrl
@@ -528,6 +690,11 @@ $projectLabel = $project ? trim((string)$project->code . ' - ' . (string)$projec
             if (url) {
                 window.location.assign(decodeGridUrl(url));
             }
+        });
+    });
+    document.querySelectorAll('[data-grid-today]').forEach((button) => {
+        button.addEventListener('click', () => {
+            grid.querySelector(`thead [data-month-column="${currentMonthKey}"]`)?.scrollIntoView({block: 'nearest', inline: 'start'});
         });
     });
 

@@ -21,13 +21,15 @@ class ProjectsControllerTest extends TestCase
      * @var array<string>
      */
     protected array $fixtures = [
-        'app.Projects',
         'app.Departments',
         'app.Services',
         'app.Teams',
-        'app.Activities',
-        'app.Milestones',
+        'app.Projects',
         'app.ProjectVersions',
+        'app.Roles',
+        'app.Activities',
+        'app.ActivityRoleLoads',
+        'app.Milestones',
         'app.PublicationReports',
     ];
 
@@ -50,7 +52,9 @@ class ProjectsControllerTest extends TestCase
      */
     public function testView(): void
     {
-        $this->markTestIncomplete('Not implemented yet.');
+        $this->get('/projects/view/1');
+
+        $this->assertRedirect(['controller' => 'ProjectVersions', 'action' => 'view', 1]);
     }
 
     /**

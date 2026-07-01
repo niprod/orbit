@@ -49,7 +49,11 @@ class ProjectVersionsControllerTest extends TestCase
      */
     public function testView(): void
     {
-        $this->markTestIncomplete('Not implemented yet.');
+        $this->get('/project-versions/view/1');
+
+        $this->assertResponseOk();
+        $this->assertResponseContains('Workpackage / Task');
+        $this->assertResponseContains('data-project-version-switch');
     }
 
     /**
