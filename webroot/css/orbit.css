@@ -234,17 +234,18 @@ textarea {
 }
 
 .orbit-ribbon-commands {
-    min-height: 96px;
+    min-height: 104px;
     display: flex;
     align-items: stretch;
     gap: 0;
-    padding: 8px 16px 6px;
+    overflow-x: auto;
+    padding: 8px 16px 7px;
 }
 
 .orbit-command-group {
     display: flex;
-    align-items: center;
-    gap: 8px;
+    align-items: stretch;
+    gap: 0;
     padding-right: 14px;
     border-right: 1px solid var(--orbit-border);
 }
@@ -256,24 +257,25 @@ textarea {
 .orbit-command-group-labeled {
     flex-direction: column;
     justify-content: space-between;
-    gap: 6px;
-    min-width: 132px;
-    padding: 0 12px;
+    gap: 5px;
+    min-width: 126px;
+    padding: 0 12px 0 10px;
 }
 
 .orbit-command-group-wide {
-    min-width: 270px;
+    min-width: 320px;
 }
 
 .orbit-command-set {
+    min-height: 72px;
     display: flex;
     align-items: flex-start;
     justify-content: center;
-    gap: 8px;
+    gap: 4px;
 }
 
 .orbit-command-set-version {
-    align-items: stretch;
+    align-items: flex-start;
 }
 
 .orbit-command-group-label {
@@ -284,6 +286,14 @@ textarea {
     line-height: 1;
     padding-top: 5px;
     text-align: center;
+}
+
+.orbit-command-stack {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: 2px;
+    min-width: 0;
 }
 
 .orbit-command {
@@ -334,7 +344,7 @@ textarea {
 .orbit-command:disabled:hover {
     border-color: var(--orbit-border);
     background: var(--orbit-surface-muted);
-    color: var(--orbit-muted);
+    color: #98a2b3;
     cursor: not-allowed;
 }
 
@@ -349,20 +359,82 @@ textarea {
     line-height: 1;
 }
 
+.orbit-command-icon svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+}
+
+.orbit-icon-paper {
+    fill: #ffffff;
+    stroke: #365f7d;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.orbit-icon-line {
+    fill: none;
+    stroke: #243b53;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.orbit-icon-muted {
+    fill: none;
+    stroke: #7b8794;
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.orbit-icon-accent {
+    fill: none;
+    stroke: #107c41;
+    stroke-width: 2.1;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.orbit-icon-accent-fill {
+    fill: #dff6dd;
+    stroke: #107c41;
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.orbit-icon-muted-fill {
+    fill: #e5eaf0;
+    stroke: #7b8794;
+    stroke-width: 1.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.orbit-icon-danger {
+    fill: none;
+    stroke: var(--orbit-danger);
+    stroke-width: 2.1;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
 .orbit-command-primary .orbit-command-icon {
     background: rgba(255, 255, 255, 0.18);
 }
 
 .orbit-ribbon .orbit-command {
-    flex-direction: column;
     justify-content: flex-start;
-    gap: 5px;
-    width: 76px;
-    min-height: 66px;
+    gap: 6px;
+    min-height: 28px;
     border-color: transparent;
     background: transparent;
-    padding: 6px 5px;
-    text-align: center;
+    color: var(--orbit-text);
+    line-height: 1.15;
+    padding: 4px 6px;
+    text-align: left;
     white-space: normal;
 }
 
@@ -389,20 +461,80 @@ textarea {
 .orbit-ribbon .orbit-command:disabled:hover {
     border-color: transparent;
     background: transparent;
-    color: var(--orbit-muted);
+    color: #98a2b3;
+    cursor: not-allowed;
 }
 
 .orbit-ribbon .orbit-command-icon {
+    width: 20px;
+    height: 20px;
+    flex: 0 0 auto;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: inherit;
+    font-size: 0;
+}
+
+.orbit-ribbon .orbit-command-label {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.orbit-ribbon .orbit-command-large {
+    width: 88px;
+    min-height: 72px;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 5px;
+    padding: 5px 5px 4px;
+    text-align: center;
+}
+
+.orbit-ribbon .orbit-command-large .orbit-command-icon {
     width: 34px;
-    height: 30px;
-    border: 1px solid #2d6e9f;
-    border-radius: 3px;
-    background:
-        linear-gradient(90deg, transparent 45%, #2d6e9f 45%, #2d6e9f 55%, transparent 55%),
-        linear-gradient(0deg, transparent 45%, #2d6e9f 45%, #2d6e9f 55%, transparent 55%);
-    color: #1f7a45;
-    font-size: 18px;
-    font-weight: 800;
+    height: 34px;
+}
+
+.orbit-ribbon .orbit-command-large .orbit-command-label {
+    display: block;
+    width: 100%;
+    color: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.15;
+}
+
+.orbit-ribbon .orbit-command-small {
+    width: 138px;
+    min-height: 22px;
+    flex-direction: row;
+    align-items: center;
+    padding: 3px 6px;
+}
+
+.orbit-ribbon .orbit-command-small .orbit-command-icon {
+    width: 18px;
+    height: 18px;
+}
+
+.orbit-ribbon .orbit-command-small .orbit-command-label {
+    color: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.15;
+}
+
+.orbit-ribbon .orbit-command:disabled .orbit-command-icon,
+.orbit-ribbon .orbit-command[aria-disabled="true"] .orbit-command-icon {
+    filter: grayscale(1);
+    opacity: 0.46;
+}
+
+.orbit-ribbon .orbit-command:disabled .orbit-command-label,
+.orbit-ribbon .orbit-command[aria-disabled="true"] .orbit-command-label {
+    color: #98a2b3;
 }
 
 .orbit-ribbon-select-wrap {

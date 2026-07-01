@@ -41,6 +41,39 @@ $currentUserName = !empty($orbitCurrentUser)
     ? trim($orbitCurrentUser->first_name . ' ' . $orbitCurrentUser->last_name)
     : __('No user selected');
 $currentRole = $orbitCurrentPermission !== null ? $orbitCurrentPermission->role : __('Development mode');
+// phpcs:disable Generic.Files.LineLength.TooLong
+$ribbonIcons = [
+    'activity' => '<svg viewBox="0 0 32 32" focusable="false"><path class="orbit-icon-paper" d="M7 5h14l4 4v18H7z"/><path class="orbit-icon-line" d="M21 5v5h5M11 14h9M11 19h7"/><path class="orbit-icon-accent" d="M21 21h5M23.5 18.5v5"/></svg>',
+    'archive' => '<svg viewBox="0 0 32 32" focusable="false"><path class="orbit-icon-paper" d="M7 11h18v14H7z"/><path class="orbit-icon-line" d="M5 7h22v4H5zM12 15h8"/><path class="orbit-icon-muted-fill" d="M11 20h10v3H11z"/></svg>',
+    'back' => '<svg viewBox="0 0 32 32" focusable="false"><path class="orbit-icon-line" d="M19 8l-8 8 8 8M12 16h14"/><path class="orbit-icon-muted" d="M7 6v20"/></svg>',
+    'capacity' => '<svg viewBox="0 0 32 32" focusable="false"><path class="orbit-icon-paper" d="M6 8h20v16H6z"/><path class="orbit-icon-line" d="M6 14h20M12 8v16M19 8v16"/><path class="orbit-icon-accent-fill" d="M8 17h8v5H8zM20 10h4v12h-4z"/></svg>',
+    'delete' => '<svg viewBox="0 0 32 32" focusable="false"><path class="orbit-icon-danger" d="M11 11l10 10M21 11L11 21"/><path class="orbit-icon-line" d="M8 8h16M13 8V6h6v2M10 11l1 15h10l1-15"/></svg>',
+    'department' => '<svg viewBox="0 0 32 32" focusable="false"><path class="orbit-icon-paper" d="M6 8h20v18H6z"/><path class="orbit-icon-line" d="M11 26V6h10v20M10 13h3M10 18h3M19 13h3M19 18h3"/><path class="orbit-icon-accent-fill" d="M14 22h4v4h-4z"/></svg>',
+    'edit' => '<svg viewBox="0 0 32 32" focusable="false"><path class="orbit-icon-paper" d="M7 6h15v20H7z"/><path class="orbit-icon-line" d="M11 12h8M11 17h6"/><path class="orbit-icon-accent" d="M18 23l6-6 3 3-6 6-4 1z"/></svg>',
+    'milestone' => '<svg viewBox="0 0 32 32" focusable="false"><path class="orbit-icon-line" d="M9 6v22M10 8h14l-3 5 3 5H10"/><path class="orbit-icon-accent-fill" d="M11 10h9l-2 3 2 3h-9z"/></svg>',
+    'new-project' => '<svg viewBox="0 0 32 32" focusable="false"><path class="orbit-icon-paper" d="M6 8h20v18H6z"/><path class="orbit-icon-line" d="M6 14h20M13 8v18"/><path class="orbit-icon-accent" d="M21 20h6M24 17v6"/></svg>',
+    'new-version' => '<svg viewBox="0 0 32 32" focusable="false"><path class="orbit-icon-paper" d="M8 7h13l4 4v16H8z"/><path class="orbit-icon-line" d="M21 7v5h5M12 16h8M12 20h6"/><path class="orbit-icon-accent" d="M22 23h5M24.5 20.5v5"/></svg>',
+    'next' => '<svg viewBox="0 0 32 32" focusable="false"><path class="orbit-icon-line" d="M13 8l8 8-8 8M6 16h14"/><path class="orbit-icon-muted" d="M25 6v20"/></svg>',
+    'person-add' => '<svg viewBox="0 0 32 32" focusable="false"><path class="orbit-icon-paper" d="M8 26c1-5 5-8 9-8s8 3 9 8"/><circle class="orbit-icon-paper" cx="17" cy="11" r="5"/><path class="orbit-icon-line" d="M8 26c1-5 5-8 9-8s8 3 9 8M17 16a5 5 0 1 0 0-10 5 5 0 0 0 0 10z"/><path class="orbit-icon-accent" d="M7 12h6M10 9v6"/></svg>',
+    'previous' => '<svg viewBox="0 0 32 32" focusable="false"><path class="orbit-icon-line" d="M19 8l-8 8 8 8M12 16h14"/><path class="orbit-icon-muted" d="M7 6v20"/></svg>',
+    'project' => '<svg viewBox="0 0 32 32" focusable="false"><path class="orbit-icon-paper" d="M6 8h20v16H6z"/><path class="orbit-icon-line" d="M6 14h20M12 8v16"/><path class="orbit-icon-accent-fill" d="M15 17h8v4h-8z"/></svg>',
+    'publish' => '<svg viewBox="0 0 32 32" focusable="false"><path class="orbit-icon-paper" d="M8 7h16v18H8z"/><path class="orbit-icon-line" d="M12 15l3 3 6-7M11 22h10"/><path class="orbit-icon-accent" d="M24 19v7H8v-7"/></svg>',
+    'remove' => '<svg viewBox="0 0 32 32" focusable="false"><path class="orbit-icon-paper" d="M7 7h18v18H7z"/><path class="orbit-icon-line" d="M11 16h10"/><path class="orbit-icon-danger" d="M21 11l-10 10"/></svg>',
+    'role' => '<svg viewBox="0 0 32 32" focusable="false"><path class="orbit-icon-paper" d="M7 9h18v15H7z"/><path class="orbit-icon-line" d="M11 9V7h10v2M11 15h10M11 20h7"/><path class="orbit-icon-accent-fill" d="M21 18h5v5h-5z"/></svg>',
+    'service' => '<svg viewBox="0 0 32 32" focusable="false"><path class="orbit-icon-paper" d="M7 11h18v14H7z"/><path class="orbit-icon-line" d="M10 11V8h12v3M11 16h10M11 21h7"/><path class="orbit-icon-accent-fill" d="M20 19h5v5h-5z"/></svg>',
+    'subactivity' => '<svg viewBox="0 0 32 32" focusable="false"><path class="orbit-icon-line" d="M8 7v18h8M12 13h7M12 19h7"/><path class="orbit-icon-paper" d="M16 10h10v12H16z"/><path class="orbit-icon-accent" d="M22 22h5M24.5 19.5v5"/></svg>',
+    'team' => '<svg viewBox="0 0 32 32" focusable="false"><circle class="orbit-icon-paper" cx="12" cy="11" r="4"/><circle class="orbit-icon-paper" cx="21" cy="12" r="3"/><path class="orbit-icon-line" d="M5 25c1-5 4-8 8-8s7 3 8 8M18 18c3 0 6 2 7 6"/><path class="orbit-icon-accent" d="M22 7h6M25 4v6"/></svg>',
+    'today' => '<svg viewBox="0 0 32 32" focusable="false"><path class="orbit-icon-paper" d="M7 8h18v17H7z"/><path class="orbit-icon-line" d="M7 13h18M11 6v5M21 6v5"/><path class="orbit-icon-accent-fill" d="M12 16h8v6h-8z"/></svg>',
+    'user-add' => '<svg viewBox="0 0 32 32" focusable="false"><circle class="orbit-icon-paper" cx="14" cy="11" r="5"/><path class="orbit-icon-line" d="M5 26c1-5 5-8 9-8s8 3 9 8M14 16a5 5 0 1 0 0-10 5 5 0 0 0 0 10z"/><path class="orbit-icon-accent" d="M22 12h6M25 9v6"/></svg>',
+];
+$ribbonIcon = static function (string $name) use ($ribbonIcons): string {
+    return '<span class="orbit-command-icon" aria-hidden="true">'
+        . ($ribbonIcons[$name] ?? $ribbonIcons['project'])
+        . '</span>';
+};
+$ribbonCommandContent = static function (string $icon, string $label) use ($ribbonIcon): string {
+    return $ribbonIcon($icon) . '<span class="orbit-command-label">' . h($label) . '</span>';
+};
 ?>
 <!DOCTYPE html>
 <html>
@@ -98,26 +131,30 @@ $currentRole = $orbitCurrentPermission !== null ? $orbitCurrentPermission->role 
                     <?php if (!empty($orbitCanManageDepartment)) : ?>
                         <div class="orbit-command-group orbit-command-group-labeled" aria-label="<?= h(__('Responsable')) ?>">
                             <div class="orbit-command-set">
-                                <button class="orbit-command orbit-command-primary" type="button" data-modal-open="orbit-resource-modal"><span class="orbit-command-icon">+</span><span><?= h(__('Ajouter une ressource')) ?></span></button>
+                                <button class="orbit-command orbit-command-large orbit-command-primary" type="button" data-modal-open="orbit-resource-modal"><?= $ribbonCommandContent('person-add', (string)__('Ajouter une ressource')) ?></button>
+                                <div class="orbit-command-stack">
                             <?php if ($controller === 'Employees' && $action === 'index') : ?>
-                                <button class="orbit-command" type="button" data-modal-open="orbit-roles-modal"><span class="orbit-command-icon">R</span><span><?= h(__('Gérer les rôles')) ?></span></button>
+                                    <button class="orbit-command orbit-command-small" type="button" data-modal-open="orbit-roles-modal"><?= $ribbonCommandContent('role', (string)__('Gérer les rôles')) ?></button>
                             <?php endif; ?>
                             <?php if ($controller === 'Employees' && $action === 'index') : ?>
-                            <button class="orbit-command" type="button" data-modal-open="orbit-teams-modal"><span class="orbit-command-icon">E</span><span><?= h(__('Gérer les équipes')) ?></span></button>
+                                    <button class="orbit-command orbit-command-small" type="button" data-modal-open="orbit-teams-modal"><?= $ribbonCommandContent('team', (string)__('Gérer les équipes')) ?></button>
                             <?php endif; ?>
+                                </div>
                             </div>
                             <div class="orbit-command-group-label"><?= h(__('Responsable')) ?></div>
                         </div>
                     <?php endif; ?>
                     <div class="orbit-command-group orbit-command-group-labeled" aria-label="<?= h(__('Ressource sélectionnée')) ?>" data-selected-resource-group hidden>
                         <div class="orbit-command-set">
-                            <button class="orbit-command" type="button" data-employee-add-role-button disabled><span class="orbit-command-icon">+</span><span><?= h(__('Ajouter un rôle')) ?></span></button>
-                            <button class="orbit-command" type="button" data-employee-add-team-button disabled><span class="orbit-command-icon">+</span><span><?= h(__('Ajouter à une équipe')) ?></span></button>
+                            <button class="orbit-command orbit-command-large" type="button" data-employee-add-role-button disabled><?= $ribbonCommandContent('role', (string)__('Ajouter un rôle')) ?></button>
+                            <button class="orbit-command orbit-command-large" type="button" data-employee-add-team-button disabled><?= $ribbonCommandContent('team', (string)__('Ajouter à une équipe')) ?></button>
                             <?php if (!empty($orbitCanManageDepartment)) : ?>
-                                <button class="orbit-command orbit-command-secondary" type="button" data-employee-delete-team-button disabled><span class="orbit-command-icon">-</span><span><?= h(__('Supprimer de l’équipe')) ?></span></button>
-                                <button class="orbit-command orbit-command-secondary" type="button" data-employee-delete-role-button disabled><span class="orbit-command-icon">-</span><span><?= h(__('Supprimer le rôle')) ?></span></button>
-                                <button class="orbit-command orbit-command-secondary" type="button" data-employee-archive-button data-archive-url-template="<?= h($this->Url->build(['controller' => 'Employees', 'action' => 'archive', '__ID__'])) ?>" disabled><span class="orbit-command-icon">A</span><span><?= h(__('Archiver')) ?></span></button>
-                                <button class="orbit-command orbit-command-danger" type="button" data-employee-delete-button data-delete-url-template="<?= h($this->Url->build(['controller' => 'Employees', 'action' => 'delete', '__ID__'])) ?>" disabled><span class="orbit-command-icon">x</span><span><?= h(__('Supprimer')) ?></span></button>
+                                <div class="orbit-command-stack">
+                                    <button class="orbit-command orbit-command-small orbit-command-secondary" type="button" data-employee-delete-team-button disabled><?= $ribbonCommandContent('remove', (string)__('Supprimer de l’équipe')) ?></button>
+                                    <button class="orbit-command orbit-command-small orbit-command-secondary" type="button" data-employee-delete-role-button disabled><?= $ribbonCommandContent('remove', (string)__('Supprimer le rôle')) ?></button>
+                                    <button class="orbit-command orbit-command-small orbit-command-secondary" type="button" data-employee-archive-button data-archive-url-template="<?= h($this->Url->build(['controller' => 'Employees', 'action' => 'archive', '__ID__'])) ?>" disabled><?= $ribbonCommandContent('archive', (string)__('Archiver')) ?></button>
+                                    <button class="orbit-command orbit-command-small orbit-command-danger" type="button" data-employee-delete-button data-delete-url-template="<?= h($this->Url->build(['controller' => 'Employees', 'action' => 'delete', '__ID__'])) ?>" disabled><?= $ribbonCommandContent('delete', (string)__('Supprimer')) ?></button>
+                                </div>
                                 <?= $this->Form->create(null, [
                                     'url' => ['controller' => 'Employees', 'action' => 'delete', 0],
                                     'id' => 'orbit-employee-delete-form',
@@ -139,17 +176,21 @@ $currentRole = $orbitCurrentPermission !== null ? $orbitCurrentPermission->role 
                         ?>
                         <div class="orbit-command-group orbit-command-group-labeled" aria-label="<?= h(__('Navigation')) ?>">
                             <div class="orbit-command-set">
-                                <?= $this->Html->link('<span class="orbit-command-icon">←</span><span>' . __('Projets') . '</span>', ['controller' => 'Projects', 'action' => 'index'], ['class' => 'orbit-command', 'escape' => false]) ?>
-                                <?= $this->Html->link('<span class="orbit-command-icon">C</span><span>' . __('Capacité') . '</span>', ['controller' => 'Capacity', 'action' => 'index'], ['class' => 'orbit-command', 'escape' => false]) ?>
+                                <div class="orbit-command-stack">
+                                    <?= $this->Html->link($ribbonCommandContent('back', (string)__('Projets')), ['controller' => 'Projects', 'action' => 'index'], ['class' => 'orbit-command orbit-command-small', 'escape' => false]) ?>
+                                    <?= $this->Html->link($ribbonCommandContent('capacity', (string)__('Capacité')), ['controller' => 'Capacity', 'action' => 'index'], ['class' => 'orbit-command orbit-command-small', 'escape' => false]) ?>
+                                </div>
                             </div>
                             <div class="orbit-command-group-label"><?= h(__('Navigation')) ?></div>
                         </div>
                         <?php if (!empty($canManageProject)) : ?>
                         <div class="orbit-command-group orbit-command-group-labeled" aria-label="<?= h(__('Projet')) ?>">
                             <div class="orbit-command-set">
-                                <button class="orbit-command" type="button" data-modal-open="orbit-project-edit-modal"><span class="orbit-command-icon">P</span><span><?= h(__('Modifier')) ?></span></button>
-                                <button class="orbit-command orbit-command-secondary" type="button" data-submit-form="orbit-project-archive-form" data-confirm="<?= h(__('Archiver ce projet ? Les versions non publiées seront supprimées.')) ?>"><span class="orbit-command-icon">A</span><span><?= h(__('Archiver')) ?></span></button>
-                                <button class="orbit-command orbit-command-danger" type="button" data-submit-form="orbit-project-delete-form" data-confirm="<?= h(__('Supprimer ce projet ?')) ?>"><span class="orbit-command-icon">x</span><span><?= h(__('Supprimer')) ?></span></button>
+                                <button class="orbit-command orbit-command-large" type="button" data-modal-open="orbit-project-edit-modal"><?= $ribbonCommandContent('edit', (string)__('Modifier')) ?></button>
+                                <div class="orbit-command-stack">
+                                    <button class="orbit-command orbit-command-small orbit-command-secondary" type="button" data-submit-form="orbit-project-archive-form" data-confirm="<?= h(__('Archiver ce projet ? Les versions non publiées seront supprimées.')) ?>"><?= $ribbonCommandContent('archive', (string)__('Archiver')) ?></button>
+                                    <button class="orbit-command orbit-command-small orbit-command-danger" type="button" data-submit-form="orbit-project-delete-form" data-confirm="<?= h(__('Supprimer ce projet ?')) ?>"><?= $ribbonCommandContent('delete', (string)__('Supprimer')) ?></button>
+                                </div>
                             </div>
                             <div class="orbit-command-group-label"><?= h(__('Projet')) ?></div>
                         </div>
@@ -174,10 +215,10 @@ $currentRole = $orbitCurrentPermission !== null ? $orbitCurrentPermission->role 
                                     </select>
                                 </label>
                                 <?php if (!empty($canManageProject)) : ?>
-                                    <button class="orbit-command" type="button" data-modal-open="orbit-project-version-modal"><span class="orbit-command-icon">+</span><span><?= h(__('Nouvelle')) ?></span></button>
+                                    <button class="orbit-command orbit-command-large" type="button" data-modal-open="orbit-project-version-modal"><?= $ribbonCommandContent('new-version', (string)__('Nouvelle')) ?></button>
                                     <?php if ($projectVersion->status === 'draft') : ?>
-                                        <button class="orbit-command" type="button" data-modal-open="orbit-project-publish-modal"><span class="orbit-command-icon">✓</span><span><?= h(__('Publier')) ?></span></button>
-                                        <button class="orbit-command orbit-command-secondary" type="button" data-submit-form="orbit-project-version-delete-form" data-confirm="<?= h(__('Supprimer cette version de travail ?')) ?>"><span class="orbit-command-icon">-</span><span><?= h(__('Suppr. version')) ?></span></button>
+                                        <button class="orbit-command orbit-command-large" type="button" data-modal-open="orbit-project-publish-modal"><?= $ribbonCommandContent('publish', (string)__('Publier')) ?></button>
+                                        <button class="orbit-command orbit-command-small orbit-command-secondary" type="button" data-submit-form="orbit-project-version-delete-form" data-confirm="<?= h(__('Supprimer cette version de travail ?')) ?>"><?= $ribbonCommandContent('remove', (string)__('Suppr. version')) ?></button>
                                     <?php endif; ?>
                                 <?php endif; ?>
                             </div>
@@ -186,53 +227,77 @@ $currentRole = $orbitCurrentPermission !== null ? $orbitCurrentPermission->role 
                         <?php if (!empty($canManageProject) && $projectVersion->status === 'draft') : ?>
                         <div class="orbit-command-group orbit-command-group-labeled" aria-label="<?= h(__('Planning')) ?>">
                             <div class="orbit-command-set">
-                                <button class="orbit-command orbit-command-primary" type="button" data-project-add-root-button><span class="orbit-command-icon">+</span><span><?= h(__('Activité')) ?></span></button>
-                                <button class="orbit-command" type="button" data-project-add-child-button disabled><span class="orbit-command-icon">+</span><span><?= h(__('Sous-activité')) ?></span></button>
-                                <button class="orbit-command" type="button" data-modal-open="orbit-project-milestone-modal"><span class="orbit-command-icon">J</span><span><?= h(__('Jalon')) ?></span></button>
-                                <button class="orbit-command orbit-command-secondary" type="button" data-project-delete-activity-button disabled><span class="orbit-command-icon">-</span><span><?= h(__('Supprimer activité')) ?></span></button>
+                                <button class="orbit-command orbit-command-large orbit-command-primary" type="button" data-project-add-root-button><?= $ribbonCommandContent('activity', (string)__('Activité')) ?></button>
+                                <button class="orbit-command orbit-command-large" type="button" data-project-add-child-button disabled><?= $ribbonCommandContent('subactivity', (string)__('Sous-activité')) ?></button>
+                                <div class="orbit-command-stack">
+                                    <button class="orbit-command orbit-command-small" type="button" data-modal-open="orbit-project-milestone-modal"><?= $ribbonCommandContent('milestone', (string)__('Jalon')) ?></button>
+                                    <button class="orbit-command orbit-command-small orbit-command-secondary" type="button" data-project-delete-activity-button disabled><?= $ribbonCommandContent('remove', (string)__('Supprimer activité')) ?></button>
+                                </div>
                             </div>
                             <div class="orbit-command-group-label"><?= h(__('Planning')) ?></div>
                         </div>
                         <?php endif; ?>
                         <div class="orbit-command-group orbit-command-group-labeled" aria-label="<?= h(__('Affichage')) ?>">
                             <div class="orbit-command-set">
-                                <button class="orbit-command" type="button" data-grid-today><span class="orbit-command-icon">T</span><span><?= h(__('Aujourd’hui')) ?></span></button>
-                                <button class="orbit-command" type="button" data-grid-shift="previous"><span class="orbit-command-icon">←</span><span><?= h(__('Avant')) ?></span></button>
-                                <button class="orbit-command" type="button" data-grid-shift="next"><span class="orbit-command-icon">→</span><span><?= h(__('Après')) ?></span></button>
+                                <div class="orbit-command-stack">
+                                    <button class="orbit-command orbit-command-small" type="button" data-grid-today><?= $ribbonCommandContent('today', (string)__('Aujourd’hui')) ?></button>
+                                    <button class="orbit-command orbit-command-small" type="button" data-grid-shift="previous"><?= $ribbonCommandContent('previous', (string)__('Avant')) ?></button>
+                                    <button class="orbit-command orbit-command-small" type="button" data-grid-shift="next"><?= $ribbonCommandContent('next', (string)__('Après')) ?></button>
+                                </div>
                             </div>
                             <div class="orbit-command-group-label"><?= h(__('Affichage')) ?></div>
                         </div>
                     <?php else : ?>
-                        <div class="orbit-command-group">
-                            <?= $this->Html->link('<span class="orbit-command-icon">+</span><span>' . __('Nouveau projet') . '</span>', ['controller' => 'Projects', 'action' => 'add'], ['class' => 'orbit-command orbit-command-primary', 'escape' => false]) ?>
-                            <?= $this->Html->link('<span class="orbit-command-icon">C</span><span>' . __('Capacité') . '</span>', ['controller' => 'Capacity', 'action' => 'index'], ['class' => 'orbit-command', 'escape' => false]) ?>
+                        <div class="orbit-command-group orbit-command-group-labeled" aria-label="<?= h(__('Projets')) ?>">
+                            <div class="orbit-command-set">
+                                <?= $this->Html->link($ribbonCommandContent('new-project', (string)__('Nouveau projet')), ['controller' => 'Projects', 'action' => 'add'], ['class' => 'orbit-command orbit-command-large orbit-command-primary', 'escape' => false]) ?>
+                                <?= $this->Html->link($ribbonCommandContent('capacity', (string)__('Capacité')), ['controller' => 'Capacity', 'action' => 'index'], ['class' => 'orbit-command orbit-command-small', 'escape' => false]) ?>
+                            </div>
+                            <div class="orbit-command-group-label"><?= h(__('Projets')) ?></div>
                         </div>
                     <?php endif; ?>
                 <?php elseif ($activeTab === 'service') : ?>
-                    <div class="orbit-command-group">
-                        <?= $this->Html->link('<span class="orbit-command-icon">+</span><span>' . __('Nouveau projet') . '</span>', ['controller' => 'Projects', 'action' => 'add'], ['class' => 'orbit-command orbit-command-primary', 'escape' => false]) ?>
-                        <?= $this->Html->link('<span class="orbit-command-icon">P</span><span>' . __('Projets') . '</span>', ['controller' => 'Projects', 'action' => 'index'], ['class' => 'orbit-command', 'escape' => false]) ?>
+                    <div class="orbit-command-group orbit-command-group-labeled" aria-label="<?= h(__('Service')) ?>">
+                        <div class="orbit-command-set">
+                            <?= $this->Html->link($ribbonCommandContent('new-project', (string)__('Nouveau projet')), ['controller' => 'Projects', 'action' => 'add'], ['class' => 'orbit-command orbit-command-large orbit-command-primary', 'escape' => false]) ?>
+                            <?= $this->Html->link($ribbonCommandContent('project', (string)__('Projets')), ['controller' => 'Projects', 'action' => 'index'], ['class' => 'orbit-command orbit-command-small', 'escape' => false]) ?>
+                        </div>
+                        <div class="orbit-command-group-label"><?= h(__('Service')) ?></div>
                     </div>
                 <?php elseif ($activeTab === 'department') : ?>
-                    <div class="orbit-command-group">
-                        <?= $this->Html->link('<span class="orbit-command-icon">C</span><span>' . __('Capacité') . '</span>', ['controller' => 'Capacity', 'action' => 'index'], ['class' => 'orbit-command orbit-command-primary', 'escape' => false]) ?>
-                        <?= $this->Html->link('<span class="orbit-command-icon">P</span><span>' . __('Projets') . '</span>', ['controller' => 'Projects', 'action' => 'index'], ['class' => 'orbit-command', 'escape' => false]) ?>
+                    <div class="orbit-command-group orbit-command-group-labeled" aria-label="<?= h(__('Département')) ?>">
+                        <div class="orbit-command-set">
+                            <?= $this->Html->link($ribbonCommandContent('capacity', (string)__('Capacité')), ['controller' => 'Capacity', 'action' => 'index'], ['class' => 'orbit-command orbit-command-large orbit-command-primary', 'escape' => false]) ?>
+                            <?= $this->Html->link($ribbonCommandContent('project', (string)__('Projets')), ['controller' => 'Projects', 'action' => 'index'], ['class' => 'orbit-command orbit-command-small', 'escape' => false]) ?>
+                        </div>
+                        <div class="orbit-command-group-label"><?= h(__('Département')) ?></div>
                     </div>
                 <?php elseif ($activeTab === 'society') : ?>
-                    <div class="orbit-command-group">
-                        <?= $this->Html->link('<span class="orbit-command-icon">+</span><span>' . __('Nouveau projet') . '</span>', ['controller' => 'Projects', 'action' => 'add'], ['class' => 'orbit-command orbit-command-primary', 'escape' => false]) ?>
-                        <?= $this->Html->link('<span class="orbit-command-icon">C</span><span>' . __('Capacité') . '</span>', ['controller' => 'Capacity', 'action' => 'index'], ['class' => 'orbit-command', 'escape' => false]) ?>
-                        <?= $this->Html->link('<span class="orbit-command-icon">P</span><span>' . __('Projets') . '</span>', ['controller' => 'Projects', 'action' => 'index'], ['class' => 'orbit-command', 'escape' => false]) ?>
+                    <div class="orbit-command-group orbit-command-group-labeled" aria-label="<?= h(__('Société')) ?>">
+                        <div class="orbit-command-set">
+                            <?= $this->Html->link($ribbonCommandContent('new-project', (string)__('Nouveau projet')), ['controller' => 'Projects', 'action' => 'add'], ['class' => 'orbit-command orbit-command-large orbit-command-primary', 'escape' => false]) ?>
+                            <div class="orbit-command-stack">
+                                <?= $this->Html->link($ribbonCommandContent('capacity', (string)__('Capacité')), ['controller' => 'Capacity', 'action' => 'index'], ['class' => 'orbit-command orbit-command-small', 'escape' => false]) ?>
+                                <?= $this->Html->link($ribbonCommandContent('project', (string)__('Projets')), ['controller' => 'Projects', 'action' => 'index'], ['class' => 'orbit-command orbit-command-small', 'escape' => false]) ?>
+                            </div>
+                        </div>
+                        <div class="orbit-command-group-label"><?= h(__('Société')) ?></div>
                     </div>
                 <?php else : ?>
-                    <div class="orbit-command-group">
-                        <button class="orbit-command orbit-command-primary" type="button" data-modal-open="admin-user-add"><span class="orbit-command-icon">+</span><span><?= h(__('Ajouter un Utilisateur')) ?></span></button>
-                        <button class="orbit-command" type="button" data-modal-open="admin-service-add"><span class="orbit-command-icon">+</span><span><?= h(__('Ajouter un Service')) ?></span></button>
-                        <button class="orbit-command" type="button" data-modal-open="admin-department-add"><span class="orbit-command-icon">+</span><span><?= h(__('Ajouter un Département')) ?></span></button>
+                    <div class="orbit-command-group orbit-command-group-labeled" aria-label="<?= h(__('Création')) ?>">
+                        <div class="orbit-command-set">
+                            <button class="orbit-command orbit-command-large orbit-command-primary" type="button" data-modal-open="admin-user-add"><?= $ribbonCommandContent('user-add', (string)__('Ajouter un utilisateur')) ?></button>
+                            <div class="orbit-command-stack">
+                                <button class="orbit-command orbit-command-small" type="button" data-modal-open="admin-service-add"><?= $ribbonCommandContent('service', (string)__('Ajouter un service')) ?></button>
+                                <button class="orbit-command orbit-command-small" type="button" data-modal-open="admin-department-add"><?= $ribbonCommandContent('department', (string)__('Ajouter un département')) ?></button>
+                            </div>
+                        </div>
+                        <div class="orbit-command-group-label"><?= h(__('Création')) ?></div>
                     </div>
                 <?php endif; ?>
             </div>
         </nav>
+        <?php // phpcs:enable Generic.Files.LineLength.TooLong ?>
 
         <main class="orbit-main">
             <section class="orbit-workspace">
@@ -373,7 +438,8 @@ $currentRole = $orbitCurrentPermission !== null ? $orbitCurrentPermission->role 
                     deleteTeamButton.disabled = !selectedEmployee?.deleteTeamUrl;
                 }
                 if (deleteRoleButton) {
-                    deleteRoleButton.disabled = !selectedEmployee?.deleteRoleUrl || (!selectedEmployee?.roleId && !selectedEmployee?.roleAssignmentId);
+                    const hasRoleSelection = selectedEmployee?.roleId || selectedEmployee?.roleAssignmentId;
+                    deleteRoleButton.disabled = !selectedEmployee?.deleteRoleUrl || !hasRoleSelection;
                 }
                 if (archiveButton) {
                     archiveButton.disabled = !selectedEmployee?.employeeId;
@@ -384,15 +450,26 @@ $currentRole = $orbitCurrentPermission !== null ? $orbitCurrentPermission->role 
                 if (selectedEmployee?.employeeName) {
                     addTeamButton?.setAttribute('title', `Ajouter ${selectedEmployee.employeeName} à une équipe`);
                     if (selectedEmployee.employeeTeamName) {
-                        addRoleButton?.setAttribute('title', `Ajouter un rôle à ${selectedEmployee.employeeName} dans ${selectedEmployee.employeeTeamName}`);
+                        const roleTitle = `Ajouter un rôle à ${selectedEmployee.employeeName}`
+                            + ` dans ${selectedEmployee.employeeTeamName}`;
+                        addRoleButton?.setAttribute(
+                            'title',
+                            roleTitle,
+                        );
                     } else {
                         addRoleButton?.setAttribute('title', 'Sélectionnez une ligne d’équipe pour ajouter un rôle');
                     }
                     if (selectedEmployee.employeeTeamName) {
-                        deleteTeamButton?.setAttribute('title', `Supprimer ${selectedEmployee.employeeName} de ${selectedEmployee.employeeTeamName}`);
+                        deleteTeamButton?.setAttribute(
+                            'title',
+                            `Supprimer ${selectedEmployee.employeeName} de ${selectedEmployee.employeeTeamName}`,
+                        );
                     }
                     if (selectedEmployee.roleName) {
-                        deleteRoleButton?.setAttribute('title', `Supprimer le rôle ${selectedEmployee.roleName} de ${selectedEmployee.employeeName}`);
+                        deleteRoleButton?.setAttribute(
+                            'title',
+                            `Supprimer le rôle ${selectedEmployee.roleName} de ${selectedEmployee.employeeName}`,
+                        );
                     }
                     archiveButton?.setAttribute('title', `Archiver ${selectedEmployee.employeeName}`);
                     deleteButton?.setAttribute('title', `Supprimer ${selectedEmployee.employeeName}`);
@@ -453,7 +530,8 @@ $currentRole = $orbitCurrentPermission !== null ? $orbitCurrentPermission->role 
             });
 
             deleteRoleButton?.addEventListener('click', () => {
-                if (!selectedEmployee?.employeeTeamAssignmentId || (!selectedEmployee?.roleId && !selectedEmployee?.roleAssignmentId)) {
+                const hasRoleSelection = selectedEmployee?.roleId || selectedEmployee?.roleAssignmentId;
+                if (!selectedEmployee?.employeeTeamAssignmentId || !hasRoleSelection) {
                     return;
                 }
 
@@ -470,7 +548,10 @@ $currentRole = $orbitCurrentPermission !== null ? $orbitCurrentPermission->role 
                     return;
                 }
 
-                archiveForm.action = archiveButton.dataset.archiveUrlTemplate.replace('__ID__', selectedEmployee.employeeId);
+                archiveForm.action = archiveButton.dataset.archiveUrlTemplate.replace(
+                    '__ID__',
+                    selectedEmployee.employeeId,
+                );
                 if (archiveName) {
                     archiveName.textContent = selectedEmployee.employeeName || '';
                 }
@@ -485,7 +566,10 @@ $currentRole = $orbitCurrentPermission !== null ? $orbitCurrentPermission->role 
                     return;
                 }
 
-                deleteForm.action = deleteButton.dataset.deleteUrlTemplate.replace('__ID__', selectedEmployee.employeeId);
+                deleteForm.action = deleteButton.dataset.deleteUrlTemplate.replace(
+                    '__ID__',
+                    selectedEmployee.employeeId,
+                );
                 deleteForm.submit();
             });
         <?php endif; ?>

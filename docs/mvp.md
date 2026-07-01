@@ -152,6 +152,8 @@ Le MVP doit être exploitable rapidement par un petit groupe d'utilisateurs pilo
 - rôle applicatif édité dans la fiche utilisateur, sans vue séparée de table `droits`
 - formulaires de création et modification ouverts en modale depuis les vues tableur
 - actions globales regroupées dans le ruban Office-like
+- commandes principales du workflow affichées en grands boutons verticaux, commandes secondaires en petits boutons horizontaux
+- icônes de ruban formelles et homogènes ; texte et icône grisés ensemble quand une commande est désactivée
 - aucun bouton d'action métier dans la zone tableur
 - actions contextuelles du ruban appliquées à la sélection courante du tableur
 - même composant de colonnes mois/année pour les vues `Ressources`, `Projet`, `Service`, `Département` et `Société`

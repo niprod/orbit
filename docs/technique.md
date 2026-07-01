@@ -125,6 +125,9 @@ Ces deux axes doivent rester distincts.
 - le bandeau sous la barre haute doit exposer des onglets et des actions contextuelles
 - les boutons d'action métier doivent être dans le bandeau Office-like, pas dans la zone tableur
 - les actions du bandeau doivent pouvoir s'appliquer à la sélection courante du tableur
+- le ruban doit utiliser deux formats de commande : grand bouton vertical pour le workflow standard, petit bouton horizontal pour les actions secondaires
+- les icônes du ruban doivent être des SVG inline réutilisables, cohérents avec un style Office formel, et ne doivent pas être remplacées par de simples lettres
+- les états désactivés doivent griser l'icône et le texte de la commande pour éviter toute ambiguïté visuelle
 - les actions qui nécessitent un formulaire doivent ouvrir une modale depuis la vue tableur
 - la zone principale doit être une grille métier de type tableur quand la vue s'y prête
 - l'édition de cellule doit enregistrer automatiquement les modifications sans bouton de sauvegarde global

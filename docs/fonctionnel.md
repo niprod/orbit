@@ -417,6 +417,8 @@ Toutes les vues principales doivent s'inscrire dans un shell inspiré de Microso
 Les boutons d'action métier doivent rester dans le bandeau d'actions.
 La zone tableur sert à sélectionner, consulter et éditer les cellules métier, mais elle ne doit pas contenir de boutons d'action.
 Quand une action demande de remplir un formulaire, elle ouvre une boîte de dialogue modale depuis la vue courante.
+Le bandeau d'actions distingue les commandes du workflow standard, affichées comme de grands boutons verticaux avec texte sous l'icône, et les commandes secondaires, affichées comme de petits boutons horizontaux avec icône à gauche.
+Les icônes du bandeau doivent rester homogènes, formelles et proches d'un vocabulaire Office ; lorsqu'une action est désactivée, son texte et son icône sont grisés ensemble.
 
 Les cellules éditables doivent s'enregistrer automatiquement après modification.
 Une cellule en erreur doit apparaître sur fond rouge pâle.

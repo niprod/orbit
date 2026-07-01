@@ -99,6 +99,14 @@ Exemples :
 Les actions contextuelles du ruban s'appliquent à la sélection courante dans le tableur.
 Par exemple, l'utilisateur sélectionne une ressource, une affectation, un projet ou une activité, puis déclenche l'action depuis le ruban.
 
+Les boutons du ruban suivent une hiérarchie visuelle inspirée de Microsoft Office :
+
+- les actions du workflow standard et les créations principales utilisent un grand bouton vertical, avec une icône formelle au-dessus du libellé
+- les actions secondaires, de navigation, d'administration ponctuelle ou destructives utilisent un petit bouton horizontal, avec une icône à gauche du libellé
+- les icônes du ruban doivent être des pictogrammes SVG cohérents, à traits nets, avec une base bleu/gris et un accent fonctionnel discret
+- un bouton désactivé doit griser simultanément le texte et l'icône, sans conserver d'accent coloré actif
+- les libellés doivent rester visibles dans leur bouton sans déborder, quitte à passer sur plusieurs lignes pour les grands boutons
+
 La grille peut contenir des contrôles qui ne sont pas des boutons d'action métier :
 
 - sélection de ligne
