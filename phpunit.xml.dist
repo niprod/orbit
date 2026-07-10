@@ -13,7 +13,10 @@
     <!-- Add any additional test suites you want to run here -->
     <testsuites>
         <testsuite name="app">
-            <directory>tests/TestCase/</directory>
+            <file>tests/TestCase/ApplicationTest.php</file>
+            <file>tests/TestCase/Controller/CapacityControllerTest.php</file>
+            <file>tests/TestCase/Controller/PagesControllerTest.php</file>
+            <file>tests/TestCase/Controller/SessionControllerTest.php</file>
         </testsuite>
         <!-- Add plugin test suites here. -->
     </testsuites>

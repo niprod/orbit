@@ -2,14 +2,14 @@
 
 ## Objectif
 
-Mettre en place un outil de gestion de projet simple, rapide à utiliser et lisible, avec un accent fort sur la planification des charges par rôle et par mois.
+Mettre en place un outil de gestion de projet simple, rapide à utiliser et lisible, avec un accent fort sur la planification mensuelle des activités par rôle.
 
 Le système doit permettre de :
 
 - structurer l'organisation de l'entreprise
 - créer des projets et des programmes
 - décomposer les projets en activités hiérarchiques
-- affecter des charges par rôle, sans assigner les salariés individuellement
+- affecter un rôle unique à chaque activité chargeable, sans assigner les ressources individuellement
 - visualiser les écarts charge/capacité par mois
 - suivre des jalons de projet et de programme
 
@@ -21,7 +21,7 @@ L'entreprise est structurée en plusieurs niveaux :
 - département
 - service
 - équipe
-- salarié
+- ressource
 
 ### Départements
 
@@ -37,17 +37,19 @@ L'entreprise est structurée en plusieurs niveaux :
 
 ### Équipes
 
-- Une équipe contient plusieurs salariés
+- Une équipe contient plusieurs ressources
 - Une équipe peut être rattachée à un service
 - Une équipe peut aussi être rattachée directement à un département si aucun service n'est utilisé
 - Si une équipe est rattachée à un service, son département est déduit du service
-- Un salarié peut être affecté à plusieurs équipes sur un même mois
-- Un salarié peut avoir plusieurs rôles
-- Un salarié peut changer d'équipe au cours du temps
+- Une ressource peut être affectée à plusieurs équipes sur un même mois
+- Une ressource peut avoir plusieurs rôles
+- Une ressource peut changer d'équipe au cours du temps
 
-### Salariés
+### Ressources
 
-Chaque salarié possède :
+Une ressource représente une personne disponible dans l'organisation.
+
+Chaque ressource possède :
 
 - une date d'arrivée
 - une date de départ
@@ -55,7 +57,7 @@ Chaque salarié possède :
 - une affectation à une équipe
 
 L'affectation et le pourcentage d'occupation peuvent varier dans le temps.
-Un salarié peut avoir plusieurs affectations d'équipe actives sur le même mois, tant que la somme de ses occupations ne dépasse pas 100 %.
+Une ressource peut avoir plusieurs affectations d'équipe actives sur le même mois, tant que la somme de ses occupations ne dépasse pas 100 %.
 Si cette somme dépasse 100 %, le système ne bloque pas l'enregistrement mais affiche une erreur visible.
 
 ## Gestion des rôles
@@ -66,7 +68,7 @@ Si cette somme dépasse 100 %, le système ne bloque pas l'enregistrement mais a
 - Les équipes rattachées directement à un département utilisent les rôles de ce département
 - Les équipes rattachées à un service utilisent les rôles du département parent du service
 
-## Droits utilisateurs
+## Rôles applicatifs et responsabilités
 
 Le MVP prévoit trois rôles applicatifs pour les utilisateurs :
 
@@ -74,17 +76,10 @@ Le MVP prévoit trois rôles applicatifs pour les utilisateurs :
 - `Manager`
 - `Admin`
 
-Un `Viewer Only` peut consulter les informations dans le périmètre qui lui est défini :
+Un `Viewer Only` peut consulter les informations selon les règles de visibilité retenues.
 
-- service
-- département
-- société
-
-Un `Manager` peut gérer les informations dans le périmètre qui lui est défini :
-
-- service
-- département
-- société
+Un `Manager` peut gérer les informations des départements et services dont il est responsable.
+La responsabilité n'est pas une propriété du compte utilisateur : elle se définit sur chaque département et sur chaque service, ce qui permet à un même utilisateur de gérer plusieurs périmètres.
 
 Pour un `Manager`, le système doit aussi définir son niveau de visibilité :
 
@@ -94,8 +89,8 @@ Pour un `Manager`, le système doit aussi définir son niveau de visibilité :
 
 Un `Admin` a tous les droits sur toute l'application.
 
-Les droits du MVP restent volontairement simples.
-Ils servent à contrôler les périmètres de lecture, de gestion et de publication sans introduire de workflow d'approbation.
+Les rôles applicatifs du MVP restent volontairement simples.
+Ils servent à contrôler la lecture, la gestion et la publication sans introduire de workflow d'approbation.
 
 ## Projets
 
@@ -123,6 +118,46 @@ En interface, un projet doit aussi pouvoir jouer le rôle de conteneur visuel :
 - afficher les projets rattachés
 - permettre une lecture agrégée à l'échelle d'un département ou d'un service
 - faciliter la navigation entre projets et activités au même endroit
+
+Les vues `Projet`, `Service`, `Département` et `Société` partagent donc la même logique fonctionnelle :
+
+- `Projet` affiche un projet précis
+- `Service` affiche tous les projets du service
+- `Département` affiche tous les projets du département et des services rattachés
+- `Société` affiche tous les projets et programmes de la société
+
+Elles doivent toutes présenter un tableur mensuel cohérent avec les anciens fichiers Excel : lignes de capacité et de charge en haut, projets et activités en dessous, années séparées visuellement, mois en colonnes et écarts charge/capacité immédiatement lisibles.
+
+L'esprit attendu mélange deux références :
+
+- Microsoft Project pour la structuration des projets en lots, activités et sous-activités
+- les tableurs de charge existants pour la saisie mensuelle, les totaux et la lecture charge/capacité
+
+Le système ne doit pas chercher à reproduire un Gantt complet.
+La vue principale reste une grille mensuelle.
+Les dates servent à cadrer la période de saisie et à griser les mois hors période, mais la charge est saisie mois par mois.
+
+La partie gauche du tableur doit rester figée pendant le défilement horizontal.
+Elle contient au minimum :
+
+- le nom du projet, du lot ou de l'activité, avec indentation hiérarchique
+- le rôle affecté à l'activité quand la ligne est chargeable
+- la date de début
+- la date de fin
+- la charge totale de la ligne
+
+La partie droite contient les années et les mois.
+Chaque mois est une cellule de saisie ou de lecture.
+Les années sont séparées visuellement pour retrouver la lecture des fichiers Excel actuels.
+
+Les lignes de synthèse en haut de grille affichent au minimum :
+
+- charge totale
+- charge restante
+- charge possible
+
+Ces lignes sont calculées à partir des charges des activités et de la capacité disponible.
+Elles doivent rester visibles ou facilement accessibles pendant la navigation dans le planning.
 
 Il faut donc distinguer :
 
@@ -314,60 +349,95 @@ Une activité parente ne peut pas porter de charge directement.
 
 L’affectation fonctionne en charge et non en affectation nominative :
 
-- on ne choisit pas un salarié précis
-- on choisit une charge par rôle
-- cette charge est exprimée mois par mois
+- on ne choisit pas une ressource précise
+- on choisit un seul rôle responsable pour l'activité
+- les charges mensuelles de l'activité concernent toujours ce rôle
+- cette charge est exprimée mois par mois dans la grille projet
 - les valeurs décimales sont autorisées
 - une charge ne peut être saisie que sur un mois compris entre la date de début et la date de fin de l'activité
 - si les dates d'une activité sont modifiées et rendent des charges existantes hors période, ces charges sont conservées et affichées en erreur
 
 Le rôle affecté doit être disponible dans l’équipe, le service ou le département lié au projet.
 
+Cette limitation mono-rôle est volontaire.
+Si un même sujet nécessite plusieurs rôles, il doit être découpé en plusieurs activités ou sous-activités, chacune avec son propre rôle.
+
 Si une activité porte déjà des charges, elle ne peut pas recevoir de sous-activité sans déplacer ou supprimer ses charges.
 Cette règle évite de compter deux fois une charge entre une activité parente et ses enfants.
 
 ## Capacité et occupation
 
-La capacité d'une équipe se calcule comme la somme des occupations des salariés présents dans l'équipe, mois par mois.
+La capacité d'une équipe se calcule comme la somme des occupations des ressources présentes dans l'équipe, mois par mois.
 Elle doit aussi pouvoir être calculée par rôle.
 
 Exemples :
 
-- un salarié à 100 % apporte `1,0`
-- un salarié à 80 % apporte `0,8`
-- un salarié peut avoir plusieurs rôles
-- un salarié peut être à temps partiel
+- une ressource à 100 % apporte `1,0`
+- une ressource à 80 % apporte `0,8`
+- une ressource peut avoir plusieurs rôles
+- une ressource peut être à temps partiel
 
 Pour comparer charge et capacité, le système utilise la capacité disponible sur le rôle demandé.
-Quand un salarié possède plusieurs rôles, son occupation doit être répartie entre ces rôles.
+Quand une ressource possède plusieurs rôles, son occupation doit être répartie entre ces rôles.
 Cette répartition peut varier dans le temps, mois par mois.
 Elle peut aussi être différente selon l'équipe d'affectation.
 
 Exemples :
 
-- un salarié à 100 % réparti à 70 % développeur et 30 % manager apporte `0,7` développeur et `0,3` manager
-- un salarié à 80 % réparti à 50 % développeur et 50 % manager apporte `0,4` développeur et `0,4` manager
+- une ressource à 100 % répartie à 70 % développeur et 30 % manager apporte `0,7` développeur et `0,3` manager
+- une ressource à 80 % répartie à 50 % développeur et 50 % manager apporte `0,4` développeur et `0,4` manager
 - la somme des répartitions de rôles d'une affectation d'équipe doit normalement représenter 100 % de l'occupation de cette affectation
 - si cette somme est différente de 100 %, le système ne bloque pas l'enregistrement mais affiche une erreur
-- un salarié peut être réparti à 70 % développeur et 30 % manager en 2026, puis à 40 % développeur et 60 % manager en 2027
-- un salarié affecté à 60 % dans une équipe A peut y être 100 % développeur, et affecté à 40 % dans une équipe B peut y être 100 % manager
+- une ressource peut être répartie à 70 % développeur et 30 % manager en 2026, puis à 40 % développeur et 60 % manager en 2027
+- une ressource affectée à 60 % dans une équipe A peut y être 100 % développeur, et affectée à 40 % dans une équipe B peut y être 100 % manager
 
 Exemple :
 
 - si une activité consomme `2,5` développeurs sur un mois
-- le système compare cette charge à la capacité disponible des salariés portant le rôle développeur
+- le système compare cette charge à la capacité disponible des ressources portant le rôle développeur
 - l'indicateur de charge est donc calculé par rôle, puis agrégé aux niveaux équipe, service et département
 
 Le système doit :
 
-- afficher qu'un salarié est à temps partiel si son occupation totale est inférieure à 100 %
+- afficher qu'une ressource est à temps partiel si son occupation totale est inférieure à 100 %
 - considérer une occupation totale inférieure à 100 % comme valide
-- afficher une erreur si la somme des occupations d'un salarié dépasse 100 %
+- afficher une erreur si la somme des occupations d'une ressource dépasse 100 %
 - afficher une erreur si la répartition des rôles d'une affectation d'équipe est différente de 100 %
 
 La charge et la capacité restent des valeurs mensuelles uniquement.
 
 ## Vues attendues
+
+Toutes les vues principales doivent s'inscrire dans un shell inspiré de Microsoft Office Web :
+
+- barre haute avec le nom de l'application, une icône et l'utilisateur connecté
+- bandeau d'onglets avec actions contextuelles
+- zone principale sous forme de tableur métier quand la saisie mensuelle ou l'analyse consolidée le justifie
+
+Les boutons d'action métier doivent rester dans le bandeau d'actions.
+La zone tableur sert à sélectionner, consulter et éditer les cellules métier, mais elle ne doit pas contenir de boutons d'action.
+Quand une action demande de remplir un formulaire, elle ouvre une boîte de dialogue modale depuis la vue courante.
+Le bandeau d'actions distingue les commandes du workflow standard, affichées comme de grands boutons verticaux avec texte sous l'icône, et les commandes secondaires, affichées comme de petits boutons horizontaux avec icône à gauche.
+Les icônes du bandeau doivent rester homogènes, formelles et proches d'un vocabulaire Office ; lorsqu'une action est désactivée, son texte et son icône sont grisés ensemble.
+
+Les cellules éditables doivent s'enregistrer automatiquement après modification.
+Une cellule en erreur doit apparaître sur fond rouge pâle.
+
+### Vue ressources
+
+- vue dédiée aux responsables de département
+- tableur des ressources, équipes, rôles et mois
+- colonnes fixes : nom de la ressource, équipe, rôle
+- colonnes mensuelles au format court, par exemple `1-26`, `2-26`, `3-26`
+- groupe de lignes par ressource
+- nom de la ressource visuellement fusionné sur les lignes de la même ressource
+- ajout d'une équipe ou d'un rôle via le bandeau d'actions sur la ligne sélectionnée
+- suppression d'une ligne de rôle possible
+- sortie automatique d'une équipe si la ressource n'y porte plus aucun rôle
+- totaux par rôle, par équipe et par couple équipe / rôle
+- bouton d'ajout de ressource dans le bandeau d'actions
+- bouton de suppression de la ressource sélectionnée avec confirmation nominative
+- gestion des rôles et des équipes via interfaces modales
 
 ### Vue projet
 
@@ -404,6 +474,15 @@ La charge et la capacité restent des valeurs mensuelles uniquement.
 - vue de tous les projets
 - détail des affectations dans les équipes
 - pas de zoom sur le détail des activités
+
+### Vue administration
+
+- création et modification des départements
+- création et modification des services
+- création et modification des utilisateurs
+- affectation des rôles applicatifs `Admin`, `Manager` et `Viewer Only`
+- attribution d'un périmètre par département, service ou société
+- rattachement éventuel à des utilisateurs selon les règles de visibilité retenues
 
 ## Indicateurs charge / capacité
 
@@ -506,7 +585,7 @@ Si un jalon de projet est positionné après le jalon de programme associé, il 
 
 - Quelle est la différence exacte entre équipe, service et département dans l’héritage des responsabilités ?
 - Un projet est-il toujours rattaché à un seul périmètre principal, avec des liens vers d'autres projets ?
-- Le pourcentage d’occupation du salarié peut-il varier dans le temps ?
+- Le pourcentage d’occupation de la ressource peut-il varier dans le temps ?
 - Les rôles sont-ils uniquement définis au niveau département, ou hérités vers les services et équipes ?
 - Un projet peut-il contenir des projets liés et des activités en même temps sans ambiguïté ?
 - Faut-il gérer les capacités et les charges uniquement au mois, sans granularité plus fine ?
@@ -515,6 +594,6 @@ Si un jalon de projet est positionné après le jalon de programme associé, il 
 ## Risques de conception
 
 - Le modèle peut devenir trop complexe si on mélange arborescence de projets et arborescence d'activités sans règles strictes.
-- Il faut éviter de confondre capacité réelle d’une équipe et charge théorique issue des salariés.
+- Il faut éviter de confondre capacité réelle d’une équipe et charge théorique issue des ressources.
 - La notion de projet "au niveau société" doit être formalisée pour ne pas créer un cas particulier difficile à maintenir.
 - Les vues de synthèse doivent être conçues à partir du même modèle de données, sinon le système deviendra incohérent.

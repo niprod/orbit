@@ -47,7 +47,7 @@ Sa modification et le redémarrage Apache nécessitent donc un accès `sudo`.
 - séparer clairement présentation, métier et accès données
 - éviter les règles métier dispersées dans l'interface
 - garder les calculs de charge côté serveur
-- limiter le JavaScript à l'interaction, l'affichage dynamique et la navigation
+- limiter le JavaScript à l'interaction, l'affichage dynamique, la navigation et l'édition de grille
 - concevoir les vues comme des projections du même modèle métier
 
 ## Concept fonctionnel à respecter
@@ -119,9 +119,55 @@ Ces deux axes doivent rester distincts.
 
 ### Interface
 
+- l'application doit utiliser un shell visuel inspiré de Microsoft Office Web et du Fluent Design
+- la barre haute doit afficher l'icône, le nom de l'application et l'utilisateur connecté
+- la barre haute doit aussi intégrer, dans un premier temps, un combo-box d'utilisateur et un bouton permettant de changer dynamiquement l'utilisateur courant
+- le bandeau sous la barre haute doit exposer des onglets et des actions contextuelles
+- les boutons d'action métier doivent être dans le bandeau Office-like, pas dans la zone tableur
+- les actions du bandeau doivent pouvoir s'appliquer à la sélection courante du tableur
+- le ruban doit utiliser deux formats de commande : grand bouton vertical pour le workflow standard, petit bouton horizontal pour les actions secondaires
+- les icônes du ruban doivent être des SVG inline réutilisables, cohérents avec un style Office formel, et ne doivent pas être remplacées par de simples lettres
+- les états désactivés doivent griser l'icône et le texte de la commande pour éviter toute ambiguïté visuelle
+- les actions qui nécessitent un formulaire doivent ouvrir une modale depuis la vue tableur
+- la zone principale doit être une grille métier de type tableur quand la vue s'y prête
+- l'édition de cellule doit enregistrer automatiquement les modifications sans bouton de sauvegarde global
+- les vues mensuelles doivent partager le même composant mois/année que la vue `Ressources`
 - un projet doit aussi servir de conteneur visuel
 - une vue doit permettre d'afficher à la fois les projets et leurs activités
 - la vue département doit permettre de voir les projets du département et des services associés
+
+### Tableur métier
+
+Le tableur n'est pas un tableur généraliste.
+Il doit fournir uniquement les comportements nécessaires aux vues métier :
+
+- colonnes fixes pour les identifiants métier importants
+- colonnes mensuelles compactes
+- édition inline des cellules autorisées
+- fusion visuelle de cellules pour les groupes de lignes, notamment le nom du salarié
+- sélection de ligne pour appliquer les actions contextuelles depuis le ruban
+- totaux recalculés après modification
+- états visuels par cellule : normal, en cours d'enregistrement, enregistré, erreur
+- fond rouge pâle pour toute cellule invalide, incohérente ou non enregistrée
+
+L'enregistrement automatique doit suivre le principe suivant :
+
+1. l'utilisateur modifie une cellule
+2. la valeur est validée côté client quand la règle est simple
+3. la modification est envoyée au serveur
+4. le serveur applique les règles métier et renvoie l'état réel de la cellule et des totaux impactés
+5. la grille met à jour les cellules concernées sans recharger toute la page quand c'est possible
+
+Le serveur reste la source de vérité.
+Les calculs de capacité, de charge, de totaux et d'erreurs métier doivent être confirmés côté serveur.
+
+### Changement dynamique d'utilisateur
+
+Le changement dynamique d'utilisateur dans la barre haute est conservé pendant la phase de construction du MVP.
+Il sert à tester rapidement les rôles applicatifs, les périmètres et les vues sans devoir se reconnecter.
+
+Ce mécanisme doit rester identifiable comme un outil temporaire de développement ou de recette.
+Il ne doit pas remplacer durablement le mécanisme normal d'authentification et de session.
 
 ## Entités principales
 
@@ -144,12 +190,14 @@ Ces deux axes doivent rester distincts.
 ### Droits utilisateurs
 
 - le MVP prévoit trois rôles applicatifs : `viewer_only`, `manager`, `admin`
-- un droit utilisateur porte sur un niveau de périmètre : `service`, `department` ou `society`
-- un `viewer_only` peut consulter dans son périmètre
-- un `manager` peut gérer dans son périmètre
+- chaque utilisateur a un seul rôle applicatif édité depuis sa fiche d'administration
+- les responsabilités métier sont définies sur les départements et services via leur responsable
+- un même utilisateur peut donc être responsable de plusieurs départements ou services
+- un `viewer_only` peut consulter selon les règles de visibilité retenues
+- un `manager` peut gérer selon les responsabilités déclarées sur les départements et services
 - un `admin` a tous les droits
 - un `manager` possède aussi une portée de visibilité : `own_and_below`, `include_parent` ou `global`
-- les droits contrôlent la lecture, la gestion et la publication sans workflow d'approbation
+- les rôles applicatifs contrôlent la lecture, la gestion et la publication sans workflow d'approbation
 
 ## Modèle de données cible
 
@@ -158,6 +206,7 @@ Ces deux axes doivent rester distincts.
 - `id`
 - `name`
 - `code`
+- `responsible_user_id`
 - `created_at`
 - `updated_at`
 
@@ -213,10 +262,9 @@ Règles :
 Règles :
 
 - `role` peut valoir `viewer_only`, `manager` ou `admin`
-- `scope_level` peut valoir `service`, `department` ou `society`
-- pour un `admin`, les colonnes de périmètre peuvent rester nulles
-- pour un périmètre `department`, `department_id` est renseigné
-- pour un périmètre `service`, `service_id` est renseigné
+- l'administration métier édite uniquement le rôle applicatif de l'utilisateur
+- les colonnes de périmètre peuvent rester nulles dans ce flux
+- les responsabilités de gestion sont portées par `departments.responsible_user_id` et `services.responsible_user_id`
 - `manager_visibility` s'applique uniquement au rôle `manager`
 
 ### `user_team_assignments`
@@ -383,6 +431,7 @@ Règles :
 - `project_version_id`
 - `project_id`
 - `parent_activity_id` nullable
+- `role_id` nullable
 - `name`
 - `start_date`
 - `end_date`
@@ -400,16 +449,19 @@ Règles :
 - un jalon lié à la fin d'une activité utilise `end_date`
 - une activité n'a pas de statut métier dans le MVP
 - le système ne suit pas l'avancement des activités
+- une activité chargeable possède un seul rôle
+- une activité parente ne porte pas de rôle ni de charge directement
+- une activité parente est toujours une synthèse calculée de ses enfants
 - une activité qui possède des enfants ne peut pas avoir de charges
 - une activité qui possède des charges ne peut pas recevoir d'enfant sans déplacement ou suppression préalable des charges
 
 ### `activity_role_loads`
 
-Charge mensuelle affectée à une activité pour un rôle.
+Charge mensuelle affectée à une activité.
+Le rôle utilisé pour les comparaisons charge/capacité vient de l'activité.
 
 - `id`
 - `activity_id`
-- `role_id`
 - `month_key`
 - `load_value`
 - `created_at`
@@ -420,6 +472,7 @@ Règles :
 - la charge est mensuelle
 - la charge peut être décimale
 - la charge ne cible pas un salarié précis
+- la charge utilise le rôle unique de l'activité
 - la charge ne peut être saisie que sur un mois couvert par `start_date` et `end_date` de l'activité
 - si un changement de dates rend une charge existante hors période, la charge est conservée et signalée en erreur
 
@@ -535,9 +588,10 @@ Le calcul de charge doit être fait côté serveur pour garantir la cohérence e
 - vue département
 - vue société
 
-La comparaison charge/capacité doit se faire sur le même rôle :
+La comparaison charge/capacité doit se faire sur le rôle unique de l'activité :
 
-- charge mensuelle d'une activité pour un rôle
+- charge mensuelle d'une activité
+- rôle porté par l'activité
 - capacité mensuelle disponible sur ce rôle dans l'équipe, le service ou le département concerné
 - capacité de rôle calculée à partir de l'occupation mensuelle de l'affectation équipe et de sa répartition entre rôles
 
@@ -555,6 +609,7 @@ Affiche :
 - le projet courant
 - ses sous-projets ou projets liés dans la hiérarchie
 - ses activités et sous-activités
+- les colonnes figées d'arbre, rôle, dates et charge totale
 - les charges par mois
 - les jalons
 
@@ -584,6 +639,20 @@ Affiche :
 - les charges consolidées
 - les jalons
 
+### Vue salariés
+
+Affiche :
+
+- les salariés du périmètre de l'utilisateur
+- les équipes de chaque salarié
+- les rôles portés par salarié et par équipe
+- les valeurs mensuelles d'occupation ou de répartition
+- les lignes d'ajout d'équipe et de rôle
+- les totaux par équipe, rôle et couple équipe / rôle
+
+La suppression d'une ligne de rôle supprime le rôle concerné pour l'affectation d'équipe.
+Si l'affectation ne contient plus aucun rôle, le salarié sort de l'équipe.
+
 ## Structure applicative proposée
 
 La structure doit suivre les conventions CakePHP 5 :
@@ -598,6 +667,32 @@ La structure doit suivre les conventions CakePHP 5 :
 - `plugins/` : extensions éventuelles
 - `tests/` : tests automatisés
 - `docs/` : documentation projet
+- `sql/` : fichiers SQL incrémentaux exécutés par l'outil de mise à jour
+
+## Mise à jour de production
+
+Le site fournit un outil web léger pour installer ou mettre à jour la base après un déploiement :
+
+```text
+/update.php
+```
+
+Principes :
+
+- l'outil lit les informations de connexion depuis la datasource CakePHP `default`
+- les scripts SQL incrémentaux sont stockés dans `sql/`
+- les scripts sont nommés `1.sql`, `2.sql`, `3.sql`, etc.
+- `sql/current.ini` contient la version appliquée sur l'environnement courant
+- `sql/current.ini` n'est pas versionné
+- si aucune version courante n'est détectée et que la base n'est pas vide, l'outil demande une confirmation avant d'agir
+- au premier lancement autorisé, l'outil vérifie que le projet CakePHP est correctement configuré
+- après chaque fichier SQL appliqué, l'outil met à jour `sql/current.ini`
+
+Règle de développement stricte :
+
+- toute modification de structure ou de données SQL nécessaire à l'application doit créer un nouveau fichier incrémental dans `sql/`
+- un fichier SQL déjà créé ne doit jamais être modifié après application
+- cette règle est aussi documentée dans `AGENTS.md` pour les interventions IA
 
 ## Décisions techniques recommandées
 
@@ -609,7 +704,9 @@ La structure doit suivre les conventions CakePHP 5 :
 - prévoir des migrations CakePHP dès le départ
 - prévoir des seeds de base pour les départements, services, équipes et rôles de départ
 - garder les contrôleurs simples et orientés usage métier
-- garder le JavaScript limité aux grilles mensuelles, arbres repliables, éditions inline et alertes visuelles
+- garder le JavaScript limité aux grilles mensuelles, arbres repliables, éditions inline, autosave et alertes visuelles
+- exposer des endpoints ciblés pour l'enregistrement automatique des cellules de grille
+- faire renvoyer par ces endpoints les erreurs et totaux recalculés nécessaires à l'interface
 
 ## Points de vigilance
 
@@ -618,6 +715,8 @@ La structure doit suivre les conventions CakePHP 5 :
 - ne pas stocker les charges mensuelles sous forme de texte
 - ne pas coder les surcharges comme des blocages fonctionnels
 - ne pas rendre le parent d'un projet historisé si ce n'est pas nécessaire au métier
+- ne pas remplacer les validations serveur par des validations uniquement côté client
+- ne pas introduire un moteur de tableur générique si une grille métier ciblée suffit
 
 ## Prochaines étapes
 

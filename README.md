@@ -25,6 +25,17 @@ http://127.0.0.1:8765/
 Le vhost prévu est `http://orbit.local`.
 Il doit pointer vers `webroot/` et utiliser PHP-FPM 8.3.
 
+## Mise à jour base de données
+
+Après un `git pull`, ouvrir :
+
+```text
+http://orbit.local/update.php
+```
+
+L'outil applique les fichiers SQL incrémentaux du dossier `sql/` et maintient
+la version locale dans `sql/current.ini`.
+
 ## Documentation
 
 La documentation projet est dans `docs/`.
