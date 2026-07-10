@@ -5,7 +5,8 @@
 /sql/current.ini
 /logs/*
 /tmp/*
-/vendor/*
+# Dependencies are versioned so the production host can deploy from Git alone.
+# Do not add locally generated runtime files under vendor/.
 
 # OS generated files #
 ######################

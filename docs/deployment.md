@@ -1,6 +1,6 @@
 # Déploiement production
 
-L'application gère les deux environnements à partir de variables d'environnement :
+L'application gère les deux environnements :
 
 - développement local : `config/app_local.php` (déjà ignoré par Git) ou
   `config/.env`, créé à partir de `config/.env.example` ; ce dernier est chargé
@@ -8,6 +8,12 @@ L'application gère les deux environnements à partir de variables d'environneme
 - production : variables configurées dans l'environnement PHP-FPM / le panneau
   d'hébergement, selon `config/.env.production.example`. Ne pas déposer de
   fichier `.env` ni de secret dans le répertoire public.
+
+Pour l'hébergement Git-only de `orbit.0xcafe.fr`, `config/app_production.php`
+est chargé automatiquement pour ce nom de domaine et les dépendances Composer
+sont également versionnées. Le dépôt doit impérativement rester privé : cette
+configuration contient les identifiants de la base. Si l'accès au dépôt change,
+faire tourner immédiatement le mot de passe MySQL et la clé `Security.salt`.
 
 ## Production orbit.0xcafe.fr
 
