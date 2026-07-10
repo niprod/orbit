@@ -97,6 +97,18 @@ if (file_exists(CONFIG . 'app_local.php')) {
 }
 
 /*
+ * The production host is deployed directly from Git and has no separate
+ * server-side configuration channel. Load its dedicated configuration only
+ * for the public production hostname; development keeps using app_local.php.
+ */
+$requestHost = strtolower((string)env('HTTP_HOST', ''));
+$requestHost = preg_replace('/:\\d+$/', '', $requestHost) ?? '';
+if ($requestHost === 'orbit.0xcafe.fr' && file_exists(CONFIG . 'app_production.php')) {
+    Configure::load('app_production', 'default');
+}
+unset($requestHost);
+
+/*
  * When debug = true the metadata cache should only last for a short time.
  */
 if (Configure::read('debug')) {
