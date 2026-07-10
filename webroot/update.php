@@ -28,7 +28,9 @@ function projectChecks(string $root, PDO $pdo): array
     $checks = [];
     $checks[] = ['CakePHP vendor autoload', is_file($root . '/vendor/autoload.php')];
     $checks[] = ['CakePHP app config', is_file($root . '/config/app.php')];
-    $checks[] = ['CakePHP local config', is_file($root . '/config/app_local.php')];
+    $hasEnvironmentConfig = is_file($root . '/config/app_local.php')
+        || is_file($root . '/config/app_production.php');
+    $checks[] = ['CakePHP environment config', $hasEnvironmentConfig];
     $checks[] = ['tmp directory writable', is_writable($root . '/tmp')];
     $checks[] = ['logs directory writable', is_writable($root . '/logs')];
 
