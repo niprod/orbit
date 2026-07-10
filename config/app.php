@@ -288,6 +288,13 @@ return [
         'default' => [
             'className' => Connection::class,
             'driver' => Mysql::class,
+            // Environment variables keep deployment credentials out of version control.
+            'host' => env('DATABASE_HOST', 'localhost'),
+            'port' => env('DATABASE_PORT', null),
+            'username' => env('DATABASE_USERNAME', null),
+            'password' => env('DATABASE_PASSWORD', null),
+            'database' => env('DATABASE_NAME', null),
+            'url' => env('DATABASE_URL', null),
             'persistent' => false,
             'timezone' => 'UTC',
 
@@ -331,6 +338,12 @@ return [
         'test' => [
             'className' => Connection::class,
             'driver' => Mysql::class,
+            'host' => env('DATABASE_TEST_HOST', 'localhost'),
+            'port' => env('DATABASE_TEST_PORT', null),
+            'username' => env('DATABASE_TEST_USERNAME', null),
+            'password' => env('DATABASE_TEST_PASSWORD', null),
+            'database' => env('DATABASE_TEST_NAME', null),
+            'url' => env('DATABASE_TEST_URL', null),
             'persistent' => false,
             'timezone' => 'UTC',
             'encoding' => 'utf8mb4',
