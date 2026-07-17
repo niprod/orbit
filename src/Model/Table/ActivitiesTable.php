@@ -166,14 +166,12 @@ class ActivitiesTable extends Table
                 return true;
             }
 
-            $parent = $this->ParentActivities->get((int)$entity->parent_activity_id, contain: ['ActivityRoleLoads']);
+            $parent = $this->ParentActivities->get((int)$entity->parent_activity_id);
 
-            return (int)$parent->project_version_id === (int)$entity->project_version_id
-                && empty($parent->role_id)
-                && ($parent->activity_role_loads ?? []) === [];
+            return (int)$parent->project_version_id === (int)$entity->project_version_id;
         }, 'sameVersionParent', [
             'errorField' => 'parent_activity_id',
-            'message' => __('The parent activity must belong to the same version and must not carry a role or loads.'),
+            'message' => __('The parent activity must belong to the same version.'),
         ]);
         $rules->add(function ($entity) {
             if (empty($entity->id) || empty($entity->role_id)) {

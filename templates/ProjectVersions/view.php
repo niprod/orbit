@@ -390,7 +390,8 @@ $projectStatusOptions = [
                         break;
                     }
                 }
-                $canReceiveChild = !$hasDirectLoads && $roleId === null;
+                $hasDirectAssignments = $hasDirectLoads || $roleId !== null;
+                $canReceiveChild = true;
                 $rowClasses = ['orbit-project-activity-row'];
                 if (!$isLeaf) {
                     $rowClasses[] = 'orbit-project-parent-row';
@@ -404,6 +405,7 @@ $projectStatusOptions = [
                     data-activity-level="<?= h((string)$level) ?>"
                     data-activity-is-leaf="<?= $isLeaf ? '1' : '0' ?>"
                     data-can-receive-child="<?= $canReceiveChild ? '1' : '0' ?>"
+                    data-has-direct-assignments="<?= $hasDirectAssignments ? '1' : '0' ?>"
                     data-can-delete="<?= $isLeaf ? '1' : '0' ?>"
                     data-delete-url="<?= h($this->Url->build(['controller' => 'Activities', 'action' => 'delete', $rowActivity->id])) ?>"
                 >
@@ -581,6 +583,13 @@ $projectStatusOptions = [
         if (!selectedActivity || !selectedActivity.canReceiveChild) {
             return;
         }
+        const confirmationMessage = [
+            `Créer une sous-activité pour ${selectedActivity.activityName}`,
+            ' supprimera son rôle et ses charges manuelles. Continuer ?',
+        ].join('');
+        if (selectedActivity.hasDirectAssignments && !window.confirm(confirmationMessage)) {
+            return;
+        }
         setActivityParent(selectedActivity.activityId, `Sous-activité de ${selectedActivity.activityName}`);
         openModal('orbit-project-activity-modal');
     });
@@ -604,6 +613,7 @@ $projectStatusOptions = [
             activityId: row.dataset.activityId || '',
             activityName: row.dataset.activityName || '',
             canReceiveChild: row.dataset.canReceiveChild === '1',
+            hasDirectAssignments: row.dataset.hasDirectAssignments === '1',
             canDelete: row.dataset.canDelete === '1',
             deleteUrl: row.dataset.deleteUrl || '',
         };
