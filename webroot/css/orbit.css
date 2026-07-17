@@ -1817,6 +1817,15 @@ textarea {
     min-width: 1320px;
 }
 
+/*
+ * Give the scrolling cells their own stacking level.  Without this, a cell's
+ * content can be painted above a sticky column while the table is scrolling.
+ */
+.orbit-project-grid td {
+    position: relative;
+    z-index: 1;
+}
+
 .orbit-project-task-col {
     width: 300px;
     min-width: 300px;
@@ -1849,10 +1858,16 @@ textarea {
     left: 420px;
 }
 
+.orbit-project-grid .orbit-sticky-col,
+.orbit-project-grid .orbit-sticky-col-2,
+.orbit-project-grid .orbit-sticky-col-3 {
+    z-index: 3;
+}
+
 .orbit-project-sticky-4,
 .orbit-project-sticky-5 {
     position: sticky;
-    z-index: 2;
+    z-index: 3;
     background: #ffffff;
     box-shadow: 1px 0 0 var(--orbit-border);
 }
@@ -1892,7 +1907,7 @@ textarea {
 }
 
 .orbit-project-summary-row .orbit-sticky-col {
-    z-index: 2;
+    z-index: 3;
     background: inherit;
     text-align: left;
 }
