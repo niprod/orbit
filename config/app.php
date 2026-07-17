@@ -431,6 +431,15 @@ return [
      */
     'Session' => [
         'defaults' => 'php',
+        'timeout' => (int)env('SESSION_IDLE_TIMEOUT_MINUTES', 10080),
+        'ini' => [
+            'session.cookie_lifetime' => (int)env('SESSION_COOKIE_LIFETIME', 2592000),
+            'session.gc_maxlifetime' => (int)env('SESSION_GC_MAXLIFETIME', 2678400),
+            'session.cookie_httponly' => true,
+            'session.cookie_samesite' => 'Lax',
+            'session.cookie_secure' => filter_var(env('SESSION_COOKIE_SECURE', false), FILTER_VALIDATE_BOOLEAN),
+            'session.use_strict_mode' => true,
+        ],
     ],
 
     /**

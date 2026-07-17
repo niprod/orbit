@@ -28,6 +28,19 @@ class PagesControllerTest extends TestCase
 {
     use IntegrationTestTrait;
 
+    protected array $fixtures = [
+        'app.Users',
+        'app.UserPermissions',
+        'app.Departments',
+        'app.Services',
+    ];
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->session(['Orbit.authenticatedUserId' => 1]);
+    }
+
     /**
      * testDisplay method
      *
@@ -91,6 +104,7 @@ class PagesControllerTest extends TestCase
      */
     public function testCsrfAppliedError()
     {
+        $this->session([]);
         $this->post('/pages/home', ['hello' => 'world']);
 
         $this->assertResponseCode(403);
