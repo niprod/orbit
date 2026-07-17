@@ -41,6 +41,7 @@ $currentUserName = !empty($orbitCurrentUser)
     ? trim($orbitCurrentUser->first_name . ' ' . $orbitCurrentUser->last_name)
     : __('No user selected');
 $currentRole = $orbitCurrentPermission !== null ? $orbitCurrentPermission->role : __('Development mode');
+$orbitCssVersion = (string)filemtime(WWW_ROOT . 'css' . DS . 'orbit.css');
 // phpcs:disable Generic.Files.LineLength.TooLong
 $ribbonIcons = [
     'activity' => '<svg viewBox="0 0 32 32" focusable="false"><path class="orbit-icon-paper" d="M7 5h14l4 4v18H7z"/><path class="orbit-icon-line" d="M21 5v5h5M11 14h9M11 19h7"/><path class="orbit-icon-accent" d="M21 21h5M23.5 18.5v5"/></svg>',
@@ -87,7 +88,8 @@ $ribbonCommandContent = static function (string $icon, string $label) use ($ribb
     <?= $this->Html->meta('icon') ?>
     <meta name="csrfToken" content="<?= h((string)$this->request->getAttribute('csrfToken')) ?>">
 
-    <?= $this->Html->css(['normalize.min', 'orbit']) ?>
+    <?= $this->Html->css('normalize.min') ?>
+    <?= $this->Html->css('/css/orbit.css?v=' . $orbitCssVersion) ?>
 
     <?= $this->fetch('meta') ?>
     <?= $this->fetch('css') ?>
