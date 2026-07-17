@@ -9,6 +9,9 @@ use function Cake\Core\env;
  * into source code version control.
  */
 return [
+    'App' => [
+        'fullBaseUrl' => env('APP_FULL_BASE_URL', 'https://orbit.local'),
+    ],
     /*
      * Debug Level:
      *

@@ -107,6 +107,16 @@ class UsersController extends AppController
             return $response;
         }
         $user = $this->Users->get($id);
+        $permission = $this->fetchTable('UserPermissions')->find()
+            ->where(['user_id' => $user->id])
+            ->first();
+        if ($permission?->role === 'admin' && $this->fetchTable('UserPermissions')->find()
+            ->where(['role' => 'admin'])->count() <= 1
+        ) {
+            $this->Flash->error(__('Le dernier administrateur ne peut pas être supprimé.'));
+
+            return $this->redirect(['action' => 'index']);
+        }
         if ($this->Users->delete($user)) {
             $this->Flash->success(__('The user has been deleted.'));
         } else {

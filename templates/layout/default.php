@@ -34,13 +34,16 @@ switch ($controller) {
     case 'Roles':
         $activeTab = 'administration';
         break;
+    case 'MyAccount':
+        $activeTab = 'my-account';
+        break;
     default:
         $activeTab = 'projects';
 }
 $currentUserName = !empty($orbitCurrentUser)
     ? trim($orbitCurrentUser->first_name . ' ' . $orbitCurrentUser->last_name)
     : __('No user selected');
-$currentRole = $orbitCurrentPermission !== null ? $orbitCurrentPermission->role : __('Development mode');
+$currentRole = $orbitCurrentPermission !== null ? $orbitCurrentPermission->role : '';
 $orbitCssVersion = (string)filemtime(WWW_ROOT . 'css' . DS . 'orbit.css');
 // phpcs:disable Generic.Files.LineLength.TooLong
 $ribbonIcons = [
@@ -97,9 +100,9 @@ $ribbonCommandContent = static function (string $icon, string $label) use ($ribb
 </head>
 <body>
     <div class="orbit-app">
-        <header class="orbit-topbar">
+        <header class="orbit-topbar<?= !empty($orbitAuthenticatedAdmin) ? ' orbit-topbar-admin' : '' ?>">
             <?= $this->Html->link(
-                '<span class="orbit-brand-mark">O</span><span>Orbit</span>',
+                '<span class="orbit-brand-mark">O</span><span>Orbit</span>' . (!empty($orbitAuthenticatedAdmin) ? '<span class="orbit-admin-mode">Mode Administrateur</span>' : ''),
                 ['controller' => 'Projects', 'action' => 'index'],
                 ['class' => 'orbit-brand', 'escape' => false],
             ) ?>
@@ -108,14 +111,8 @@ $ribbonCommandContent = static function (string $icon, string $label) use ($ribb
                     <strong><?= h($currentUserName) ?></strong>
                     <span><?= h((string)$currentRole) ?></span>
                 </div>
-                <?php if (!empty($orbitCurrentUser)) : ?>
-                    <?= $this->Form->postLink(__('Clear'), ['controller' => 'Session', 'action' => 'clearUser'], ['class' => 'orbit-clear-user']) ?>
-                <?php endif; ?>
-                <?= $this->Form->create(null, ['url' => ['controller' => 'Session', 'action' => 'switchUser'], 'class' => 'orbit-user-switch']) ?>
-                <?= $this->Form->hidden('return_url', ['value' => $this->request->getRequestTarget()]) ?>
-                <?= $this->Form->select('user_id', $orbitUsers ?? [], ['empty' => __('Select user'), 'value' => $orbitCurrentUser !== null ? $orbitCurrentUser->id : null, 'aria-label' => __('Current user')]) ?>
-                <?= $this->Form->button(__('Use')) ?>
-                <?= $this->Form->end() ?>
+                <?= $this->Form->postLink(__('Déconnexion'), ['controller' => 'Session', 'action' => 'clearUser'], ['class' => 'orbit-clear-user']) ?>
+                <?php if (!empty($orbitAuthenticatedAdmin)) : ?><?= $this->Form->create(null, ['url' => ['controller' => 'Session', 'action' => 'switchUser'], 'class' => 'orbit-user-switch']) ?><?= $this->Form->hidden('return_url', ['value' => $this->request->getRequestTarget()]) ?><?= $this->Form->select('user_id', $orbitUsers ?? [], ['empty' => __('Reprendre mon identité'), 'aria-label' => __('Impersonation')]) ?><?= $this->Form->button(__('Imiter')) ?><?= $this->Form->end() ?><?php endif; ?>
             </div>
         </header>
 
@@ -127,6 +124,7 @@ $ribbonCommandContent = static function (string $icon, string $label) use ($ribb
                 <?= $this->Html->link(__('Département'), ['controller' => 'Capacity', 'action' => 'index'], ['class' => 'orbit-tab' . ($activeTab === 'department' ? ' is-active' : '')]) ?>
                 <?= $this->Html->link(__('Société'), ['controller' => 'Projects', 'action' => 'index', '?' => ['scope' => 'society']], ['class' => 'orbit-tab' . ($activeTab === 'society' ? ' is-active' : '')]) ?>
                 <?= $this->Html->link(__('Administration'), ['controller' => 'UserPermissions', 'action' => 'index'], ['class' => 'orbit-tab' . ($activeTab === 'administration' ? ' is-active' : '')]) ?>
+                <?= $this->Html->link(__('Mon compte'), ['controller' => 'MyAccount', 'action' => 'index'], ['class' => 'orbit-tab' . ($activeTab === 'my-account' ? ' is-active' : '')]) ?>
             </div>
             <div class="orbit-ribbon-commands">
                 <?php if ($activeTab === 'employees') : ?>

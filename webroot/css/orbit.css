@@ -16,6 +16,31 @@
     --orbit-shadow: 0 1px 2px rgba(16, 24, 40, 0.08);
 }
 
+/* Keep the unauthenticated experience blue; burgundy is admin-only. */
+.orbit-login-brand { background: linear-gradient(135deg, #12345d, #1f6fb2); }
+.orbit-login-brand p { color: #d9edff; }
+.orbit-login-kicker { color: #1f6fb2 !important; }
+.orbit-login-primary { background: #1769aa; }
+.orbit-login-secondary { border-color: #b9cde2; color: #225c91; }
+.orbit-login-link { color: #1769aa; }
+
+.orbit-account-grid { display: grid; grid-template-columns: minmax(280px, .8fr) minmax(360px, 1.2fr); gap: 24px; padding: 0 24px 32px; }.orbit-panel { background: #fff; border: 1px solid #d8e0e8; border-radius: 10px; padding: 24px; box-shadow: 0 2px 8px #24364b12; }.orbit-panel h2 { margin-top: 0; }.orbit-panel > input { width: 100%; box-sizing: border-box; margin: 8px 0 18px; }.orbit-passkey-list { display: grid; gap: 12px; }.orbit-passkey-item { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 16px; border: 1px solid #d8e0e8; border-radius: 8px; }.orbit-passkey-item div { display: grid; gap: 3px; }.orbit-passkey-item span { color: #667788; font-size: 13px; }.orbit-webauthn-message { margin-top: 14px; color: #1769aa; font-weight: 700; }.orbit-webauthn-message.is-error { color: #a72432; }
+
+@media (max-width: 800px) { .orbit-account-grid { grid-template-columns: 1fr; padding: 0 12px 24px; }.orbit-passkey-item { align-items: flex-start; flex-direction: column; } }
+
+.orbit-code-inputs { display: grid; grid-template-columns: repeat(6, 1fr); gap: 9px; border: 0; padding: 0; margin: 0 0 24px; }.orbit-code-inputs legend { grid-column: 1 / -1; font-weight: 700; color: #1d3557; margin-bottom: 9px; }.orbit-code-digit { min-width: 0; aspect-ratio: 1; text-align: center; font-size: 28px; font-weight: 700; padding: 0 !important; margin: 0 !important; }.orbit-code-digit:focus { outline: 3px solid #8db8ec; outline-offset: 1px; }
+
+.orbit-login-change-email { text-align: center; margin-top: 26px; }
+.orbit-login-link { border: 0; background: transparent; color: #7b1732; font-weight: 700; cursor: pointer; padding: 4px; }
+
+/* L’authentification utilise la palette produit ; le bordeaux reste au mode administrateur. */
+.orbit-login-brand { background: linear-gradient(135deg, #12345d, #1f6fb2); }
+.orbit-login-brand p { color: #d9edff; }
+.orbit-login-kicker { color: #1f6fb2 !important; }
+.orbit-login-primary { background: #1769aa; }
+.orbit-login-secondary { border-color: #b9cde2; color: #225c91; }
+.orbit-login-link { color: #1769aa; }
+
 * {
     box-sizing: border-box;
 }
@@ -109,6 +134,17 @@ textarea {
     background: var(--orbit-accent);
     color: #ffffff;
 }
+
+.orbit-topbar-admin { background: #6d1027; }
+.orbit-admin-mode { margin-left: .8rem; color: #fff; font-weight: 700; font-size: .8em; }
+
+.orbit-login-body { margin: 0; min-height: 100vh; background: #f7f4f2; font-family: Arial, sans-serif; }
+.orbit-login { min-height: 100vh; display: grid; grid-template-columns: 1fr 1fr; }
+.orbit-login-brand { background: linear-gradient(135deg, #581022, #8e2341); color: #fff; display: flex; align-items: center; padding: 12%; }
+.orbit-login-mark { display: inline-grid; place-items: center; width: 52px; height: 52px; border: 1px solid #fff8; border-radius: 14px; font-size: 30px; font-weight: 700; }
+.orbit-login-brand h1 { margin: 24px 0 8px; font-size: clamp(48px, 8vw, 88px); letter-spacing: -.06em; }.orbit-login-brand p { margin: 0; font-size: 20px; color: #f7dce3; }
+.orbit-login-panel { display: flex; align-items: center; justify-content: center; padding: 36px; }.orbit-login-card { width: min(100%, 430px); }.orbit-login-card h2 { font-size: 34px; margin: 8px 0 12px; color: #241d20; }.orbit-login-card p { color: #6a6064; line-height: 1.5; }.orbit-login-kicker { text-transform: uppercase; letter-spacing: .13em; font-size: 12px; font-weight: 700; color: #8e2341 !important; }.orbit-login-card label { font-weight: 700; color: #33282c; }.orbit-login-card input { width: 100%; box-sizing: border-box; border: 1px solid #d7cdd0; border-radius: 8px; padding: 13px; margin: 7px 0 20px; }.orbit-login-primary,.orbit-login-secondary { width: 100%; padding: 14px; border-radius: 8px; font-weight: 700; cursor: pointer; }.orbit-login-primary { border: 0; background: #7b1732; color: white; }.orbit-login-secondary { margin-top: 12px; border: 1px solid #cbbec2; background: white; color: #5c2735; }.orbit-login-secondary:disabled { opacity: .6; cursor: not-allowed; }.orbit-login-email { font-weight: 700; color: #33282c !important; }.orbit-login-help { text-align: center; font-size: 13px; margin-top: 18px; }
+@media (max-width: 720px) { .orbit-login { grid-template-columns: 1fr; }.orbit-login-brand { min-height: 30vh; padding: 10%; }.orbit-login-brand h1 { font-size: 52px; }.orbit-login-panel { align-items: flex-start; padding: 42px 24px; } }
 
 .orbit-brand {
     display: inline-flex;
@@ -2233,3 +2269,11 @@ table th {
         min-height: 0;
     }
 }
+
+/* Keep the unauthenticated experience blue; burgundy is admin-only. */
+.orbit-login-brand { background: linear-gradient(135deg, #12345d, #1f6fb2); }
+.orbit-login-brand p { color: #d9edff; }
+.orbit-login-kicker { color: #1f6fb2 !important; }
+.orbit-login-primary { background: #1769aa; }
+.orbit-login-secondary { border-color: #b9cde2; color: #225c91; }
+.orbit-login-link { color: #1769aa; }

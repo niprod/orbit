@@ -90,6 +90,11 @@ class UserPermissionsController extends AppController
         ]);
         $permissionData = (array)($data['user_permission'] ?? []);
         $permissionData['user_id'] = $user->id;
+        $existingPermission = $id !== null ? $this->UserPermissions->find()->where(['user_id' => (int)$id])->first() : null;
+        if ($existingPermission !== null && $existingPermission->role === 'admin' && ($permissionData['role'] ?? null) !== 'admin' && $this->UserPermissions->find()->where(['role' => 'admin'])->count() <= 1) {
+            $this->Flash->error(__('Le dernier administrateur ne peut pas perdre ses droits.'));
+            return $this->redirect(['action' => 'index']);
+        }
         if (($permissionData['role'] ?? null) !== 'manager') {
             $permissionData['manager_visibility'] = null;
         }
@@ -274,6 +279,14 @@ class UserPermissionsController extends AppController
         }
         $userPermission = $this->UserPermissions->get($id, contain: []);
         if ($this->request->is(['patch', 'post', 'put'])) {
+            $requestedRole = $this->request->getData('role');
+            if ($userPermission->role === 'admin' && $requestedRole !== null && $requestedRole !== 'admin' &&
+                $this->UserPermissions->find()->where(['role' => 'admin'])->count() <= 1
+            ) {
+                $this->Flash->error(__('Le dernier administrateur ne peut pas perdre ses droits.'));
+
+                return $this->redirect(['action' => 'index']);
+            }
             $userPermission = $this->UserPermissions->patchEntity($userPermission, $this->request->getData());
             if ($this->UserPermissions->save($userPermission)) {
                 $this->Flash->success(__('The user permission has been saved.'));
@@ -306,6 +319,10 @@ class UserPermissionsController extends AppController
             return $response;
         }
         $userPermission = $this->UserPermissions->get($id);
+        if ($userPermission->role === 'admin' && $this->UserPermissions->find()->where(['role' => 'admin'])->count() <= 1) {
+            $this->Flash->error(__('Le dernier administrateur ne peut pas être supprimé.'));
+            return $this->redirect(['action' => 'index']);
+        }
         if ($this->UserPermissions->delete($userPermission)) {
             $this->Flash->success(__('The user permission has been deleted.'));
         } else {

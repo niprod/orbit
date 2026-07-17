@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+use function Cake\Core\env;
+
 /*
  * Production configuration for orbit.0xcafe.fr.
  *
@@ -11,7 +13,12 @@ declare(strict_types=1);
 return [
     'debug' => false,
     'App' => [
-        'fullBaseUrl' => 'https://orbit.0xcafe.fr',
+        'fullBaseUrl' => env('APP_FULL_BASE_URL', 'https://orbit.0xcafe.fr'),
+    ],
+    'Session' => [
+        'ini' => [
+            'session.cookie_secure' => true,
+        ],
     ],
     'Security' => [
         'salt' => '7e39dd8ae7e6e71f9ff4cb3dc1b7d8f1fead4c87a2ebc0a45935d616ee94bcd8',

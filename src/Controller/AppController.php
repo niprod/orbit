@@ -11,6 +11,7 @@ use Cake\Controller\Controller;
 use Cake\Datasource\EntityInterface;
 use Cake\Event\EventInterface;
 use Cake\Http\Response;
+use Cake\Http\Exception\ForbiddenException;
 use Cake\ORM\Query\SelectQuery;
 
 /**
@@ -23,7 +24,25 @@ use Cake\ORM\Query\SelectQuery;
  */
 class AppController extends Controller
 {
-    public const CURRENT_USER_SESSION_KEY = 'Orbit.currentUserId';
+    public const CURRENT_USER_SESSION_KEY = 'Orbit.authenticatedUserId';
+    public const IMPERSONATED_USER_SESSION_KEY = 'Orbit.impersonatedUserId';
+
+    public function beforeFilter(EventInterface $event): void
+    {
+        parent::beforeFilter($event);
+        $controller = (string)$this->request->getParam('controller');
+        $action = (string)$this->request->getParam('action');
+        if ($controller === 'Session' && in_array($action, ['login', 'identify', 'changeEmail', 'chooseMethod', 'requestCode', 'verifyCode', 'setupAdmin', 'webauthnOptions', 'webauthnVerify'], true)) {
+            return;
+        }
+        if ($this->currentUser() === null) {
+            $event->setResult($this->redirect([
+                'controller' => 'Session',
+                'action' => 'login',
+                '?' => ['redirect' => $this->request->getRequestTarget()],
+            ]));
+        }
+    }
 
     private ?User $currentUserCache = null;
 
@@ -60,6 +79,7 @@ class AppController extends Controller
             'orbitCurrentUser' => $this->currentUser(),
             'orbitCurrentPermission' => $this->currentPermission(),
             'orbitCanAdmin' => $this->canAdminister(),
+            'orbitAuthenticatedAdmin' => $this->authenticatedUserIsAdmin(),
             'orbitCanManageDepartment' => $this->canManageAnyDepartment(),
         ]);
 
@@ -80,7 +100,12 @@ class AppController extends Controller
 
     protected function currentUserId(): ?int
     {
-        $value = $this->request->getSession()->read(self::CURRENT_USER_SESSION_KEY);
+        $session = $this->request->getSession();
+        $value = $session->read(self::CURRENT_USER_SESSION_KEY);
+        $impersonated = $session->read(self::IMPERSONATED_USER_SESSION_KEY);
+        if ($impersonated !== null && $this->authenticatedUserIsAdmin()) {
+            $value = $impersonated;
+        }
 
         return $value === null ? null : (int)$value;
     }
@@ -126,7 +151,13 @@ class AppController extends Controller
     {
         $permission = $this->currentPermission();
 
-        return $permission === null || $permission->role === 'admin';
+        return $permission !== null && $permission->role === 'admin';
+    }
+
+    protected function authenticatedUserIsAdmin(): bool
+    {
+        $id = $this->request->getSession()->read(self::CURRENT_USER_SESSION_KEY);
+        return $id !== null && $this->fetchTable('UserPermissions')->exists(['user_id' => (int)$id, 'role' => 'admin']);
     }
 
     protected function requireAdminAccess(?string $message = null): ?Response
