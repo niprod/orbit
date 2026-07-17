@@ -61,7 +61,30 @@ class ActivitiesController extends AppController
                     return $response;
                 }
             }
-            if ($this->Activities->save($activity)) {
+            $saved = false;
+            try {
+                $this->Activities->getConnection()->transactional(function () use ($activity, &$saved): void {
+                    if ($activity->parent_activity_id !== null) {
+                        $parent = $this->Activities->get((int)$activity->parent_activity_id, contain: ['ActivityRoleLoads']);
+                        if ($parent->role_id !== null || ($parent->activity_role_loads ?? []) !== []) {
+                            $this->Activities->ActivityRoleLoads->deleteAll(['activity_id' => $parent->id]);
+                            $parent->role_id = null;
+                            if (!$this->Activities->save($parent)) {
+                                throw new \RuntimeException('Unable to clear the parent activity assignments.');
+                            }
+                        }
+                    }
+
+                    if (!$this->Activities->save($activity)) {
+                        throw new \RuntimeException('Unable to save the child activity.');
+                    }
+                    $saved = true;
+                });
+            } catch (\RuntimeException) {
+                $saved = false;
+            }
+
+            if ($saved) {
                 $this->Flash->success(__('The activity has been saved.'));
 
                 if ($redirectVersionId > 0) {

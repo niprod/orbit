@@ -120,12 +120,23 @@ class ActivitiesTableTest extends TestCase
             'project_id' => 1,
             'parent_activity_id' => 1,
             'role_id' => 1,
-            'name' => 'Invalid child',
+            'name' => 'Child of a manually assigned activity',
             'start_date' => '2026-06-01',
             'end_date' => '2026-06-30',
             'sort_order' => 1,
         ]);
-        $this->assertFalse($this->Activities->save($childUnderLoadedActivity));
-        $this->assertArrayHasKey('parent_activity_id', $childUnderLoadedActivity->getErrors());
+        $this->assertNotFalse($this->Activities->save($childUnderLoadedActivity));
+
+        $grandchild = $this->Activities->newEntity([
+            'project_version_id' => 1,
+            'project_id' => 1,
+            'parent_activity_id' => $child->id,
+            'role_id' => 1,
+            'name' => 'Nested child activity',
+            'start_date' => '2026-06-01',
+            'end_date' => '2026-06-30',
+            'sort_order' => 1,
+        ]);
+        $this->assertNotFalse($this->Activities->save($grandchild));
     }
 }
