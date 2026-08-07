@@ -7,6 +7,7 @@ use Cake\Http\Response;
 use Cake\I18n\FrozenTime;
 use Cake\ORM\Query\SelectQuery;
 use RuntimeException;
+use Throwable;
 
 /**
  * Projects Controller
@@ -44,6 +45,12 @@ class ProjectsController extends AppController
             ->orderBy(['Projects.updated_at' => 'DESC', 'Projects.id' => 'DESC']);
 
         $projects = $this->paginate($query);
+        $manageableProjectIds = [];
+        foreach ($projects as $project) {
+            if ($this->canManageProject($project)) {
+                $manageableProjectIds[(int)$project->id] = true;
+            }
+        }
         $stats = [
             'projects' => (clone $visibleProjects)->count(),
             'programs' => (clone $visibleProjects)->where(['Projects.is_program' => true])->count(),
@@ -52,7 +59,7 @@ class ProjectsController extends AppController
             'archived' => (clone $visibleProjects)->where(['Projects.status' => 'archived'])->count(),
         ];
 
-        $this->set(compact('projects', 'stats', 'isSocietyScope'));
+        $this->set(compact('projects', 'stats', 'isSocietyScope', 'manageableProjectIds'));
 
         return null;
     }
@@ -78,10 +85,30 @@ class ProjectsController extends AppController
 
                 return $this->redirect(['action' => 'index']);
             }
-            if ($this->Projects->save($project)) {
-                $this->Flash->success(__('The project has been saved.'));
+            if (!$project->hasErrors()) {
+                $connection = $this->Projects->getConnection();
+                $projectVersionId = null;
+                try {
+                    $connection->transactional(function () use ($project, &$projectVersionId): void {
+                        $savedProject = $this->Projects->saveOrFail($project);
+                        $version = $this->Projects->ProjectVersions->newEntity([
+                            'project_id' => $savedProject->id,
+                            'name' => __('Planning initial'),
+                            'status' => 'draft',
+                            'published_at' => null,
+                        ]);
+                        $version = $this->Projects->ProjectVersions->saveOrFail($version);
+                        $projectVersionId = (int)$version->id;
+                    });
+                } catch (Throwable $exception) {
+                    $this->Flash->error($exception->getMessage());
+                }
 
-                return $this->redirect(['action' => 'view', $project->id]);
+                if ($projectVersionId !== null) {
+                    $this->Flash->success(__('Le projet et son planning initial ont été créés.'));
+
+                    return $this->redirect(['controller' => 'ProjectVersions', 'action' => 'view', $projectVersionId]);
+                }
             }
             $this->Flash->error(__('The project could not be saved. Please, try again.'));
         }
@@ -526,6 +553,15 @@ class ProjectsController extends AppController
 
         $level = (string)($data['organization_level'] ?? '');
 
+        $data['name'] = trim((string)($data['name'] ?? ''));
+        $data['code'] = trim((string)($data['code'] ?? ''));
+        if ($data['code'] === '' && $data['name'] !== '') {
+            $data['code'] = $this->nextProjectCode($data['name']);
+        }
+        if (!array_key_exists('status', $data) || $data['status'] === '') {
+            $data['status'] = 'draft';
+        }
+
         $data['is_program'] = $level === 'society' ? '1' : '0';
 
         if ($level !== 'department') {
@@ -541,6 +577,25 @@ class ProjectsController extends AppController
         $data['has_level_skip'] = !empty($data['has_level_skip']) ? '1' : '0';
 
         return $data;
+    }
+
+    private function nextProjectCode(string $name): string
+    {
+        $normalized = iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $name);
+        $code = strtoupper((string)$normalized);
+        $code = preg_replace('/[^A-Z0-9]+/', '-', $code) ?? '';
+        $code = trim($code, '-');
+        $code = substr($code, 0, 90);
+        $code = $code !== '' ? $code : 'PROJET';
+
+        $candidate = $code;
+        $suffix = 2;
+        while ($this->Projects->exists(['code' => $candidate])) {
+            $candidate = substr($code, 0, 100 - strlen((string)$suffix) - 1) . '-' . $suffix;
+            $suffix++;
+        }
+
+        return $candidate;
     }
 
     private function resolveRootProjectId(int $projectId): int

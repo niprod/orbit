@@ -4,6 +4,7 @@
  * @var iterable<\App\Model\Entity\Project> $projects
  * @var array<string, int> $stats
  * @var bool $isSocietyScope
+ * @var array<int, bool> $manageableProjectIds
  */
 $pageTitle = $isSocietyScope ? __('Société') : __('Projects');
 $pageDescription = $isSocietyScope
@@ -20,9 +21,9 @@ $pageDescription = $isSocietyScope
 
     <div style="display:grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap:12px; margin-bottom:20px;">
         <div class="card"><strong><?= h((string)($stats['projects'] ?? 0)) ?></strong><div><?= $isSocietyScope ? __('Global projects') : __('Projects') ?></div></div>
-        <?php if ($isSocietyScope): ?>
+        <?php if ($isSocietyScope) : ?>
         <div class="card"><strong><?= h((string)($stats['programs'] ?? 0)) ?></strong><div><?= __('Programs') ?></div></div>
-        <?php else: ?>
+        <?php else : ?>
         <div class="card"><strong><?= h((string)($stats['draft'] ?? 0)) ?></strong><div><?= __('Draft') ?></div></div>
         <?php endif; ?>
         <div class="card"><strong><?= h((string)($stats['active'] ?? 0)) ?></strong><div><?= __('Active') ?></div></div>
@@ -39,17 +40,18 @@ $pageDescription = $isSocietyScope
                     <th><?= $this->Paginator->sort('status') ?></th>
                     <th><?= __('Latest version') ?></th>
                     <th><?= $isSocietyScope ? __('Program link') : __('Scope') ?></th>
+                    <th class="actions"><?= __('Actions') ?></th>
                 </tr>
             </thead>
             <tbody>
-                <?php foreach ($projects as $project): ?>
-                <?php $latestVersion = $project->project_versions[0] ?? null; ?>
+                <?php foreach ($projects as $project) : ?>
+                    <?php $latestVersion = $project->project_versions[0] ?? null; ?>
                 <tr>
                     <td><?= h($project->code) ?></td>
                     <td>
                         <?= $this->Html->link(
                             $project->name,
-                            ['action' => 'view', $project->id]
+                            ['action' => 'view', $project->id],
                         ) ?>
                     </td>
                     <td><?= $isSocietyScope && $project->is_program ? __('Program') : h($project->organization_level) ?></td>
@@ -73,6 +75,17 @@ $pageDescription = $isSocietyScope
                             echo $scope !== [] ? h(implode(' / ', $scope)) : __('Global');
                         }
                         ?>
+                    </td>
+                    <td class="actions">
+                        <?= $this->Html->link(__('Ouvrir'), ['action' => 'view', $project->id]) ?>
+                        <?php if (!empty($manageableProjectIds[(int)$project->id])) : ?>
+                            <?= $this->Html->link(__('Modifier'), ['action' => 'edit', $project->id]) ?>
+                            <?= $this->Form->postLink(
+                                __('Supprimer'),
+                                ['action' => 'delete', $project->id],
+                                ['confirm' => __('Supprimer le projet {0} et son planning ?', $project->name)],
+                            ) ?>
+                        <?php endif; ?>
                     </td>
                 </tr>
                 <?php endforeach; ?>

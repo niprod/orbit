@@ -2,10 +2,10 @@
 /**
  * @var \App\View\AppView $this
  * @var \App\Model\Entity\Project $project
- * @var \Cake\Collection\CollectionInterface|string[] $parentProjects
- * @var \Cake\Collection\CollectionInterface|string[] $departments
- * @var \Cake\Collection\CollectionInterface|string[] $services
- * @var \Cake\Collection\CollectionInterface|string[] $teams
+ * @var \Cake\Collection\CollectionInterface|array<string> $parentProjects
+ * @var \Cake\Collection\CollectionInterface|array<string> $departments
+ * @var \Cake\Collection\CollectionInterface|array<string> $services
+ * @var \Cake\Collection\CollectionInterface|array<string> $teams
  */
 $levelOptions = [
     'team' => __('Équipe'),
@@ -13,17 +13,12 @@ $levelOptions = [
     'department' => __('Département'),
     'society' => __('Société / programme'),
 ];
-$statusOptions = [
-    'draft' => __('Brouillon'),
-    'active' => __('Actif'),
-    'archived' => __('Archivé'),
-];
 ?>
 <div class="projects form content orbit-guided-form">
     <div class="orbit-page-header">
         <div class="orbit-page-title">
             <h1><?= __('Nouveau projet') ?></h1>
-            <p><?= __('Définissez le niveau, le périmètre et le rattachement avant de préparer les versions de planning.') ?></p>
+            <p><?= __('Indiquez son nom et son périmètre. Un planning de travail vide sera créé automatiquement.') ?></p>
         </div>
         <?= $this->Html->link(__('Retour aux projets'), ['action' => 'index'], ['class' => 'button button-outline']) ?>
     </div>
@@ -33,131 +28,64 @@ $statusOptions = [
         <div class="orbit-form-section-heading">
             <span class="orbit-step">1</span>
             <div>
-                <h2><?= __('Informations projet') ?></h2>
-                <p><?= __('Ces informations restent hors version de planning et servent à retrouver le projet dans les vues métier.') ?></p>
+                <h2><?= __('L’essentiel') ?></h2>
+                <p><?= __('Les deux seules informations nécessaires pour démarrer.') ?></p>
             </div>
         </div>
         <div class="orbit-form-grid">
             <?= $this->Form->control('name', [
                 'label' => __('Nom du projet'),
                 'placeholder' => __('Ex. Refonte portail client'),
+                'autofocus' => true,
             ]) ?>
-            <?= $this->Form->control('code', [
-                'label' => __('Code projet'),
-                'placeholder' => __('Ex. PORTAIL-CLIENT'),
-            ]) ?>
-            <?= $this->Form->control('description', [
-                'label' => __('Description'),
-                'type' => 'textarea',
-                'class' => 'orbit-form-wide',
-                'placeholder' => __('Objectif, contexte ou périmètre fonctionnel.'),
-            ]) ?>
-        </div>
-    </section>
-
-    <section class="orbit-form-section">
-        <div class="orbit-form-section-heading">
-            <span class="orbit-step">2</span>
-            <div>
-                <h2><?= __('Niveau et périmètre') ?></h2>
-                <p><?= __('Choisissez le niveau d’organisation, puis renseignez un seul périmètre correspondant à ce niveau.') ?></p>
-            </div>
-        </div>
-        <div class="orbit-form-grid">
             <?= $this->Form->control('organization_level', [
-                'label' => __('Niveau du projet'),
+                'label' => __('Périmètre'),
                 'options' => $levelOptions,
-                'empty' => __('Choisir un niveau'),
+                'empty' => __('Choisir un périmètre'),
                 'required' => true,
             ]) ?>
-            <div class="orbit-field-note">
-                <?= __('Un projet Société est automatiquement traité comme programme. Les autres niveaux ne sont pas des programmes.') ?>
+            <div data-scope="department">
+                <?= $this->Form->control('department_id', ['label' => __('Département'), 'options' => $departments, 'empty' => __('Choisir un département')]) ?>
             </div>
-            <?= $this->Form->control('department_id', [
-                'label' => __('Département concerné'),
-                'options' => $departments,
-                'empty' => __('Aucun département'),
-                'required' => false,
-            ]) ?>
-            <div class="orbit-field-note">
-                <?= __('À utiliser uniquement pour un projet de niveau Département.') ?>
+            <div data-scope="service">
+                <?= $this->Form->control('service_id', ['label' => __('Service'), 'options' => $services, 'empty' => __('Choisir un service')]) ?>
             </div>
-            <?= $this->Form->control('service_id', [
-                'label' => __('Service concerné'),
-                'options' => $services,
-                'empty' => __('Aucun service'),
-                'required' => false,
-            ]) ?>
-            <div class="orbit-field-note">
-                <?= __('À utiliser uniquement pour un projet de niveau Service.') ?>
-            </div>
-            <?= $this->Form->control('team_id', [
-                'label' => __('Équipe concernée'),
-                'options' => $teams,
-                'empty' => __('Aucune équipe'),
-                'required' => false,
-            ]) ?>
-            <div class="orbit-field-note">
-                <?= __('À utiliser uniquement pour un projet de niveau Équipe.') ?>
+            <div data-scope="team">
+                <?= $this->Form->control('team_id', ['label' => __('Équipe'), 'options' => $teams, 'empty' => __('Choisir une équipe')]) ?>
             </div>
         </div>
-        <p class="orbit-form-help">
-            <?= __('Règle MVP : société sans périmètre, département avec un département, service avec un service, équipe avec une équipe. Les champs non utiles sont ignorés à l’enregistrement.') ?>
-        </p>
     </section>
 
-    <section class="orbit-form-section">
-        <div class="orbit-form-section-heading">
-            <span class="orbit-step">3</span>
-            <div>
-                <h2><?= __('Rattachement parent') ?></h2>
-                <p><?= __('Le parent place le projet dans la hiérarchie descendante : programme, département, service, équipe.') ?></p>
-            </div>
-        </div>
-        <div class="orbit-form-grid">
-            <?= $this->Form->control('parent_project_id', [
-                'label' => __('Projet parent'),
-                'options' => $parentProjects,
-                'empty' => __('Aucun parent'),
-                'required' => false,
-            ]) ?>
-            <div class="orbit-field-note">
-                <?= __('Choisissez un parent plus haut dans la hiérarchie. Évitez les rattachements inverses.') ?>
-            </div>
+    <details class="orbit-form-section">
+        <summary><?= __('Informations complémentaires (facultatif)') ?></summary>
+        <div class="orbit-form-grid" style="margin-top:16px;">
+            <?= $this->Form->control('code', ['label' => __('Code projet'), 'placeholder' => __('Généré automatiquement si vide'), 'required' => false]) ?>
+            <?= $this->Form->control('parent_project_id', ['label' => __('Projet parent'), 'options' => $parentProjects, 'empty' => __('Aucun parent'), 'required' => false]) ?>
+            <?= $this->Form->control('description', ['label' => __('Description'), 'type' => 'textarea', 'class' => 'orbit-form-wide', 'required' => false]) ?>
             <div class="orbit-checkbox-panel orbit-form-wide">
-                <?= $this->Form->control('has_level_skip', [
-                    'type' => 'checkbox',
-                    'label' => __('Je confirme que ce rattachement saute volontairement un niveau'),
-                ]) ?>
-                <p><?= __('À cocher seulement si le parent n’est pas le niveau immédiatement supérieur, par exemple un projet Équipe rattaché directement à un Département.') ?></p>
+                <?= $this->Form->control('has_level_skip', ['type' => 'checkbox', 'label' => __('Je confirme que le rattachement saute un niveau')]) ?>
             </div>
         </div>
-    </section>
-
-    <section class="orbit-form-section">
-        <div class="orbit-form-section-heading">
-            <span class="orbit-step">4</span>
-            <div>
-                <h2><?= __('Options de statut') ?></h2>
-                <p><?= __('Le statut pilote la visibilité métier du projet. Les versions de planning seront gérées ensuite depuis la fiche projet.') ?></p>
-            </div>
-        </div>
-        <div class="orbit-form-grid">
-            <?= $this->Form->control('status', [
-                'label' => __('Statut du projet'),
-                'options' => $statusOptions,
-                'default' => 'draft',
-                'required' => true,
-            ]) ?>
-            <div class="orbit-field-note">
-                <?= __('Brouillon pour préparer, actif pour suivre, archivé pour conserver en lecture seule.') ?>
-            </div>
-        </div>
-    </section>
+    </details>
 
     <div class="orbit-form-actions">
-        <?= $this->Form->button(__('Créer le projet')) ?>
+        <?= $this->Form->button(__('Créer et ouvrir le planning')) ?>
         <?= $this->Html->link(__('Annuler'), ['action' => 'index'], ['class' => 'button button-outline']) ?>
     </div>
     <?= $this->Form->end() ?>
 </div>
+<script>
+(() => {
+    const level = document.getElementById('organization-level');
+    const scopes = document.querySelectorAll('[data-scope]');
+    const refreshScopes = () => scopes.forEach((scope) => {
+        const selected = scope.dataset.scope === level.value;
+        scope.hidden = !selected;
+        const select = scope.querySelector('select');
+        select.disabled = !selected;
+        select.required = selected;
+    });
+    level.addEventListener('change', refreshScopes);
+    refreshScopes();
+})();
+</script>
