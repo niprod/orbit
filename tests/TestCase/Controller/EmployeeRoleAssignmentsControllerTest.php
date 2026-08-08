@@ -17,6 +17,7 @@ class EmployeeRoleAssignmentsControllerTest extends TestCase
      */
     protected array $fixtures = [
         'app.Users',
+        'app.UserPermissions',
         'app.Departments',
         'app.Services',
         'app.Teams',
@@ -29,6 +30,7 @@ class EmployeeRoleAssignmentsControllerTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->session(['Orbit.authenticatedUserId' => 1]);
 
         $this->getTableLocator()->get('EmployeeRoleAssignments')->deleteAll([]);
         $this->getTableLocator()->get('EmployeeTeamAssignments')->deleteAll([]);
