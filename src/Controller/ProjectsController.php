@@ -7,6 +7,7 @@ use Cake\Http\Response;
 use Cake\I18n\FrozenTime;
 use Cake\ORM\Query\SelectQuery;
 use RuntimeException;
+use Throwable;
 
 /**
  * Projects Controller
@@ -18,17 +19,54 @@ class ProjectsController extends AppController
     public function index(): ?Response
     {
         $scope = (string)$this->request->getQuery('scope', '');
-        $departmentId = $this->request->getQuery('department_id');
-        $serviceId = $this->request->getQuery('service_id');
         $isSocietyScope = $scope === 'society';
+        $filters = $this->rememberedFilters(
+            'projects.' . ($isSocietyScope ? 'society' : 'index'),
+            ['q', 'status', 'organization_level', 'planning_status', 'department_id', 'service_id', 'team_id'],
+        );
+        $departmentId = $filters['department_id'] ?? '';
+        $serviceId = $filters['service_id'] ?? '';
+        $teamId = $filters['team_id'] ?? '';
+        $search = $filters['q'] ?? '';
+        $status = $filters['status'] ?? '';
+        $organizationLevel = $filters['organization_level'] ?? '';
+        $planningStatus = $filters['planning_status'] ?? '';
 
         $visibleProjects = $this->accessibleProjectsQuery($this->Projects->find());
         if ($isSocietyScope) {
             $visibleProjects->where(['Projects.organization_level' => 'society']);
-        } elseif ($departmentId !== null && $departmentId !== '') {
+        }
+        if ($departmentId !== null && $departmentId !== '') {
             $visibleProjects->where(['Projects.department_id' => $departmentId]);
-        } elseif ($serviceId !== null && $serviceId !== '') {
+        }
+        if ($serviceId !== null && $serviceId !== '') {
             $visibleProjects->where(['Projects.service_id' => $serviceId]);
+        }
+        if ($teamId !== null && $teamId !== '') {
+            $visibleProjects->where(['Projects.team_id' => $teamId]);
+        }
+        if ($search !== '') {
+            $visibleProjects->where([
+                'OR' => [
+                    'Projects.name LIKE' => '%' . $search . '%',
+                    'Projects.code LIKE' => '%' . $search . '%',
+                ],
+            ]);
+        }
+        if (in_array($status, ['draft', 'active', 'archived'], true)) {
+            $visibleProjects->where(['Projects.status' => $status]);
+        }
+        if (in_array($organizationLevel, ['team', 'service', 'department', 'society'], true)) {
+            $visibleProjects->where(['Projects.organization_level' => $organizationLevel]);
+        }
+        if (in_array($planningStatus, ['draft', 'published', 'archived'], true)) {
+            $projectIdsWithPlanningStatus = $this->Projects->ProjectVersions->find()
+                ->select(['project_id'])
+                ->where(['status' => $planningStatus]);
+            $visibleProjects->where(['Projects.id IN' => $projectIdsWithPlanningStatus]);
+        } elseif ($planningStatus === 'none') {
+            $projectIdsWithVersions = $this->Projects->ProjectVersions->find()->select(['project_id']);
+            $visibleProjects->where(['Projects.id NOT IN' => $projectIdsWithVersions]);
         }
 
         $query = (clone $visibleProjects)
@@ -44,6 +82,12 @@ class ProjectsController extends AppController
             ->orderBy(['Projects.updated_at' => 'DESC', 'Projects.id' => 'DESC']);
 
         $projects = $this->paginate($query);
+        $manageableProjectIds = [];
+        foreach ($projects as $project) {
+            if ($this->canManageProject($project)) {
+                $manageableProjectIds[(int)$project->id] = true;
+            }
+        }
         $stats = [
             'projects' => (clone $visibleProjects)->count(),
             'programs' => (clone $visibleProjects)->where(['Projects.is_program' => true])->count(),
@@ -51,8 +95,26 @@ class ProjectsController extends AppController
             'active' => (clone $visibleProjects)->where(['Projects.status' => 'active'])->count(),
             'archived' => (clone $visibleProjects)->where(['Projects.status' => 'archived'])->count(),
         ];
+        $departments = $this->Projects->Departments->find('list', limit: 200)
+            ->orderBy(['Departments.name' => 'ASC'])
+            ->all();
+        $services = $this->Projects->Services->find('list', limit: 200)
+            ->orderBy(['Services.name' => 'ASC'])
+            ->all();
+        $teams = $this->Projects->Teams->find('list', limit: 200)
+            ->orderBy(['Teams.name' => 'ASC'])
+            ->all();
 
-        $this->set(compact('projects', 'stats', 'isSocietyScope'));
+        $this->set(compact(
+            'projects',
+            'stats',
+            'isSocietyScope',
+            'manageableProjectIds',
+            'departments',
+            'services',
+            'teams',
+            'filters',
+        ));
 
         return null;
     }
@@ -78,10 +140,30 @@ class ProjectsController extends AppController
 
                 return $this->redirect(['action' => 'index']);
             }
-            if ($this->Projects->save($project)) {
-                $this->Flash->success(__('The project has been saved.'));
+            if (!$project->hasErrors()) {
+                $connection = $this->Projects->getConnection();
+                $projectVersionId = null;
+                try {
+                    $connection->transactional(function () use ($project, &$projectVersionId): void {
+                        $savedProject = $this->Projects->saveOrFail($project);
+                        $version = $this->Projects->ProjectVersions->newEntity([
+                            'project_id' => $savedProject->id,
+                            'name' => __('Planning initial'),
+                            'status' => 'draft',
+                            'published_at' => null,
+                        ]);
+                        $version = $this->Projects->ProjectVersions->saveOrFail($version);
+                        $projectVersionId = (int)$version->id;
+                    });
+                } catch (Throwable $exception) {
+                    $this->Flash->error($exception->getMessage());
+                }
 
-                return $this->redirect(['action' => 'view', $project->id]);
+                if ($projectVersionId !== null) {
+                    $this->Flash->success(__('Le projet et son planning initial ont été créés.'));
+
+                    return $this->redirect(['controller' => 'ProjectVersions', 'action' => 'view', $projectVersionId]);
+                }
             }
             $this->Flash->error(__('The project could not be saved. Please, try again.'));
         }
@@ -526,6 +608,15 @@ class ProjectsController extends AppController
 
         $level = (string)($data['organization_level'] ?? '');
 
+        $data['name'] = trim((string)($data['name'] ?? ''));
+        $data['code'] = trim((string)($data['code'] ?? ''));
+        if ($data['code'] === '' && $data['name'] !== '') {
+            $data['code'] = $this->nextProjectCode($data['name']);
+        }
+        if (!array_key_exists('status', $data) || $data['status'] === '') {
+            $data['status'] = 'draft';
+        }
+
         $data['is_program'] = $level === 'society' ? '1' : '0';
 
         if ($level !== 'department') {
@@ -541,6 +632,25 @@ class ProjectsController extends AppController
         $data['has_level_skip'] = !empty($data['has_level_skip']) ? '1' : '0';
 
         return $data;
+    }
+
+    private function nextProjectCode(string $name): string
+    {
+        $normalized = iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $name);
+        $code = strtoupper((string)$normalized);
+        $code = preg_replace('/[^A-Z0-9]+/', '-', $code) ?? '';
+        $code = trim($code, '-');
+        $code = substr($code, 0, 90);
+        $code = $code !== '' ? $code : 'PROJET';
+
+        $candidate = $code;
+        $suffix = 2;
+        while ($this->Projects->exists(['code' => $candidate])) {
+            $candidate = substr($code, 0, 100 - strlen((string)$suffix) - 1) . '-' . $suffix;
+            $suffix++;
+        }
+
+        return $candidate;
     }
 
     private function resolveRootProjectId(int $projectId): int
