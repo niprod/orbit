@@ -56,7 +56,7 @@ class ProjectsControllerTest extends TestCase
         $this->assertResponseContains('Modifier');
         $this->assertResponseContains('Supprimer');
         $this->assertResponseContains('data-project-tile');
-        $this->assertResponseContains('Appliquer les filtres');
+        $this->assertResponseContains('Les filtres s’appliquent automatiquement.');
     }
 
     public function testIndexFiltersProjectsWithoutPlanning(): void
@@ -64,6 +64,18 @@ class ProjectsControllerTest extends TestCase
         $this->get('/projects?planning_status=none');
 
         $this->assertResponseOk();
+        $this->assertResponseContains('Department Project');
+        $this->assertResponseNotContains('Society Program');
+    }
+
+    public function testIndexRestoresFiltersFromSession(): void
+    {
+        $this->session([
+            'Orbit.authenticatedUserId' => 1,
+            'Orbit.filters.projects.index' => ['planning_status' => 'none'],
+        ]);
+        $this->get('/projects');
+
         $this->assertResponseContains('Department Project');
         $this->assertResponseNotContains('Society Program');
     }

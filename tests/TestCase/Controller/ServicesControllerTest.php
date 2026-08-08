@@ -48,7 +48,7 @@ class ServicesControllerTest extends TestCase
 
         $this->assertResponseOk();
         $this->assertResponseContains('data-service-tile');
-        $this->assertResponseContains('Appliquer les filtres');
+        $this->assertResponseContains('Les filtres s’appliquent automatiquement.');
     }
 
     public function testIndexFiltersServices(): void

@@ -8,8 +8,8 @@
  * @var \Cake\Collection\CollectionInterface $departments
  * @var array<int, string> $responsibleUsers
  * @var bool $canManageServices
+ * @var array<string, string> $filters
  */
-$query = $this->request->getQueryParams();
 ?>
 <div class="services index content orbit-service-browser">
     <div class="orbit-page-header">
@@ -22,13 +22,13 @@ $query = $this->request->getQueryParams();
 
     <form class="orbit-service-filters" method="get" data-service-filters hidden>
         <div class="orbit-service-filter-grid">
-            <?= $this->Form->control('q', ['label' => __('Rechercher'), 'value' => $query['q'] ?? '', 'placeholder' => __('Nom du service'), 'required' => false]) ?>
-            <?= $this->Form->control('department_id', ['label' => __('Département'), 'options' => $departments, 'empty' => __('Tous les départements'), 'value' => $query['department_id'] ?? '', 'required' => false]) ?>
-            <?= $this->Form->control('responsible_user_id', ['label' => __('Responsable'), 'options' => $responsibleUsers + ['none' => __('Non assigné')], 'empty' => __('Tous les responsables'), 'value' => $query['responsible_user_id'] ?? '', 'required' => false]) ?>
+            <?= $this->Form->control('q', ['label' => __('Rechercher'), 'value' => $filters['q'] ?? '', 'placeholder' => __('Nom du service'), 'required' => false]) ?>
+            <?= $this->Form->control('department_id', ['label' => __('Département'), 'options' => $departments, 'empty' => __('Tous les départements'), 'value' => $filters['department_id'] ?? '', 'required' => false]) ?>
+            <?= $this->Form->control('responsible_user_id', ['label' => __('Responsable'), 'options' => $responsibleUsers + ['none' => __('Non assigné')], 'empty' => __('Tous les responsables'), 'value' => $filters['responsible_user_id'] ?? '', 'required' => false]) ?>
         </div>
         <div class="orbit-project-filter-actions">
-            <?= $this->Form->button(__('Appliquer les filtres'), ['type' => 'submit']) ?>
-            <?= $this->Html->link(__('Réinitialiser'), ['action' => 'index'], ['class' => 'button button-outline']) ?>
+            <span><?= __('Les filtres s’appliquent automatiquement.') ?></span>
+            <?= $this->Html->link(__('Réinitialiser'), ['action' => 'index', '?' => ['reset_filters' => 1]], ['class' => 'button button-outline']) ?>
         </div>
     </form>
 
@@ -111,6 +111,12 @@ $query = $this->request->getQueryParams();
     }));
     const setFiltersVisible = (visible) => { filters.hidden = !visible; filterToggle?.setAttribute('aria-expanded', String(visible)); filterToggle?.classList.toggle('is-active', visible); };
     filterToggle?.addEventListener('click', () => setFiltersVisible(filters.hidden));
+    let filterSearchTimer;
+    filters?.querySelectorAll('select').forEach((input) => input.addEventListener('change', () => filters.requestSubmit()));
+    filters?.querySelector('input[name="q"]')?.addEventListener('input', () => {
+        window.clearTimeout(filterSearchTimer);
+        filterSearchTimer = window.setTimeout(() => filters.requestSubmit(), 300);
+    });
     setFiltersVisible(false);
     refresh();
 })();

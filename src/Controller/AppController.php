@@ -98,6 +98,50 @@ class AppController extends Controller
         return $users;
     }
 
+    /**
+     * Returns filters from the request or restores the last values stored in session.
+     *
+     * @param array<int, string> $fields Allowed filter field names.
+     * @return array<string, string>
+     */
+    protected function rememberedFilters(string $key, array $fields): array
+    {
+        $session = $this->request->getSession();
+        $sessionKey = 'Orbit.filters.' . $key;
+        if ($this->request->getQuery('reset_filters') !== null) {
+            $session->delete($sessionKey);
+
+            return [];
+        }
+
+        $query = $this->request->getQueryParams();
+        $hasRequestedFilters = false;
+        $filters = [];
+        foreach ($fields as $field) {
+            if (!array_key_exists($field, $query)) {
+                continue;
+            }
+            $hasRequestedFilters = true;
+            $filters[$field] = is_scalar($query[$field]) ? trim((string)$query[$field]) : '';
+        }
+        if ($hasRequestedFilters) {
+            $session->write($sessionKey, $filters);
+
+            return $filters;
+        }
+
+        $storedFilters = $session->read($sessionKey, []);
+        if (!is_array($storedFilters)) {
+            return [];
+        }
+
+        return array_filter(
+            $storedFilters,
+            static fn(mixed $value, mixed $filterKey): bool => in_array($filterKey, $fields, true) && is_string($value),
+            ARRAY_FILTER_USE_BOTH,
+        );
+    }
+
     protected function currentUserId(): ?int
     {
         $session = $this->request->getSession();

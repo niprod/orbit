@@ -19,9 +19,13 @@ class ServicesController extends AppController
     {
         $query = $this->Services->find()
             ->contain(['Departments', 'ResponsibleUsers']);
-        $search = trim((string)$this->request->getQuery('q', ''));
-        $departmentId = $this->request->getQuery('department_id');
-        $responsibleUserId = $this->request->getQuery('responsible_user_id');
+        $filters = $this->rememberedFilters(
+            'services.index',
+            ['q', 'department_id', 'responsible_user_id'],
+        );
+        $search = $filters['q'] ?? '';
+        $departmentId = $filters['department_id'] ?? '';
+        $responsibleUserId = $filters['responsible_user_id'] ?? '';
 
         if ($search !== '') {
             $query->where(['Services.name LIKE' => '%' . $search . '%']);
@@ -91,6 +95,7 @@ class ServicesController extends AppController
             'departments',
             'responsibleUsers',
             'canManageServices',
+            'filters',
         ));
     }
 

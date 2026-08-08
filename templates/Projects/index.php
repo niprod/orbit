@@ -8,6 +8,7 @@
  * @var \Cake\Collection\CollectionInterface $departments
  * @var \Cake\Collection\CollectionInterface $services
  * @var \Cake\Collection\CollectionInterface $teams
+ * @var array<string, string> $filters
  */
 $pageTitle = $isSocietyScope ? __('Société') : __('Projets');
 $pageDescription = $isSocietyScope
@@ -16,7 +17,6 @@ $pageDescription = $isSocietyScope
 $statusLabels = ['draft' => __('Brouillon'), 'active' => __('Actif'), 'archived' => __('Archivé')];
 $levelLabels = ['team' => __('Équipe'), 'service' => __('Service'), 'department' => __('Département'), 'society' => __('Société')];
 $planningLabels = ['draft' => __('Travail'), 'published' => __('Publié'), 'archived' => __('Archivé')];
-$query = $this->request->getQueryParams();
 ?>
 <div class="projects index content orbit-project-browser">
     <div class="orbit-page-header">
@@ -32,17 +32,17 @@ $query = $this->request->getQueryParams();
             <?= $this->Form->hidden('scope', ['value' => 'society']) ?>
         <?php endif; ?>
         <div class="orbit-project-filter-grid">
-            <?= $this->Form->control('q', ['label' => __('Rechercher'), 'value' => $query['q'] ?? '', 'placeholder' => __('Nom ou code'), 'required' => false]) ?>
-            <?= $this->Form->control('status', ['label' => __('Statut'), 'options' => $statusLabels, 'empty' => __('Tous les statuts'), 'value' => $query['status'] ?? '', 'required' => false]) ?>
-            <?= $this->Form->control('organization_level', ['label' => __('Périmètre'), 'options' => $levelLabels, 'empty' => __('Tous les périmètres'), 'value' => $query['organization_level'] ?? '', 'required' => false]) ?>
-            <?= $this->Form->control('planning_status', ['label' => __('Planning'), 'options' => $planningLabels + ['none' => __('Sans planning')], 'empty' => __('Tous les plannings'), 'value' => $query['planning_status'] ?? '', 'required' => false]) ?>
-            <?= $this->Form->control('department_id', ['label' => __('Département'), 'options' => $departments, 'empty' => __('Tous les départements'), 'value' => $query['department_id'] ?? '', 'required' => false]) ?>
-            <?= $this->Form->control('service_id', ['label' => __('Service'), 'options' => $services, 'empty' => __('Tous les services'), 'value' => $query['service_id'] ?? '', 'required' => false]) ?>
-            <?= $this->Form->control('team_id', ['label' => __('Équipe'), 'options' => $teams, 'empty' => __('Toutes les équipes'), 'value' => $query['team_id'] ?? '', 'required' => false]) ?>
+            <?= $this->Form->control('q', ['label' => __('Rechercher'), 'value' => $filters['q'] ?? '', 'placeholder' => __('Nom ou code'), 'required' => false]) ?>
+            <?= $this->Form->control('status', ['label' => __('Statut'), 'options' => $statusLabels, 'empty' => __('Tous les statuts'), 'value' => $filters['status'] ?? '', 'required' => false]) ?>
+            <?= $this->Form->control('organization_level', ['label' => __('Périmètre'), 'options' => $levelLabels, 'empty' => __('Tous les périmètres'), 'value' => $filters['organization_level'] ?? '', 'required' => false]) ?>
+            <?= $this->Form->control('planning_status', ['label' => __('Planning'), 'options' => $planningLabels + ['none' => __('Sans planning')], 'empty' => __('Tous les plannings'), 'value' => $filters['planning_status'] ?? '', 'required' => false]) ?>
+            <?= $this->Form->control('department_id', ['label' => __('Département'), 'options' => $departments, 'empty' => __('Tous les départements'), 'value' => $filters['department_id'] ?? '', 'required' => false]) ?>
+            <?= $this->Form->control('service_id', ['label' => __('Service'), 'options' => $services, 'empty' => __('Tous les services'), 'value' => $filters['service_id'] ?? '', 'required' => false]) ?>
+            <?= $this->Form->control('team_id', ['label' => __('Équipe'), 'options' => $teams, 'empty' => __('Toutes les équipes'), 'value' => $filters['team_id'] ?? '', 'required' => false]) ?>
         </div>
         <div class="orbit-project-filter-actions">
-            <?= $this->Form->button(__('Appliquer les filtres'), ['type' => 'submit']) ?>
-            <?= $this->Html->link(__('Réinitialiser'), ['action' => 'index', '?' => $isSocietyScope ? ['scope' => 'society'] : []], ['class' => 'button button-outline']) ?>
+            <span><?= __('Les filtres s’appliquent automatiquement.') ?></span>
+            <?= $this->Html->link(__('Réinitialiser'), ['action' => 'index', '?' => $isSocietyScope ? ['scope' => 'society', 'reset_filters' => 1] : ['reset_filters' => 1]], ['class' => 'button button-outline']) ?>
         </div>
     </form>
 
@@ -139,6 +139,12 @@ $query = $this->request->getQueryParams();
         filterToggle?.classList.toggle('is-active', visible);
     };
     filterToggle?.addEventListener('click', () => setFiltersVisible(filters.hidden));
+    let filterSearchTimer;
+    filters?.querySelectorAll('select').forEach((input) => input.addEventListener('change', () => filters.requestSubmit()));
+    filters?.querySelector('input[name="q"]')?.addEventListener('input', () => {
+        window.clearTimeout(filterSearchTimer);
+        filterSearchTimer = window.setTimeout(() => filters.requestSubmit(), 300);
+    });
     setFiltersVisible(false);
     refresh();
 })();

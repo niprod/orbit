@@ -19,14 +19,18 @@ class ProjectsController extends AppController
     public function index(): ?Response
     {
         $scope = (string)$this->request->getQuery('scope', '');
-        $departmentId = $this->request->getQuery('department_id');
-        $serviceId = $this->request->getQuery('service_id');
-        $teamId = $this->request->getQuery('team_id');
-        $search = trim((string)$this->request->getQuery('q', ''));
-        $status = (string)$this->request->getQuery('status', '');
-        $organizationLevel = (string)$this->request->getQuery('organization_level', '');
-        $planningStatus = (string)$this->request->getQuery('planning_status', '');
         $isSocietyScope = $scope === 'society';
+        $filters = $this->rememberedFilters(
+            'projects.' . ($isSocietyScope ? 'society' : 'index'),
+            ['q', 'status', 'organization_level', 'planning_status', 'department_id', 'service_id', 'team_id'],
+        );
+        $departmentId = $filters['department_id'] ?? '';
+        $serviceId = $filters['service_id'] ?? '';
+        $teamId = $filters['team_id'] ?? '';
+        $search = $filters['q'] ?? '';
+        $status = $filters['status'] ?? '';
+        $organizationLevel = $filters['organization_level'] ?? '';
+        $planningStatus = $filters['planning_status'] ?? '';
 
         $visibleProjects = $this->accessibleProjectsQuery($this->Projects->find());
         if ($isSocietyScope) {
@@ -109,6 +113,7 @@ class ProjectsController extends AppController
             'departments',
             'services',
             'teams',
+            'filters',
         ));
 
         return null;
