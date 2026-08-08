@@ -17,6 +17,7 @@ $pageDescription = $isSocietyScope
 $statusLabels = ['draft' => __('Brouillon'), 'active' => __('Actif'), 'archived' => __('Archivé')];
 $levelLabels = ['team' => __('Équipe'), 'service' => __('Service'), 'department' => __('Département'), 'society' => __('Société')];
 $planningLabels = ['draft' => __('Travail'), 'published' => __('Publié'), 'archived' => __('Archivé')];
+$hasActiveFilters = array_filter($filters, static fn(string $value): bool => $value !== '') !== [];
 ?>
 <div class="projects index content orbit-project-browser">
     <div class="orbit-page-header">
@@ -41,8 +42,7 @@ $planningLabels = ['draft' => __('Travail'), 'published' => __('Publié'), 'arch
             <?= $this->Form->control('team_id', ['label' => __('Équipe'), 'options' => $teams, 'empty' => __('Toutes les équipes'), 'value' => $filters['team_id'] ?? '', 'required' => false]) ?>
         </div>
         <div class="orbit-project-filter-actions">
-            <span><?= __('Les filtres s’appliquent automatiquement.') ?></span>
-            <?= $this->Html->link(__('Réinitialiser'), ['action' => 'index', '?' => $isSocietyScope ? ['scope' => 'society', 'reset_filters' => 1] : ['reset_filters' => 1]], ['class' => 'button button-outline']) ?>
+            <span><?= __('Les filtres s’appliquent automatiquement. Refermez ce panneau pour les effacer.') ?></span>
         </div>
     </form>
 
@@ -138,14 +138,22 @@ $planningLabels = ['draft' => __('Travail'), 'published' => __('Publié'), 'arch
         filterToggle?.setAttribute('aria-expanded', String(visible));
         filterToggle?.classList.toggle('is-active', visible);
     };
-    filterToggle?.addEventListener('click', () => setFiltersVisible(filters.hidden));
+    const clearFilters = () => {
+        filters.querySelectorAll('input, select').forEach((input) => {
+            if (input.type !== 'hidden') input.value = '';
+        });
+        filters.requestSubmit();
+    };
+    filterToggle?.addEventListener('click', () => {
+        if (filters.hidden) { setFiltersVisible(true); } else { clearFilters(); }
+    });
     let filterSearchTimer;
     filters?.querySelectorAll('select').forEach((input) => input.addEventListener('change', () => filters.requestSubmit()));
     filters?.querySelector('input[name="q"]')?.addEventListener('input', () => {
         window.clearTimeout(filterSearchTimer);
         filterSearchTimer = window.setTimeout(() => filters.requestSubmit(), 300);
     });
-    setFiltersVisible(false);
+    setFiltersVisible(<?= $hasActiveFilters ? 'true' : 'false' ?>);
     refresh();
 })();
 </script>

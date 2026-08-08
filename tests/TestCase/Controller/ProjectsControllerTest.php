@@ -56,7 +56,7 @@ class ProjectsControllerTest extends TestCase
         $this->assertResponseContains('Modifier');
         $this->assertResponseContains('Supprimer');
         $this->assertResponseContains('data-project-tile');
-        $this->assertResponseContains('Les filtres s’appliquent automatiquement.');
+        $this->assertResponseContains('Refermez ce panneau pour les effacer.');
     }
 
     public function testIndexFiltersProjectsWithoutPlanning(): void

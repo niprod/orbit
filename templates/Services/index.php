@@ -10,6 +10,7 @@
  * @var bool $canManageServices
  * @var array<string, string> $filters
  */
+$hasActiveFilters = array_filter($filters, static fn(string $value): bool => $value !== '') !== [];
 ?>
 <div class="services index content orbit-service-browser">
     <div class="orbit-page-header">
@@ -27,8 +28,7 @@
             <?= $this->Form->control('responsible_user_id', ['label' => __('Responsable'), 'options' => $responsibleUsers + ['none' => __('Non assigné')], 'empty' => __('Tous les responsables'), 'value' => $filters['responsible_user_id'] ?? '', 'required' => false]) ?>
         </div>
         <div class="orbit-project-filter-actions">
-            <span><?= __('Les filtres s’appliquent automatiquement.') ?></span>
-            <?= $this->Html->link(__('Réinitialiser'), ['action' => 'index', '?' => ['reset_filters' => 1]], ['class' => 'button button-outline']) ?>
+            <span><?= __('Les filtres s’appliquent automatiquement. Refermez ce panneau pour les effacer.') ?></span>
         </div>
     </form>
 
@@ -110,14 +110,22 @@
         if (form) { form.action = selected.dataset.serviceDeleteUrl; form.submit(); }
     }));
     const setFiltersVisible = (visible) => { filters.hidden = !visible; filterToggle?.setAttribute('aria-expanded', String(visible)); filterToggle?.classList.toggle('is-active', visible); };
-    filterToggle?.addEventListener('click', () => setFiltersVisible(filters.hidden));
+    const clearFilters = () => {
+        filters.querySelectorAll('input, select').forEach((input) => {
+            if (input.type !== 'hidden') input.value = '';
+        });
+        filters.requestSubmit();
+    };
+    filterToggle?.addEventListener('click', () => {
+        if (filters.hidden) { setFiltersVisible(true); } else { clearFilters(); }
+    });
     let filterSearchTimer;
     filters?.querySelectorAll('select').forEach((input) => input.addEventListener('change', () => filters.requestSubmit()));
     filters?.querySelector('input[name="q"]')?.addEventListener('input', () => {
         window.clearTimeout(filterSearchTimer);
         filterSearchTimer = window.setTimeout(() => filters.requestSubmit(), 300);
     });
-    setFiltersVisible(false);
+    setFiltersVisible(<?= $hasActiveFilters ? 'true' : 'false' ?>);
     refresh();
 })();
 </script>
