@@ -19,6 +19,28 @@ class ServicesController extends AppController
     {
         $query = $this->Services->find()
             ->contain(['Departments', 'ResponsibleUsers']);
+        $search = trim((string)$this->request->getQuery('q', ''));
+        $departmentId = $this->request->getQuery('department_id');
+        $responsibleUserId = $this->request->getQuery('responsible_user_id');
+
+        if ($search !== '') {
+            $query->where(['Services.name LIKE' => '%' . $search . '%']);
+        }
+        if ($departmentId !== null && $departmentId !== '') {
+            $query->where(['Services.department_id' => $departmentId]);
+        }
+        if ($responsibleUserId === 'none') {
+            $query->where(['Services.responsible_user_id IS' => null]);
+        } elseif ($responsibleUserId !== null && $responsibleUserId !== '') {
+            $query->where(['Services.responsible_user_id' => $responsibleUserId]);
+        }
+
+        $stats = [
+            'services' => (clone $query)->count(),
+            'with_responsible' => (clone $query)->where(['Services.responsible_user_id IS NOT' => null])->count(),
+            'without_responsible' => (clone $query)->where(['Services.responsible_user_id IS' => null])->count(),
+        ];
+        $query->orderBy(['Services.name' => 'ASC']);
         $services = $this->paginate($query);
         $serviceIds = [];
         foreach ($services as $service) {
@@ -55,7 +77,21 @@ class ServicesController extends AppController
             }
         }
 
-        $this->set(compact('services', 'teamCounts', 'projectCounts'));
+        $departments = $this->Services->Departments->find('list', limit: 200)
+            ->orderBy(['Departments.name' => 'ASC'])
+            ->all();
+        $responsibleUsers = $this->userSelectOptions();
+        $canManageServices = $this->canAdminister();
+
+        $this->set(compact(
+            'services',
+            'teamCounts',
+            'projectCounts',
+            'stats',
+            'departments',
+            'responsibleUsers',
+            'canManageServices',
+        ));
     }
 
     /**

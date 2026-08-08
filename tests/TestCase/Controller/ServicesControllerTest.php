@@ -23,11 +23,18 @@ class ServicesControllerTest extends TestCase
     protected array $fixtures = [
         'app.Services',
         'app.Departments',
-        'app.ResponsibleUsers',
+        'app.Users',
         'app.Projects',
         'app.Teams',
         'app.UserPermissions',
     ];
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->enableCsrfToken();
+        $this->session(['Orbit.authenticatedUserId' => 1]);
+    }
 
     /**
      * Test index method
@@ -37,7 +44,19 @@ class ServicesControllerTest extends TestCase
      */
     public function testIndex(): void
     {
-        $this->markTestIncomplete('Not implemented yet.');
+        $this->get('/services');
+
+        $this->assertResponseOk();
+        $this->assertResponseContains('data-service-tile');
+        $this->assertResponseContains('Appliquer les filtres');
+    }
+
+    public function testIndexFiltersServices(): void
+    {
+        $this->get('/services?q=Lorem');
+
+        $this->assertResponseOk();
+        $this->assertResponseContains('Lorem ipsum dolor sit amet');
     }
 
     /**

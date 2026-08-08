@@ -284,13 +284,34 @@ $ribbonCommandContent = static function (string $icon, string $label) use ($ribb
                         <?php endif; ?>
                     <?php endif; ?>
                 <?php elseif ($activeTab === 'service') : ?>
-                    <div class="orbit-command-group orbit-command-group-labeled" aria-label="<?= h(__('Service')) ?>">
+                    <?php if (!empty($orbitCanAdmin)) : ?>
+                    <div class="orbit-command-group orbit-command-group-labeled" aria-label="<?= h(__('Services')) ?>">
                         <div class="orbit-command-set">
-                            <?= $this->Html->link($ribbonCommandContent('new-project', (string)__('Nouveau projet')), ['controller' => 'Projects', 'action' => 'add'], ['class' => 'orbit-command orbit-command-large orbit-command-primary', 'escape' => false]) ?>
-                            <?= $this->Html->link($ribbonCommandContent('project', (string)__('Projets')), ['controller' => 'Projects', 'action' => 'index'], ['class' => 'orbit-command orbit-command-small', 'escape' => false]) ?>
+                            <?= $this->Html->link($ribbonCommandContent('service', (string)__('Nouveau service')), ['controller' => 'Services', 'action' => 'add'], ['class' => 'orbit-command orbit-command-large orbit-command-primary', 'escape' => false]) ?>
                         </div>
-                        <div class="orbit-command-group-label"><?= h(__('Service')) ?></div>
+                        <div class="orbit-command-group-label"><?= h(__('Services')) ?></div>
                     </div>
+                    <?php endif; ?>
+                    <?php if ($controller === 'Services' && $action === 'index') : ?>
+                    <div class="orbit-command-group orbit-command-group-labeled" aria-label="<?= h(__('Service sélectionné')) ?>">
+                        <div class="orbit-command-set">
+                            <button class="orbit-command orbit-command-large" type="button" data-service-list-command="open" disabled><?= $ribbonCommandContent('service', (string)__('Ouvrir')) ?></button>
+                            <button class="orbit-command orbit-command-large" type="button" data-service-list-command="capacity" disabled><?= $ribbonCommandContent('capacity', (string)__('Capacité')) ?></button>
+                            <div class="orbit-command-stack">
+                                <button class="orbit-command orbit-command-small" type="button" data-service-list-command="projects" disabled><?= $ribbonCommandContent('project', (string)__('Projets')) ?></button>
+                                <button class="orbit-command orbit-command-small" type="button" data-service-list-command="edit" disabled><?= $ribbonCommandContent('edit', (string)__('Modifier')) ?></button>
+                                <button class="orbit-command orbit-command-small orbit-command-danger" type="button" data-service-list-command="delete" disabled><?= $ribbonCommandContent('delete', (string)__('Supprimer')) ?></button>
+                            </div>
+                        </div>
+                        <div class="orbit-command-group-label"><?= h(__('Service sélectionné')) ?></div>
+                    </div>
+                    <div class="orbit-command-group orbit-command-group-labeled" aria-label="<?= h(__('Affichage')) ?>">
+                        <div class="orbit-command-set">
+                            <button class="orbit-command orbit-command-large" type="button" data-service-filter-toggle aria-expanded="false"><?= $ribbonCommandContent('filter', (string)__('Filtres')) ?></button>
+                        </div>
+                        <div class="orbit-command-group-label"><?= h(__('Affichage')) ?></div>
+                    </div>
+                    <?php endif; ?>
                 <?php elseif ($activeTab === 'department') : ?>
                     <div class="orbit-command-group orbit-command-group-labeled" aria-label="<?= h(__('Département')) ?>">
                         <div class="orbit-command-set">
