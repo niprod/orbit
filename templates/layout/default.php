@@ -89,7 +89,7 @@ $ribbonCommandContent = static function (string $icon, string $label) use ($ribb
         <?= $cakeDescription ?>:
         <?= $this->fetch('title') ?>
     </title>
-    <?= $this->Html->meta('icon') ?>
+    <link rel="icon" href="<?= $this->Url->build('/favicon.svg') ?>" type="image/svg+xml">
     <meta name="csrfToken" content="<?= h((string)$this->request->getAttribute('csrfToken')) ?>">
 
     <?= $this->Html->css('normalize.min') ?>
