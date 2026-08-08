@@ -14,7 +14,19 @@
     <testsuites>
         <!-- Keep tests in sync with application changes; add or update coverage when behaviour changes. -->
         <testsuite name="app">
-            <directory suffix="Test.php">tests/TestCase</directory>
+            <!-- Only completed tests belong here; do not add Bake placeholders that call markTestIncomplete(). -->
+            <file>tests/TestCase/ApplicationTest.php</file>
+            <file>tests/TestCase/Controller/AuthorizationControllerTest.php</file>
+            <file>tests/TestCase/Controller/CapacityControllerTest.php</file>
+            <file>tests/TestCase/Controller/EmployeeRoleAssignmentsControllerTest.php</file>
+            <file>tests/TestCase/Controller/EmployeeTeamAssignmentsControllerTest.php</file>
+            <file>tests/TestCase/Controller/EmployeesControllerTest.php</file>
+            <file>tests/TestCase/Controller/PagesControllerTest.php</file>
+            <file>tests/TestCase/Controller/SessionControllerTest.php</file>
+            <file>tests/TestCase/Model/Table/ActivitiesTableTest.php</file>
+            <file>tests/TestCase/Model/Table/ActivityRoleLoadsTableTest.php</file>
+            <file>tests/TestCase/Model/Table/ProjectsTableTest.php</file>
+            <file>tests/TestCase/Service/WebauthnServiceTest.php</file>
         </testsuite>
         <!-- Add plugin test suites here. -->
     </testsuites>

@@ -30,6 +30,7 @@ class EmployeesControllerTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->session(['Orbit.authenticatedUserId' => 1]);
 
         $this->getTableLocator()->get('EmployeeRoleAssignments')->deleteAll([]);
         $this->getTableLocator()->get('EmployeeTeamAssignments')->deleteAll([]);
@@ -143,7 +144,7 @@ class EmployeesControllerTest extends TestCase
     public function testServiceManagerDoesNotSeeDepartmentManagementActions(): void
     {
         $this->createManagedOrganizationScenario();
-        $this->session(['Orbit.currentUserId' => 20]);
+        $this->session(['Orbit.authenticatedUserId' => 20]);
 
         $this->get('/employees');
 
@@ -161,7 +162,7 @@ class EmployeesControllerTest extends TestCase
     public function testDepartmentManagerSeesDepartmentRoleAndTeamManagementActions(): void
     {
         $this->createManagedOrganizationScenario(departmentResponsibleUserId: 20);
-        $this->session(['Orbit.currentUserId' => 20]);
+        $this->session(['Orbit.authenticatedUserId' => 20]);
 
         $this->get('/employees');
 
@@ -179,7 +180,7 @@ class EmployeesControllerTest extends TestCase
     {
         $this->createEmployeeAllocationScenario();
         $this->createManagedOrganizationScenario();
-        $this->session(['Orbit.currentUserId' => 20]);
+        $this->session(['Orbit.authenticatedUserId' => 20]);
 
         $this->enableCsrfToken();
         $this->post('/employees/add-team-assignment', [
@@ -199,7 +200,7 @@ class EmployeesControllerTest extends TestCase
     public function testServiceManagerCannotCreateTeamInResponsibleService(): void
     {
         $this->createManagedOrganizationScenario();
-        $this->session(['Orbit.currentUserId' => 20]);
+        $this->session(['Orbit.authenticatedUserId' => 20]);
         $this->enableCsrfToken();
 
         $this->post('/teams/add', [
@@ -445,17 +446,6 @@ class EmployeesControllerTest extends TestCase
     private function createEmployeeAllocationScenario(): void
     {
         $now = '2026-06-27 10:00:00';
-
-        $this->getTableLocator()->get('Roles')->insertQuery()
-            ->insert(['id', 'department_id', 'name', 'created_at', 'updated_at'])
-            ->values([
-                'id' => 2,
-                'department_id' => 1,
-                'name' => 'Product owner',
-                'created_at' => $now,
-                'updated_at' => $now,
-            ])
-            ->execute();
 
         $this->getTableLocator()->get('Employees')->insertQuery()
             ->insert(['id', 'first_name', 'last_name', 'email', 'start_date', 'end_date', 'created_at', 'updated_at'])

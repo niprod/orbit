@@ -27,6 +27,7 @@ class EmployeeTeamAssignmentsControllerTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->session(['Orbit.authenticatedUserId' => 1]);
 
         $this->getTableLocator()->get('EmployeeTeamAssignments')->deleteAll([]);
         $this->getTableLocator()->get('Employees')->deleteAll([]);
