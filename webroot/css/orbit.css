@@ -1429,6 +1429,39 @@ textarea {
     margin: 0;
 }
 
+.orbit-project-browser { padding: 18px; }
+.orbit-selection-status { margin: 0; color: var(--orbit-muted); font-size: 13px; font-weight: 600; }
+.orbit-project-filters { margin: 0 0 16px; padding: 14px; border: 1px solid var(--orbit-border); border-radius: 6px; background: var(--orbit-surface-muted); }
+.orbit-project-filter-grid { display: grid; grid-template-columns: repeat(4, minmax(160px, 1fr)); gap: 10px 14px; }
+.orbit-project-filter-grid .input, .orbit-project-filter-grid .select { margin: 0; }
+.orbit-project-filter-grid label { margin-bottom: 4px; color: var(--orbit-muted); font-size: 12px; font-weight: 700; }
+.orbit-project-filter-grid input, .orbit-project-filter-grid select { height: 34px; margin: 0; font-size: 13px; }
+.orbit-project-filter-actions { display: flex; gap: 8px; margin-top: 12px; }
+.orbit-project-filter-actions .button, .orbit-project-filter-actions button { min-height: 32px; height: 32px; line-height: 30px; margin: 0; padding: 0 12px; }
+.orbit-project-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+.orbit-project-stats .card { padding: 10px 12px; }
+.orbit-project-stats .card strong { display: block; color: var(--orbit-accent-dark); font-size: 20px; }
+.orbit-project-stats .card div { color: var(--orbit-muted); font-size: 12px; }
+.orbit-project-tile-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(245px, 1fr)); gap: 14px; }
+.orbit-project-tile { min-height: 188px; display: flex; flex-direction: column; border: 1px solid var(--orbit-border); border-radius: 6px; background: #fff; box-shadow: 0 1px 2px rgba(16, 24, 40, .05); cursor: pointer; padding: 14px; transition: border-color .14s ease, box-shadow .14s ease, transform .14s ease; }
+.orbit-project-tile:hover { border-color: var(--orbit-accent); box-shadow: 0 5px 14px rgba(24, 90, 189, .13); transform: translateY(-1px); }
+.orbit-project-tile:focus-visible { outline: 3px solid rgba(24, 90, 189, .3); outline-offset: 2px; }
+.orbit-project-tile[aria-selected="true"] { border-color: var(--orbit-accent); background: #f4f8ff; box-shadow: inset 0 0 0 1px var(--orbit-accent), 0 5px 14px rgba(24, 90, 189, .15); }
+.orbit-project-tile-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.orbit-project-code { color: var(--orbit-muted); font-size: 11px; font-weight: 800; letter-spacing: .04em; }
+.orbit-project-status { border-radius: 99px; padding: 3px 7px; font-size: 11px; font-weight: 700; }
+.orbit-project-status.is-draft { background: #fff4ce; color: #7a5b00; }
+.orbit-project-status.is-active { background: #dcfae6; color: #087443; }
+.orbit-project-status.is-archived { background: #eaecf0; color: #475467; }
+.orbit-project-tile h2 { margin: 13px 0 4px; color: var(--orbit-text); font-size: 17px; font-weight: 700; line-height: 1.3; }
+.orbit-project-tile-scope { margin: 0; color: var(--orbit-muted); font-size: 12px; }
+.orbit-project-tile-planning { display: grid; gap: 2px; margin-top: auto; padding-top: 14px; border-top: 1px solid var(--orbit-border); }
+.orbit-project-tile-planning span, .orbit-project-tile-hint { color: var(--orbit-muted); font-size: 11px; }
+.orbit-project-tile-planning strong { color: var(--orbit-text); font-size: 12px; }
+.orbit-project-tile-hint { margin: 10px 0 0; }
+.orbit-empty-state { padding: 36px 20px; border: 1px dashed var(--orbit-border-strong); border-radius: 6px; color: var(--orbit-muted); text-align: center; }
+.orbit-empty-state h2 { margin-bottom: 6px; color: var(--orbit-text); font-size: 18px; }
+
 .orbit-checkbox-panel label {
     display: inline-flex;
     align-items: center;
@@ -2265,9 +2298,25 @@ table th {
         grid-template-columns: 1fr;
     }
 
+    .orbit-project-filter-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .orbit-project-stats {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
     .orbit-field-note {
         min-height: 0;
     }
+}
+
+@media (max-width: 560px) {
+    .orbit-project-browser { padding: 14px; }
+    .orbit-project-filter-grid, .orbit-project-stats { grid-template-columns: 1fr; }
+    .orbit-project-filter-actions { align-items: stretch; flex-direction: column; }
+    .orbit-project-filter-actions .button, .orbit-project-filter-actions button { width: 100%; }
+    .orbit-project-tile-grid { grid-template-columns: 1fr; }
 }
 
 /* Keep the unauthenticated experience blue; burgundy is admin-only. */

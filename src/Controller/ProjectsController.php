@@ -21,15 +21,48 @@ class ProjectsController extends AppController
         $scope = (string)$this->request->getQuery('scope', '');
         $departmentId = $this->request->getQuery('department_id');
         $serviceId = $this->request->getQuery('service_id');
+        $teamId = $this->request->getQuery('team_id');
+        $search = trim((string)$this->request->getQuery('q', ''));
+        $status = (string)$this->request->getQuery('status', '');
+        $organizationLevel = (string)$this->request->getQuery('organization_level', '');
+        $planningStatus = (string)$this->request->getQuery('planning_status', '');
         $isSocietyScope = $scope === 'society';
 
         $visibleProjects = $this->accessibleProjectsQuery($this->Projects->find());
         if ($isSocietyScope) {
             $visibleProjects->where(['Projects.organization_level' => 'society']);
-        } elseif ($departmentId !== null && $departmentId !== '') {
+        }
+        if ($departmentId !== null && $departmentId !== '') {
             $visibleProjects->where(['Projects.department_id' => $departmentId]);
-        } elseif ($serviceId !== null && $serviceId !== '') {
+        }
+        if ($serviceId !== null && $serviceId !== '') {
             $visibleProjects->where(['Projects.service_id' => $serviceId]);
+        }
+        if ($teamId !== null && $teamId !== '') {
+            $visibleProjects->where(['Projects.team_id' => $teamId]);
+        }
+        if ($search !== '') {
+            $visibleProjects->where([
+                'OR' => [
+                    'Projects.name LIKE' => '%' . $search . '%',
+                    'Projects.code LIKE' => '%' . $search . '%',
+                ],
+            ]);
+        }
+        if (in_array($status, ['draft', 'active', 'archived'], true)) {
+            $visibleProjects->where(['Projects.status' => $status]);
+        }
+        if (in_array($organizationLevel, ['team', 'service', 'department', 'society'], true)) {
+            $visibleProjects->where(['Projects.organization_level' => $organizationLevel]);
+        }
+        if (in_array($planningStatus, ['draft', 'published', 'archived'], true)) {
+            $projectIdsWithPlanningStatus = $this->Projects->ProjectVersions->find()
+                ->select(['project_id'])
+                ->where(['status' => $planningStatus]);
+            $visibleProjects->where(['Projects.id IN' => $projectIdsWithPlanningStatus]);
+        } elseif ($planningStatus === 'none') {
+            $projectIdsWithVersions = $this->Projects->ProjectVersions->find()->select(['project_id']);
+            $visibleProjects->where(['Projects.id NOT IN' => $projectIdsWithVersions]);
         }
 
         $query = (clone $visibleProjects)
@@ -58,8 +91,25 @@ class ProjectsController extends AppController
             'active' => (clone $visibleProjects)->where(['Projects.status' => 'active'])->count(),
             'archived' => (clone $visibleProjects)->where(['Projects.status' => 'archived'])->count(),
         ];
+        $departments = $this->Projects->Departments->find('list', limit: 200)
+            ->orderBy(['Departments.name' => 'ASC'])
+            ->all();
+        $services = $this->Projects->Services->find('list', limit: 200)
+            ->orderBy(['Services.name' => 'ASC'])
+            ->all();
+        $teams = $this->Projects->Teams->find('list', limit: 200)
+            ->orderBy(['Teams.name' => 'ASC'])
+            ->all();
 
-        $this->set(compact('projects', 'stats', 'isSocietyScope', 'manageableProjectIds'));
+        $this->set(compact(
+            'projects',
+            'stats',
+            'isSocietyScope',
+            'manageableProjectIds',
+            'departments',
+            'services',
+            'teams',
+        ));
 
         return null;
     }

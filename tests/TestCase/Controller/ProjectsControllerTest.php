@@ -55,6 +55,17 @@ class ProjectsControllerTest extends TestCase
         $this->assertResponseOk();
         $this->assertResponseContains('Modifier');
         $this->assertResponseContains('Supprimer');
+        $this->assertResponseContains('data-project-tile');
+        $this->assertResponseContains('Appliquer les filtres');
+    }
+
+    public function testIndexFiltersProjectsWithoutPlanning(): void
+    {
+        $this->get('/projects?planning_status=none');
+
+        $this->assertResponseOk();
+        $this->assertResponseContains('Department Project');
+        $this->assertResponseNotContains('Society Program');
     }
 
     /**

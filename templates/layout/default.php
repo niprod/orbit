@@ -54,6 +54,7 @@ $ribbonIcons = [
     'delete' => '<svg viewBox="0 0 32 32" focusable="false"><path class="orbit-icon-danger" d="M11 11l10 10M21 11L11 21"/><path class="orbit-icon-line" d="M8 8h16M13 8V6h6v2M10 11l1 15h10l1-15"/></svg>',
     'department' => '<svg viewBox="0 0 32 32" focusable="false"><path class="orbit-icon-paper" d="M6 8h20v18H6z"/><path class="orbit-icon-line" d="M11 26V6h10v20M10 13h3M10 18h3M19 13h3M19 18h3"/><path class="orbit-icon-accent-fill" d="M14 22h4v4h-4z"/></svg>',
     'edit' => '<svg viewBox="0 0 32 32" focusable="false"><path class="orbit-icon-paper" d="M7 6h15v20H7z"/><path class="orbit-icon-line" d="M11 12h8M11 17h6"/><path class="orbit-icon-accent" d="M18 23l6-6 3 3-6 6-4 1z"/></svg>',
+    'filter' => '<svg viewBox="0 0 32 32" focusable="false"><path class="orbit-icon-paper" d="M6 7h20l-8 9v7l-4 2v-9z"/><path class="orbit-icon-line" d="M6 7h20l-8 9v7l-4 2v-9z"/><path class="orbit-icon-accent" d="M22 21h6M25 18v6"/></svg>',
     'milestone' => '<svg viewBox="0 0 32 32" focusable="false"><path class="orbit-icon-line" d="M9 6v22M10 8h14l-3 5 3 5H10"/><path class="orbit-icon-accent-fill" d="M11 10h9l-2 3 2 3h-9z"/></svg>',
     'new-project' => '<svg viewBox="0 0 32 32" focusable="false"><path class="orbit-icon-paper" d="M6 8h20v18H6z"/><path class="orbit-icon-line" d="M6 14h20M13 8v18"/><path class="orbit-icon-accent" d="M21 20h6M24 17v6"/></svg>',
     'new-version' => '<svg viewBox="0 0 32 32" focusable="false"><path class="orbit-icon-paper" d="M8 7h13l4 4v16H8z"/><path class="orbit-icon-line" d="M21 7v5h5M12 16h8M12 20h6"/><path class="orbit-icon-accent" d="M22 23h5M24.5 20.5v5"/></svg>',
@@ -112,7 +113,13 @@ $ribbonCommandContent = static function (string $icon, string $label) use ($ribb
                     <span><?= h((string)$currentRole) ?></span>
                 </div>
                 <?= $this->Form->postLink(__('Déconnexion'), ['controller' => 'Session', 'action' => 'clearUser'], ['class' => 'orbit-clear-user']) ?>
-                <?php if (!empty($orbitAuthenticatedAdmin)) : ?><?= $this->Form->create(null, ['url' => ['controller' => 'Session', 'action' => 'switchUser'], 'class' => 'orbit-user-switch']) ?><?= $this->Form->hidden('return_url', ['value' => $this->request->getRequestTarget()]) ?><?= $this->Form->select('user_id', $orbitUsers ?? [], ['empty' => __('Reprendre mon identité'), 'aria-label' => __('Impersonation')]) ?><?= $this->Form->button(__('Imiter')) ?><?= $this->Form->end() ?><?php endif; ?>
+                <?php if (!empty($orbitAuthenticatedAdmin)) : ?>
+                    <?= $this->Form->create(null, ['url' => ['controller' => 'Session', 'action' => 'switchUser'], 'class' => 'orbit-user-switch']) ?>
+                    <?= $this->Form->hidden('return_url', ['value' => $this->request->getRequestTarget()]) ?>
+                    <?= $this->Form->select('user_id', $orbitUsers ?? [], ['empty' => __('Reprendre mon identité'), 'aria-label' => __('Impersonation')]) ?>
+                    <?= $this->Form->button(__('Imiter')) ?>
+                    <?= $this->Form->end() ?>
+                <?php endif; ?>
             </div>
         </header>
 
@@ -255,6 +262,26 @@ $ribbonCommandContent = static function (string $icon, string $label) use ($ribb
                             </div>
                             <div class="orbit-command-group-label"><?= h(__('Projets')) ?></div>
                         </div>
+                        <?php if ($controller === 'Projects' && $action === 'index') : ?>
+                        <div class="orbit-command-group orbit-command-group-labeled" aria-label="<?= h(__('Projet sélectionné')) ?>">
+                            <div class="orbit-command-set">
+                                <button class="orbit-command orbit-command-large" type="button" data-project-list-command="open" disabled><?= $ribbonCommandContent('project', (string)__('Ouvrir')) ?></button>
+                                <button class="orbit-command orbit-command-large" type="button" data-project-list-command="edit" disabled><?= $ribbonCommandContent('edit', (string)__('Modifier')) ?></button>
+                                <div class="orbit-command-stack">
+                                    <button class="orbit-command orbit-command-small" type="button" data-project-list-command="create-version" disabled><?= $ribbonCommandContent('new-version', (string)__('Nouvelle version')) ?></button>
+                                    <button class="orbit-command orbit-command-small orbit-command-secondary" type="button" data-project-list-command="archive" disabled><?= $ribbonCommandContent('archive', (string)__('Archiver')) ?></button>
+                                    <button class="orbit-command orbit-command-small orbit-command-danger" type="button" data-project-list-command="delete" disabled><?= $ribbonCommandContent('delete', (string)__('Supprimer')) ?></button>
+                                </div>
+                            </div>
+                            <div class="orbit-command-group-label"><?= h(__('Projet sélectionné')) ?></div>
+                        </div>
+                        <div class="orbit-command-group orbit-command-group-labeled" aria-label="<?= h(__('Affichage')) ?>">
+                            <div class="orbit-command-set">
+                                <button class="orbit-command orbit-command-large" type="button" data-project-filter-toggle aria-expanded="true"><?= $ribbonCommandContent('filter', (string)__('Filtres')) ?></button>
+                            </div>
+                            <div class="orbit-command-group-label"><?= h(__('Affichage')) ?></div>
+                        </div>
+                        <?php endif; ?>
                     <?php endif; ?>
                 <?php elseif ($activeTab === 'service') : ?>
                     <div class="orbit-command-group orbit-command-group-labeled" aria-label="<?= h(__('Service')) ?>">
