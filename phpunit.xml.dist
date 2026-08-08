@@ -12,6 +12,7 @@
 
     <!-- Add any additional test suites you want to run here -->
     <testsuites>
+        <!-- Keep tests in sync with application changes; add or update coverage when behaviour changes. -->
         <testsuite name="app">
             <directory suffix="Test.php">tests/TestCase</directory>
         </testsuite>
