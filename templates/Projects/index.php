@@ -27,7 +27,7 @@ $query = $this->request->getQueryParams();
         <p class="orbit-selection-status" data-project-selection-status aria-live="polite"><?= __('Aucun projet sélectionné') ?></p>
     </div>
 
-    <form class="orbit-project-filters" method="get" data-project-filters>
+    <form class="orbit-project-filters" method="get" data-project-filters hidden>
         <?php if ($isSocietyScope) : ?>
             <?= $this->Form->hidden('scope', ['value' => 'society']) ?>
         <?php endif; ?>
@@ -133,7 +133,13 @@ $query = $this->request->getQueryParams();
         const form = document.getElementById(`orbit-project-${action}-form`);
         if (form) { form.action = selected.dataset[`project${action.split('-').map((part) => part[0].toUpperCase() + part.slice(1)).join('')}Url`]; form.submit(); }
     }));
-    filterToggle?.addEventListener('click', () => { const hidden = filters.hidden = !filters.hidden; filterToggle.setAttribute('aria-expanded', String(!hidden)); });
+    const setFiltersVisible = (visible) => {
+        filters.hidden = !visible;
+        filterToggle?.setAttribute('aria-expanded', String(visible));
+        filterToggle?.classList.toggle('is-active', visible);
+    };
+    filterToggle?.addEventListener('click', () => setFiltersVisible(filters.hidden));
+    setFiltersVisible(false);
     refresh();
 })();
 </script>

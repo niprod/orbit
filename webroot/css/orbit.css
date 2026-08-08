@@ -483,6 +483,14 @@ textarea {
     background: var(--orbit-accent-soft);
 }
 
+.orbit-ribbon .orbit-command.is-active,
+.orbit-ribbon .orbit-command.is-active:hover {
+    border-color: var(--orbit-accent);
+    background: var(--orbit-accent-soft);
+    box-shadow: inset 0 -2px 0 var(--orbit-accent);
+    color: var(--orbit-accent-dark);
+}
+
 .orbit-ribbon .orbit-command-primary,
 .orbit-ribbon .orbit-command-danger,
 .orbit-ribbon .orbit-command-secondary {

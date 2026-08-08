@@ -277,7 +277,7 @@ $ribbonCommandContent = static function (string $icon, string $label) use ($ribb
                         </div>
                         <div class="orbit-command-group orbit-command-group-labeled" aria-label="<?= h(__('Affichage')) ?>">
                             <div class="orbit-command-set">
-                                <button class="orbit-command orbit-command-large" type="button" data-project-filter-toggle aria-expanded="true"><?= $ribbonCommandContent('filter', (string)__('Filtres')) ?></button>
+                                <button class="orbit-command orbit-command-large" type="button" data-project-filter-toggle aria-expanded="false"><?= $ribbonCommandContent('filter', (string)__('Filtres')) ?></button>
                             </div>
                             <div class="orbit-command-group-label"><?= h(__('Affichage')) ?></div>
                         </div>
