@@ -17,6 +17,7 @@ class EmployeeTeamAssignmentsControllerTest extends TestCase
      */
     protected array $fixtures = [
         'app.Users',
+        'app.UserPermissions',
         'app.Departments',
         'app.Services',
         'app.Teams',
