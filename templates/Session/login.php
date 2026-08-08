@@ -1,6 +1,6 @@
 <?php $this->assign('title', 'Connexion'); ?>
 <main class="orbit-login">
-    <section class="orbit-login-brand"><div><span class="orbit-login-mark">O</span><h1>Orbit</h1><p>Solution de planification légère</p></div></section>
+    <section class="orbit-login-brand"><div><img class="orbit-login-mark" src="<?= $this->Url->build('/img/orbit-logo.svg') ?>" alt=""><h1>Orbit</h1><p>Solution de planification légère</p></div></section>
     <section class="orbit-login-panel"><div class="orbit-login-card">
         <?= $this->Flash->render() ?>
         <?php if (!$hasAdmin) : ?>

@@ -103,7 +103,7 @@ $ribbonCommandContent = static function (string $icon, string $label) use ($ribb
     <div class="orbit-app">
         <header class="orbit-topbar<?= !empty($orbitAuthenticatedAdmin) ? ' orbit-topbar-admin' : '' ?>">
             <?= $this->Html->link(
-                '<span class="orbit-brand-mark">O</span><span>Orbit</span>' . (!empty($orbitAuthenticatedAdmin) ? '<span class="orbit-admin-mode">Mode Administrateur</span>' : ''),
+                $this->Html->image('/img/orbit-logo.svg', ['class' => 'orbit-brand-mark', 'alt' => '']) . '<span>Orbit</span>' . (!empty($orbitAuthenticatedAdmin) ? '<span class="orbit-admin-mode">Mode Administrateur</span>' : ''),
                 ['controller' => 'Projects', 'action' => 'index'],
                 ['class' => 'orbit-brand', 'escape' => false],
             ) ?>

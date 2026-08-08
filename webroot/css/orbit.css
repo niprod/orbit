@@ -141,7 +141,7 @@ textarea {
 .orbit-login-body { margin: 0; min-height: 100vh; background: #f7f4f2; font-family: Arial, sans-serif; }
 .orbit-login { min-height: 100vh; display: grid; grid-template-columns: 1fr 1fr; }
 .orbit-login-brand { background: linear-gradient(135deg, #581022, #8e2341); color: #fff; display: flex; align-items: center; padding: 12%; }
-.orbit-login-mark { display: inline-grid; place-items: center; width: 52px; height: 52px; border: 1px solid #fff8; border-radius: 14px; font-size: 30px; font-weight: 700; }
+.orbit-login-mark { display: block; width: 52px; height: 52px; object-fit: contain; filter: brightness(0) invert(1); }
 .orbit-login-brand h1 { margin: 24px 0 8px; font-size: clamp(48px, 8vw, 88px); letter-spacing: -.06em; }.orbit-login-brand p { margin: 0; font-size: 20px; color: #f7dce3; }
 .orbit-login-panel { display: flex; align-items: center; justify-content: center; padding: 36px; }.orbit-login-card { width: min(100%, 430px); }.orbit-login-card h2 { font-size: 34px; margin: 8px 0 12px; color: #241d20; }.orbit-login-card p { color: #6a6064; line-height: 1.5; }.orbit-login-kicker { text-transform: uppercase; letter-spacing: .13em; font-size: 12px; font-weight: 700; color: #8e2341 !important; }.orbit-login-card label { font-weight: 700; color: #33282c; }.orbit-login-card input { width: 100%; box-sizing: border-box; border: 1px solid #d7cdd0; border-radius: 8px; padding: 13px; margin: 7px 0 20px; }.orbit-login-primary,.orbit-login-secondary { width: 100%; padding: 14px; border-radius: 8px; font-weight: 700; cursor: pointer; }.orbit-login-primary { border: 0; background: #7b1732; color: white; }.orbit-login-secondary { margin-top: 12px; border: 1px solid #cbbec2; background: white; color: #5c2735; }.orbit-login-secondary:disabled { opacity: .6; cursor: not-allowed; }.orbit-login-email { font-weight: 700; color: #33282c !important; }.orbit-login-help { text-align: center; font-size: 13px; margin-top: 18px; }
 @media (max-width: 720px) { .orbit-login { grid-template-columns: 1fr; }.orbit-login-brand { min-height: 30vh; padding: 10%; }.orbit-login-brand h1 { font-size: 52px; }.orbit-login-panel { align-items: flex-start; padding: 42px 24px; } }
@@ -163,11 +163,9 @@ textarea {
 .orbit-brand-mark {
     width: 28px;
     height: 28px;
-    display: inline-grid;
-    place-items: center;
-    border-radius: 6px;
-    background: rgba(255, 255, 255, 0.18);
-    border: 1px solid rgba(255, 255, 255, 0.32);
+    display: block;
+    object-fit: contain;
+    filter: brightness(0) invert(1);
 }
 
 .orbit-topbar-user {
