@@ -6,6 +6,7 @@ namespace App\Controller;
 use Cake\Http\Response;
 use Cake\I18n\FrozenTime;
 use Cake\ORM\Query\SelectQuery;
+use DateTimeImmutable;
 use RuntimeException;
 use Throwable;
 
@@ -79,13 +80,23 @@ class ProjectsController extends AppController
                 'Services',
                 'Teams',
                 'ProjectVersions' => function (SelectQuery $versionQuery): SelectQuery {
-                    return $versionQuery->orderBy(['ProjectVersions.created_at' => 'DESC', 'ProjectVersions.id' => 'DESC']);
+                    return $versionQuery
+                        ->contain(['Activities' => function (SelectQuery $activityQuery): SelectQuery {
+                            return $activityQuery->contain(['ActivityRoleLoads']);
+                        }])
+                        ->orderBy(['ProjectVersions.created_at' => 'DESC', 'ProjectVersions.id' => 'DESC']);
                 },
             ])
             ->orderBy(['Projects.name' => 'ASC', 'Projects.id' => 'ASC'])
             ->all()
             ->toList();
         [$projects, $projectDepths] = $this->orderProjectsAsVisibleTree($projects);
+        $months = $scope === '' ? [] : $this->buildOverviewMonths();
+        $monthGroups = [];
+        foreach ($months as $month) {
+            $monthGroups[$month['year']]['months'][] = $month;
+        }
+        $overviewProjectRows = $scope === '' ? [] : $this->buildOverviewProjectRows($projects, $projectDepths, $months);
         $manageableProjectIds = [];
         foreach ($projects as $project) {
             if ($this->canManageProject($project)) {
@@ -111,6 +122,9 @@ class ProjectsController extends AppController
             'overviewAccess',
             'manageableProjectIds',
             'projectDepths',
+            'months',
+            'monthGroups',
+            'overviewProjectRows',
             'departments',
             'services',
             'teams',
@@ -118,6 +132,49 @@ class ProjectsController extends AppController
         ));
 
         return null;
+    }
+
+    /** @return array<int, array{key: string, shortLabel: string, year: string}> */
+    private function buildOverviewMonths(): array
+    {
+        $labels = [1 => 'janv', 2 => 'févr', 3 => 'mars', 4 => 'avr', 5 => 'mai', 6 => 'juin', 7 => 'juil', 8 => 'août', 9 => 'sept', 10 => 'oct', 11 => 'nov', 12 => 'déc'];
+        $current = new DateTimeImmutable('first day of this month');
+        $start = $current->modify('-1 year')->modify('first day of January');
+        $end = $current->modify('+2 years')->modify('last day of December');
+        $months = [];
+        for ($cursor = $start; $cursor <= $end; $cursor = $cursor->modify('+1 month')) {
+            $months[] = ['key' => $cursor->format('Y-m'), 'shortLabel' => $labels[(int)$cursor->format('n')] ?? $cursor->format('m'), 'year' => $cursor->format('Y')];
+        }
+
+        return $months;
+    }
+
+    /**
+     * @param array<int, \App\Model\Entity\Project> $projects
+     * @param array<int, int> $projectDepths
+     * @param array<int, array{key: string}> $months
+     * @return array<int, array{project: \App\Model\Entity\Project, depth: int, month_totals: array<string, float>, total: float}>
+     */
+    private function buildOverviewProjectRows(array $projects, array $projectDepths, array $months): array
+    {
+        $rows = [];
+        foreach ($projects as $project) {
+            $totals = array_fill_keys(array_column($months, 'key'), 0.0);
+            $version = $project->project_versions[0] ?? null;
+            foreach ($version?->activities ?? [] as $activity) {
+                foreach ($activity->activity_role_loads ?? [] as $load) {
+                    if (array_key_exists($load->month_key, $totals)) {
+                        $totals[$load->month_key] += (float)$load->load_value;
+                    }
+                }
+            }
+            foreach ($totals as $month => $total) {
+                $totals[$month] = round($total, 2);
+            }
+            $rows[] = ['project' => $project, 'depth' => $projectDepths[(int)$project->id] ?? 0, 'month_totals' => $totals, 'total' => round(array_sum($totals), 2)];
+        }
+
+        return $rows;
     }
 
     private function applyOverviewScope(SelectQuery $query, string $scope): void

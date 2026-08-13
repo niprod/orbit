@@ -119,6 +119,7 @@ class ProjectsControllerTest extends TestCase
 
         $this->get('/projects?scope=service');
         $this->assertResponseOk();
+        $this->assertResponseContains('orbit-project-overview-grid');
         $this->assertResponseContains('Service Project');
         $this->assertResponseContains('Second Service Project');
         $this->assertResponseNotContains('Department Project');

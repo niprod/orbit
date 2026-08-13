@@ -24,6 +24,11 @@ $statusLabels = ['draft' => __('Brouillon'), 'active' => __('Actif'), 'archived'
 $levelLabels = ['team' => __('Équipe'), 'service' => __('Service'), 'department' => __('Département'), 'society' => __('Société')];
 $planningLabels = ['draft' => __('Travail'), 'published' => __('Publié'), 'archived' => __('Archivé')];
 $hasActiveFilters = array_filter($filters, static fn(string $value): bool => $value !== '') !== [];
+if ($scope !== '') {
+    echo $this->element('Projects/overview', compact('pageTitle', 'pageDescription', 'months', 'monthGroups', 'overviewProjectRows'));
+
+    return;
+}
 ?>
 <div class="projects index content orbit-project-browser">
     <div class="orbit-page-header">
