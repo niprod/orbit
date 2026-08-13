@@ -35,12 +35,12 @@ $formatNumber = static fn(float $value): string => rtrim(rtrim(number_format($va
                 <?php endif; ?>
                 <?php foreach ($overviewProjectRows as $row): ?>
                     <?php $project = $row['project']; ?>
-                    <tr class="orbit-project-overview-row<?= $project->status === 'archived'
+                    <tr class="orbit-project-overview-row<?= in_array($project->status, ['archived', 'cancelled'], true)
                         ? ' orbit-project-overview-row--archived'
                         : '' ?>">
                         <td class="orbit-sticky-col orbit-project-task-col orbit-project-task-cell" style="--activity-level: <?= h((string)$row['depth']) ?>">
                             <a href="<?= h($this->Url->build(['action' => 'view', $project->id])) ?>" class="orbit-project-task-name"><?= h($project->name) ?></a>
-                            <?= $project->status === 'archived' ? ' ' . h(__('(Archivé)')) : '' ?>
+                            <?= $project->status === 'archived' ? ' ' . h(__('(Archivé)')) : ($project->status === 'cancelled' ? ' ' . h(__('(Annulé)')) : '') ?>
                         </td>
                         <td class="orbit-project-total-col orbit-project-sticky-5"><?= h($formatNumber($row['total'])) ?></td>
                         <?php foreach ($months as $month): ?>

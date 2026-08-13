@@ -132,7 +132,7 @@ class ProjectsControllerTest extends TestCase
         $this->assertResponseNotContains('Second Service Project');
     }
 
-    public function testDraftProjectIsOnlyVisibleToItsAttachedResponsible(): void
+    public function testUnpublishedProjectIsOnlyVisibleToItsAttachedResponsible(): void
     {
         $permissions = $this->getTableLocator()->get('UserPermissions');
         $permission = $permissions->get(1);
@@ -150,23 +150,46 @@ class ProjectsControllerTest extends TestCase
             $this->getTableLocator()->get('Projects')->newEntity([
                 'organization_level' => 'service',
                 'service_id' => 1,
-                'name' => 'Service Draft',
-                'code' => 'SERVICE-DRAFT',
+                'name' => 'Unpublished Service Project',
+                'code' => 'UNPUBLISHED-SERVICE',
                 'is_program' => false,
                 'has_level_skip' => false,
-                'status' => 'draft',
+                'status' => 'active',
             ])
         );
 
         $this->get('/projects');
-        $this->assertResponseNotContains('Service Draft');
+        $this->assertResponseNotContains('Unpublished Service Project');
 
         $services = $this->getTableLocator()->get('Services');
         $service = $services->get(1);
         $services->saveOrFail($services->patchEntity($service, ['responsible_user_id' => 1]));
 
         $this->get('/projects');
-        $this->assertResponseContains('Service Draft');
+        $this->assertResponseContains('Unpublished Service Project');
+    }
+
+    public function testPublishingCreatesANewDraftForFurtherWork(): void
+    {
+        $this->post('/projects/publish-version/1/1', ['comment' => 'Ready']);
+
+        $versions = $this->getTableLocator()->get('ProjectVersions')->find()
+            ->where(['project_id' => 1])
+            ->orderBy(['id' => 'DESC'])
+            ->all()
+            ->toList();
+        $this->assertSame('published', $this->getTableLocator()->get('ProjectVersions')->get(1)->status);
+        $this->assertSame('draft', $versions[0]->status);
+        $this->assertRedirect(['controller' => 'ProjectVersions', 'action' => 'view', $versions[0]->id]);
+    }
+
+    public function testArchivingARootProjectPropagatesToChildren(): void
+    {
+        $this->post('/projects/archive/1');
+
+        foreach ([1, 2, 3, 4] as $projectId) {
+            $this->assertSame('archived', $this->getTableLocator()->get('Projects')->get($projectId)->status);
+        }
     }
 
     /**
@@ -289,7 +312,7 @@ class ProjectsControllerTest extends TestCase
                 'code' => 'DELETE-ME',
                 'is_program' => true,
                 'has_level_skip' => false,
-                'status' => 'draft',
+                'status' => 'active',
             ])
         );
 

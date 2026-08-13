@@ -200,7 +200,7 @@ $ribbonCommandContent = static function (string $icon, string $label) use ($ribb
                             <div class="orbit-command-set">
                                 <button class="orbit-command orbit-command-large" type="button" data-modal-open="orbit-project-edit-modal"><?= $ribbonCommandContent('edit', (string)__('Modifier')) ?></button>
                                 <div class="orbit-command-stack">
-                                    <button class="orbit-command orbit-command-small orbit-command-secondary" type="button" data-submit-form="orbit-project-archive-form" data-confirm="<?= h(__('Archiver ce projet ? Les versions non publiées seront supprimées.')) ?>"><?= $ribbonCommandContent('archive', (string)__('Archiver')) ?></button>
+                                    <button class="orbit-command orbit-command-small orbit-command-secondary" type="button" data-submit-form="orbit-project-archive-form" data-confirm="<?= h(__('Archiver ce projet racine et ses enfants ? Les versions seront conservées en lecture seule.')) ?>"><?= $ribbonCommandContent('archive', (string)__('Archiver')) ?></button>
                                     <button class="orbit-command orbit-command-small orbit-command-danger" type="button" data-submit-form="orbit-project-delete-form" data-confirm="<?= h(__('Supprimer ce projet ?')) ?>"><?= $ribbonCommandContent('delete', (string)__('Supprimer')) ?></button>
                                 </div>
                             </div>

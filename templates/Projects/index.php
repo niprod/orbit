@@ -20,7 +20,7 @@ $pageDescription = match ($scope) {
     'society' => __('Vision consolidée des projets auxquels vous avez accès.'),
     default => __('Sélectionnez une tuile, puis utilisez les commandes du ruban.'),
 };
-$statusLabels = ['draft' => __('Brouillon'), 'active' => __('Actif'), 'archived' => __('Archivé')];
+$statusLabels = ['active' => __('Actif'), 'archived' => __('Archivé'), 'cancelled' => __('Annulé')];
 $levelLabels = ['team' => __('Équipe'), 'service' => __('Service'), 'department' => __('Département'), 'society' => __('Société')];
 $planningLabels = ['draft' => __('Travail'), 'published' => __('Publié'), 'archived' => __('Archivé')];
 $hasActiveFilters = array_filter($filters, static fn(string $value): bool => $value !== '') !== [];
@@ -59,9 +59,9 @@ if ($scope !== '') {
 
     <div class="orbit-project-stats">
         <div class="card"><strong><?= h((string)($stats['projects'] ?? 0)) ?></strong><div><?= __('Projets') ?></div></div>
-        <div class="card"><strong><?= h((string)($stats['draft'] ?? 0)) ?></strong><div><?= __('Brouillons') ?></div></div>
         <div class="card"><strong><?= h((string)($stats['active'] ?? 0)) ?></strong><div><?= __('Actifs') ?></div></div>
         <div class="card"><strong><?= h((string)($stats['archived'] ?? 0)) ?></strong><div><?= __('Archivés') ?></div></div>
+        <div class="card"><strong><?= h((string)($stats['cancelled'] ?? 0)) ?></strong><div><?= __('Annulés') ?></div></div>
     </div>
 
     <?php if (count($projects) === 0) : ?>

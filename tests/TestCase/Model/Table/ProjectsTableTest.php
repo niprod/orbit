@@ -173,7 +173,7 @@ class ProjectsTableTest extends TestCase
             'description' => null,
             'is_program' => true,
             'has_level_skip' => false,
-            'status' => 'draft',
+            'status' => 'active',
         ];
     }
 }

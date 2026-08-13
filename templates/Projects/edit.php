@@ -13,11 +13,6 @@ $levelOptions = [
     'department' => __('Département'),
     'society' => __('Société / programme'),
 ];
-$statusOptions = [
-    'draft' => __('Brouillon'),
-    'active' => __('Actif'),
-    'archived' => __('Archivé'),
-];
 $currentLevelLabel = $levelOptions[$project->organization_level] ?? $project->organization_level;
 ?>
 <div class="projects form content orbit-guided-form">
@@ -122,25 +117,9 @@ $currentLevelLabel = $levelOptions[$project->organization_level] ?? $project->or
         </div>
     </section>
 
-    <section class="orbit-form-section">
-        <div class="orbit-form-section-heading">
-            <span class="orbit-step">4</span>
-            <div>
-                <h2><?= __('Options de statut') ?></h2>
-                <p><?= __('Le statut pilote la visibilité métier du projet. Les versions de planning restent gérées depuis la fiche projet.') ?></p>
-            </div>
-        </div>
-        <div class="orbit-form-grid">
-            <?= $this->Form->control('status', [
-                'label' => __('Statut du projet'),
-                'options' => $statusOptions,
-                'required' => true,
-            ]) ?>
-            <div class="orbit-field-note">
-                <?= __('Brouillon pour préparer, actif pour suivre, archivé pour conserver en lecture seule.') ?>
-            </div>
-        </div>
-    </section>
+    <div class="orbit-alert orbit-alert-info">
+        <?= __('Le brouillon et la publication concernent les versions. L’archivage et l’annulation se font uniquement depuis un projet racine et se propagent à ses enfants.') ?>
+    </div>
 
     <div class="orbit-form-actions">
         <?= $this->Form->button(__('Enregistrer les modifications')) ?>

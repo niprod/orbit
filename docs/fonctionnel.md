@@ -269,10 +269,7 @@ Les informations de base du projet restent hors version dans le MVP :
 - rattachement organisationnel
 - parent projet
 
-Chaque projet peut avoir :
-
-- une ou plusieurs versions de travail modifiables
-- une version publiée visible par les autres projets de la même hiérarchie et totalement en lecture seule
+Chaque projet actif peut avoir une version de travail modifiable et une seule version publiée visible dans les vues générales. Tant qu'aucune version n'est publiée, le projet et son brouillon restent visibles uniquement par son responsable.
 
 Les autres projets ne doivent pas voir les modifications en cours tant qu'une version n'est pas publiée.
 Les jalons publics utilisés comme dépendances par d'autres projets proviennent de la version publiée du projet.
@@ -280,7 +277,7 @@ Une dépendance vers un jalon public pointe vers le jalon de la version publiée
 Si le projet source publie une nouvelle version, les dépendances des autres projets utilisent automatiquement le jalon équivalent dans cette nouvelle version publiée.
 Si la nouvelle version publiée ne contient plus le jalon attendu, la dépendance est conservée mais le système affiche une erreur visible : `jalon public introuvable dans la version publiée actuelle`.
 
-Publier une version rend ses jalons publics visibles dans la hiérarchie du projet.
+Publier une version rend ses jalons publics et ses charges visibles dans la hiérarchie du projet. La publication archive l’ancienne version publiée, puis crée automatiquement un nouveau brouillon identique pour que le responsable puisse continuer à travailler sans modifier la référence exposée.
 Une seule version publiée doit exister à la fois pour un projet.
 Plusieurs versions de travail peuvent exister en parallèle.
 Chaque version doit avoir un nom et des horodatages pour être identifiable.
@@ -292,7 +289,15 @@ Les versions archivées restent visibles par défaut dans l'interface.
 Elles doivent être clairement identifiées comme archivées et non modifiables.
 
 Le MVP doit permettre de préparer une nouvelle version de planning sans impacter les autres projets, puis de la publier explicitement.
-Pour corriger une version publiée, il faut créer une nouvelle version de travail, puis la publier.
+Le responsable peut aussi charger toute version publiée ou archivée comme base d’un brouillon.
+
+### Statut des projets
+
+- `active` : le projet et son brouillon restent modifiables par le responsable ; les vues générales affichent uniquement sa dernière version publiée.
+- `archived` : le projet est en lecture seule ; il reste affiché, grisé et en bas des vues générales.
+- `cancelled` : mêmes règles visuelles et de lecture seule que `archived`, mais ses charges publiées sont exclues des calculs de charge.
+
+L’archivage ou l’annulation ne peut être lancé que depuis un projet racine. Le statut est alors propagé à tous ses projets enfants ; un projet enfant ne peut pas être clos seul.
 
 Lors de la création d'une version de travail, l'utilisateur peut :
 

@@ -137,7 +137,7 @@ class ProjectsTable extends Table
         $validator
             ->scalar('status')
             ->notEmptyString('status')
-            ->inList('status', ['draft', 'active', 'archived']);
+            ->inList('status', ['active', 'archived', 'cancelled']);
 
         $validator->add('organization_level', 'scope', [
             'rule' => function (string $value, array $context): bool {

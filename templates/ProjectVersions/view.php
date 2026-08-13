@@ -197,7 +197,7 @@ $projectStatusOptions = [
         ]) ?>
         <div class="orbit-modal-body orbit-modal-body-single">
             <div class="orbit-form-context">
-                <?= h(__('La version publiée actuelle sera archivée automatiquement.')) ?>
+                <?= h(__('La version publiée actuelle sera archivée. Un nouveau brouillon identique sera créé pour poursuivre le travail.')) ?>
             </div>
             <?= $this->Form->control('comment', [
                 'label' => __('Commentaire de publication'),

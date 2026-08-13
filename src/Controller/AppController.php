@@ -225,7 +225,7 @@ class AppController extends Controller
             return false;
         }
 
-        if ($this->projectIsDraft($project) && !$this->canAdminister() && !$this->isDraftProjectResponsible($project)) {
+        if (!$this->canAdminister() && !$this->projectHasPublishedVersion($project) && !$this->isProjectResponsible($project)) {
             return false;
         }
 
@@ -238,7 +238,8 @@ class AppController extends Controller
             return false;
         }
 
-        if ($this->projectIsDraft($project) && !$this->canAdminister() && !$this->isDraftProjectResponsible($project)) {
+        $data = $project instanceof EntityInterface ? $project->toArray() : $project;
+        if (!empty($data['id']) && ($data['status'] ?? null) !== 'active') {
             return false;
         }
 
@@ -384,10 +385,13 @@ class AppController extends Controller
             : $query->where($conditions);
 
         if (!$this->canAdminister()) {
+            $publishedProjectIds = $this->fetchTable('ProjectVersions')->find()
+                ->select(['project_id'])
+                ->where(['status' => 'published']);
             $query->where([
                 'OR' => [
-                    ['Projects.status !=' => 'draft'],
-                    $this->draftProjectResponsibilityConditions(),
+                    ['Projects.id IN' => $publishedProjectIds],
+                    $this->projectResponsibilityConditions(),
                 ],
             ]);
         }
@@ -402,14 +406,17 @@ class AppController extends Controller
         return !empty($data['deleted_at']);
     }
 
-    private function projectIsDraft(EntityInterface|array|Project $project): bool
+    private function projectHasPublishedVersion(EntityInterface|array|Project $project): bool
     {
         $data = $project instanceof EntityInterface ? $project->toArray() : $project;
 
-        return ($data['status'] ?? null) === 'draft';
+        return !empty($data['id']) && $this->fetchTable('ProjectVersions')->exists([
+            'project_id' => (int)$data['id'],
+            'status' => 'published',
+        ]);
     }
 
-    private function isDraftProjectResponsible(EntityInterface|array|Project $project): bool
+    private function isProjectResponsible(EntityInterface|array|Project $project): bool
     {
         $userId = $this->currentUserId();
         if ($userId === null) {
@@ -430,7 +437,7 @@ class AppController extends Controller
     }
 
     /** @return array<string, mixed> */
-    private function draftProjectResponsibilityConditions(): array
+    private function projectResponsibilityConditions(): array
     {
         $userId = $this->currentUserId() ?? 0;
         $services = $this->fetchTable('Services')->find()->select(['id'])->where(['responsible_user_id' => $userId]);
