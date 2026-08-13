@@ -91,6 +91,10 @@ class ProjectsController extends AppController
             ->all()
             ->toList();
         [$projects, $projectDepths] = $this->orderProjectsAsVisibleTree($projects);
+        $projects = array_merge(
+            array_filter($projects, static fn($project): bool => $project->status !== 'archived'),
+            array_filter($projects, static fn($project): bool => $project->status === 'archived'),
+        );
         $months = $scope === '' ? [] : $this->buildOverviewMonths();
         $monthGroups = [];
         foreach ($months as $month) {
@@ -701,13 +705,69 @@ class ProjectsController extends AppController
             return $this->redirect(['action' => 'view', $project->id]);
         }
 
-        if ($this->Projects->delete($project)) {
-            $this->Flash->success(__('The project has been deleted.'));
+        $project->deleted_at = FrozenTime::now();
+        $project->deleted_by_user_id = $this->currentUserId();
+        if ($this->Projects->save($project)) {
+            $this->Flash->success(__('Le projet a été déplacé dans la corbeille.'));
         } else {
             $this->Flash->error(__('The project could not be deleted. Please, try again.'));
         }
 
         return $this->redirect(['action' => 'index']);
+    }
+
+    public function trash(): ?Response
+    {
+        if ($response = $this->requireAdminAccess(__('La corbeille est réservée aux administrateurs.'))) {
+            return $response;
+        }
+
+        $projects = $this->Projects->find()
+            ->contain(['Departments', 'Services', 'Teams'])
+            ->where(['Projects.deleted_at IS NOT' => null])
+            ->orderBy(['Projects.deleted_at' => 'DESC', 'Projects.id' => 'DESC'])
+            ->all();
+        $this->set(compact('projects'));
+
+        return null;
+    }
+
+    public function restore($id = null): Response
+    {
+        $this->request->allowMethod(['post']);
+        if ($response = $this->requireAdminAccess(__('La restauration est réservée aux administrateurs.'))) {
+            return $response;
+        }
+        $project = $this->Projects->get($id);
+        if ($project->deleted_at === null) {
+            $this->Flash->error(__('Ce projet n’est pas dans la corbeille.'));
+        } else {
+            $project->deleted_at = null;
+            $project->deleted_by_user_id = null;
+            $this->Projects->saveOrFail($project);
+            $this->Flash->success(__('Le projet a été rétabli.'));
+        }
+
+        return $this->redirect(['action' => 'trash']);
+    }
+
+    public function purge($id = null): Response
+    {
+        $this->request->allowMethod(['post', 'delete']);
+        if ($response = $this->requireAdminAccess(__('La suppression définitive est réservée aux administrateurs.'))) {
+            return $response;
+        }
+        $project = $this->Projects->get($id);
+        if ($project->deleted_at === null) {
+            $this->Flash->error(__('Seuls les projets de la corbeille peuvent être supprimés définitivement.'));
+        } elseif ($this->Projects->exists(['parent_project_id' => $project->id])) {
+            $this->Flash->error(__('Ce projet est encore lié à un autre projet et ne peut pas être supprimé définitivement.'));
+        } else {
+            $this->Projects->deleteOrFail($project);
+            $this->Flash->success(__('Le projet a été supprimé définitivement.'));
+        }
+
+        return $this->redirect(['action' => 'trash']);
     }
 
     private function projectWorkspaceRedirect(int $projectId): Response

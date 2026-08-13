@@ -264,6 +264,9 @@ $ribbonCommandContent = static function (string $icon, string $label) use ($ribb
                             <div class="orbit-command-set">
                                 <?= $this->Html->link($ribbonCommandContent('new-project', (string)__('Nouveau projet')), ['controller' => 'Projects', 'action' => 'add'], ['class' => 'orbit-command orbit-command-large orbit-command-primary', 'escape' => false]) ?>
                                 <?= $this->Html->link($ribbonCommandContent('capacity', (string)__('Capacité')), ['controller' => 'Capacity', 'action' => 'index'], ['class' => 'orbit-command orbit-command-small', 'escape' => false]) ?>
+                                <?php if (!empty($orbitCanAdmin)) : ?>
+                                    <?= $this->Html->link($ribbonCommandContent('archive', (string)__('Corbeille')), ['controller' => 'Projects', 'action' => 'trash'], ['class' => 'orbit-command orbit-command-small', 'escape' => false]) ?>
+                                <?php endif; ?>
                             </div>
                             <div class="orbit-command-group-label"><?= h(__('Projets')) ?></div>
                         </div>

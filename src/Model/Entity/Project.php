@@ -22,6 +22,8 @@ use Cake\ORM\Entity;
  * @property string $status
  * @property \Cake\I18n\DateTime $created_at
  * @property \Cake\I18n\DateTime $updated_at
+ * @property \Cake\I18n\DateTime|null $deleted_at
+ * @property int|null $deleted_by_user_id
  *
  * @property \App\Model\Entity\ParentProject $parent_project
  * @property \App\Model\Entity\Department $department
@@ -57,6 +59,8 @@ class Project extends Entity
         'status' => true,
         'created_at' => true,
         'updated_at' => true,
+        'deleted_at' => true,
+        'deleted_by_user_id' => true,
         'parent_project' => true,
         'department' => true,
         'service' => true,

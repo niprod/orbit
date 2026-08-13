@@ -221,11 +221,27 @@ class AppController extends Controller
 
     protected function canViewProject(EntityInterface|array|Project $project): bool
     {
+        if ($this->projectIsDeleted($project)) {
+            return false;
+        }
+
+        if ($this->projectIsDraft($project) && !$this->canAdminister() && !$this->isDraftProjectResponsible($project)) {
+            return false;
+        }
+
         return $this->canAccessProject($project, false);
     }
 
     protected function canManageProject(EntityInterface|array|Project $project): bool
     {
+        if ($this->projectIsDeleted($project)) {
+            return false;
+        }
+
+        if ($this->projectIsDraft($project) && !$this->canAdminister() && !$this->isDraftProjectResponsible($project)) {
+            return false;
+        }
+
         return $this->canAccessProject($project, true);
     }
 
@@ -328,6 +344,7 @@ class AppController extends Controller
     protected function accessibleProjectsQuery(SelectQuery $query): SelectQuery
     {
         $access = $this->projectAccessScopes();
+        $query->where(['Projects.deleted_at IS' => null]);
         if ($access['all']) {
             return $query;
         }
@@ -362,9 +379,91 @@ class AppController extends Controller
             $conditions['OR'][] = ['Projects.team_id IN' => $teamsInService];
         }
 
-        return $conditions['OR'] === []
+        $query = $conditions['OR'] === []
             ? $query->where(['Projects.id IS' => null])
             : $query->where($conditions);
+
+        if (!$this->canAdminister()) {
+            $query->where([
+                'OR' => [
+                    ['Projects.status !=' => 'draft'],
+                    $this->draftProjectResponsibilityConditions(),
+                ],
+            ]);
+        }
+
+        return $query;
+    }
+
+    private function projectIsDeleted(EntityInterface|array|Project $project): bool
+    {
+        $data = $project instanceof EntityInterface ? $project->toArray() : $project;
+
+        return !empty($data['deleted_at']);
+    }
+
+    private function projectIsDraft(EntityInterface|array|Project $project): bool
+    {
+        $data = $project instanceof EntityInterface ? $project->toArray() : $project;
+
+        return ($data['status'] ?? null) === 'draft';
+    }
+
+    private function isDraftProjectResponsible(EntityInterface|array|Project $project): bool
+    {
+        $userId = $this->currentUserId();
+        if ($userId === null) {
+            return false;
+        }
+
+        $data = $project instanceof EntityInterface ? $project->toArray() : $project;
+        return match ($data['organization_level'] ?? null) {
+            'department' => !empty($data['department_id']) && $this->fetchTable('Departments')->exists([
+                'id' => (int)$data['department_id'], 'responsible_user_id' => $userId,
+            ]),
+            'service' => !empty($data['service_id']) && $this->fetchTable('Services')->exists([
+                'id' => (int)$data['service_id'], 'responsible_user_id' => $userId,
+            ]),
+            'team' => $this->teamIsManagedByUser((int)($data['team_id'] ?? 0), $userId),
+            default => false,
+        };
+    }
+
+    /** @return array<string, mixed> */
+    private function draftProjectResponsibilityConditions(): array
+    {
+        $userId = $this->currentUserId() ?? 0;
+        $services = $this->fetchTable('Services')->find()->select(['id'])->where(['responsible_user_id' => $userId]);
+        $teams = $this->fetchTable('Teams')->find()->select(['id'])->where([
+            'OR' => [
+                ['service_id IN' => $services],
+                ['service_id IS' => null, 'department_id IN' => $this->fetchTable('Departments')->find()->select(['id'])->where(['responsible_user_id' => $userId])],
+            ],
+        ]);
+
+        return [
+            'OR' => [
+                ['Projects.organization_level' => 'department', 'Projects.department_id IN' => $this->fetchTable('Departments')->find()->select(['id'])->where(['responsible_user_id' => $userId])],
+                ['Projects.organization_level' => 'service', 'Projects.service_id IN' => $services],
+                ['Projects.organization_level' => 'team', 'Projects.team_id IN' => $teams],
+            ],
+        ];
+    }
+
+    private function teamIsManagedByUser(int $teamId, int $userId): bool
+    {
+        if ($teamId <= 0) {
+            return false;
+        }
+        $team = $this->fetchTable('Teams')->find()->select(['department_id', 'service_id'])->where(['id' => $teamId])->first();
+        if ($team === null) {
+            return false;
+        }
+        if ($team->service_id !== null) {
+            return $this->fetchTable('Services')->exists(['id' => $team->service_id, 'responsible_user_id' => $userId]);
+        }
+
+        return $team->department_id !== null && $this->fetchTable('Departments')->exists(['id' => $team->department_id, 'responsible_user_id' => $userId]);
     }
 
     /**

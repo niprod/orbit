@@ -132,6 +132,43 @@ class ProjectsControllerTest extends TestCase
         $this->assertResponseNotContains('Second Service Project');
     }
 
+    public function testDraftProjectIsOnlyVisibleToItsAttachedResponsible(): void
+    {
+        $permissions = $this->getTableLocator()->get('UserPermissions');
+        $permission = $permissions->get(1);
+        $permissions->saveOrFail($permissions->patchEntity($permission, [
+            'role' => 'manager',
+            'scope_level' => null,
+            'department_id' => null,
+            'service_id' => null,
+            'manager_visibility' => 'own_and_below',
+        ]));
+        $departments = $this->getTableLocator()->get('Departments');
+        $department = $departments->get(1);
+        $departments->saveOrFail($departments->patchEntity($department, ['responsible_user_id' => 1]));
+        $this->getTableLocator()->get('Projects')->saveOrFail(
+            $this->getTableLocator()->get('Projects')->newEntity([
+                'organization_level' => 'service',
+                'service_id' => 1,
+                'name' => 'Service Draft',
+                'code' => 'SERVICE-DRAFT',
+                'is_program' => false,
+                'has_level_skip' => false,
+                'status' => 'draft',
+            ])
+        );
+
+        $this->get('/projects');
+        $this->assertResponseNotContains('Service Draft');
+
+        $services = $this->getTableLocator()->get('Services');
+        $service = $services->get(1);
+        $services->saveOrFail($services->patchEntity($service, ['responsible_user_id' => 1]));
+
+        $this->get('/projects');
+        $this->assertResponseContains('Service Draft');
+    }
+
     /**
      * Test view method
      *
@@ -259,6 +296,19 @@ class ProjectsControllerTest extends TestCase
         $this->post('/projects/delete/' . $project->id);
 
         $this->assertRedirect(['controller' => 'Projects', 'action' => 'index']);
+        $deletedProject = $this->getTableLocator()->get('Projects')->get($project->id);
+        $this->assertNotNull($deletedProject->deleted_at);
+
+        $this->get('/projects/trash');
+        $this->assertResponseOk();
+        $this->assertResponseContains('Projet à supprimer');
+
+        $this->post('/projects/restore/' . $project->id);
+        $restoredProject = $this->getTableLocator()->get('Projects')->get($project->id);
+        $this->assertNull($restoredProject->deleted_at);
+
+        $this->post('/projects/delete/' . $project->id);
+        $this->post('/projects/purge/' . $project->id);
         $this->assertFalse($this->getTableLocator()->get('Projects')->exists(['id' => $project->id]));
     }
 }
