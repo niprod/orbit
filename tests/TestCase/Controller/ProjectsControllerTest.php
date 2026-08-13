@@ -80,6 +80,57 @@ class ProjectsControllerTest extends TestCase
         $this->assertResponseNotContains('Society Program');
     }
 
+    public function testConsolidatedScopesKeepOnlyVisibleProjectsAndParents(): void
+    {
+        $permissions = $this->getTableLocator()->get('UserPermissions');
+        $permission = $permissions->get(1);
+        $permissions->saveOrFail($permissions->patchEntity($permission, [
+            'role' => 'manager',
+            'scope_level' => null,
+            'department_id' => null,
+            'service_id' => null,
+            'manager_visibility' => 'own_and_below',
+        ]));
+
+        $departments = $this->getTableLocator()->get('Departments');
+        $department = $departments->get(1);
+        $departments->saveOrFail($departments->patchEntity($department, ['responsible_user_id' => 1]));
+        $secondDepartment = $departments->saveOrFail($departments->newEntity([
+            'name' => 'Second Department',
+            'code' => 'SECOND',
+        ]));
+        $services = $this->getTableLocator()->get('Services');
+        $secondService = $services->saveOrFail($services->newEntity([
+            'department_id' => $secondDepartment->id,
+            'name' => 'Second Service',
+            'responsible_user_id' => 1,
+        ]));
+        $this->getTableLocator()->get('Projects')->saveOrFail(
+            $this->getTableLocator()->get('Projects')->newEntity([
+                'organization_level' => 'service',
+                'service_id' => $secondService->id,
+                'name' => 'Second Service Project',
+                'code' => 'SECOND-SERVICE',
+                'is_program' => false,
+                'has_level_skip' => false,
+                'status' => 'active',
+            ])
+        );
+
+        $this->get('/projects?scope=service');
+        $this->assertResponseOk();
+        $this->assertResponseContains('Service Project');
+        $this->assertResponseContains('Second Service Project');
+        $this->assertResponseNotContains('Department Project');
+        $this->assertResponseNotContains('Society Program');
+
+        $this->get('/projects?scope=department');
+        $this->assertResponseOk();
+        $this->assertResponseContains('Department Project');
+        $this->assertResponseContains('Service Project');
+        $this->assertResponseNotContains('Second Service Project');
+    }
+
     /**
      * Test view method
      *

@@ -48,6 +48,9 @@ class AppController extends Controller
 
     private ?UserPermission $currentPermissionCache = null;
 
+    /** @var array{all: bool, departments: array<int, int>, services: array<int, int>}|null */
+    private ?array $projectAccessScopesCache = null;
+
     /**
      * Initialization hook method.
      *
@@ -81,6 +84,7 @@ class AppController extends Controller
             'orbitCanAdmin' => $this->canAdminister(),
             'orbitAuthenticatedAdmin' => $this->authenticatedUserIsAdmin(),
             'orbitCanManageDepartment' => $this->canManageAnyDepartment(),
+            'orbitProjectOverviewAccess' => $this->projectOverviewAccess(),
         ]);
 
     }
@@ -323,92 +327,167 @@ class AppController extends Controller
 
     protected function accessibleProjectsQuery(SelectQuery $query): SelectQuery
     {
-        $permission = $this->currentPermission();
-        if ($permission === null || $permission->role === 'admin' || $permission->manager_visibility === 'global' || $permission->scope_level === 'society') {
+        $access = $this->projectAccessScopes();
+        if ($access['all']) {
             return $query;
         }
 
         $teamTable = $this->fetchTable('Teams');
         $serviceTable = $this->fetchTable('Services');
+        $conditions = ['OR' => []];
 
-        if ($permission->scope_level === 'department' && $permission->department_id !== null) {
+        if ($access['departments'] !== []) {
             $servicesInDepartment = $serviceTable->find()
                 ->select(['id'])
-                ->where(['department_id' => $permission->department_id]);
+                ->where(['department_id IN' => $access['departments']]);
 
             $teamsInDepartment = $teamTable->find()
                 ->select(['id'])
                 ->where([
                     'OR' => [
-                        ['department_id' => $permission->department_id],
+                        ['department_id IN' => $access['departments']],
                         ['service_id IN' => $servicesInDepartment],
                     ],
                 ]);
-
-            $conditions = [
-                'OR' => [
-                    ['Projects.department_id' => $permission->department_id],
-                    ['Projects.service_id IN' => $servicesInDepartment],
-                    ['Projects.team_id IN' => $teamsInDepartment],
-                ],
-            ];
-
-            if ($permission->manager_visibility === 'include_parent') {
-                $conditions['OR'][] = ['Projects.organization_level' => 'society'];
-            }
-
-            return $query->where($conditions);
+            $conditions['OR'][] = ['Projects.department_id IN' => $access['departments']];
+            $conditions['OR'][] = ['Projects.service_id IN' => $servicesInDepartment];
+            $conditions['OR'][] = ['Projects.team_id IN' => $teamsInDepartment];
         }
 
-        if ($permission->scope_level === 'service' && $permission->service_id !== null) {
+        if ($access['services'] !== []) {
             $teamsInService = $teamTable->find()
                 ->select(['id'])
-                ->where(['service_id' => $permission->service_id]);
-
-            $conditions = [
-                'OR' => [
-                    ['Projects.service_id' => $permission->service_id],
-                    ['Projects.team_id IN' => $teamsInService],
-                ],
-            ];
-
-            if ($permission->manager_visibility === 'include_parent' && $permission->service !== null && $permission->service->department_id !== null) {
-                $conditions['OR'][] = ['Projects.department_id' => $permission->service->department_id];
-            }
-
-            return $query->where($conditions);
+                ->where(['service_id IN' => $access['services']]);
+            $conditions['OR'][] = ['Projects.service_id IN' => $access['services']];
+            $conditions['OR'][] = ['Projects.team_id IN' => $teamsInService];
         }
 
-        return $query->where(['Projects.id IS' => null]);
+        return $conditions['OR'] === []
+            ? $query->where(['Projects.id IS' => null])
+            : $query->where($conditions);
+    }
+
+    /**
+     * Returns the organizational scopes that may be used by the consolidated
+     * project tabs. A manager can be responsible for several departments and
+     * services; their permissions are combined, never replaced by one scope.
+     *
+     * @return array{all: bool, departments: array<int, int>, services: array<int, int>}
+     */
+    protected function projectAccessScopes(): array
+    {
+        if ($this->projectAccessScopesCache !== null) {
+            return $this->projectAccessScopesCache;
+        }
+
+        $permission = $this->currentPermission();
+        $userId = $this->currentUserId();
+        if ($permission === null || $userId === null) {
+            return $this->projectAccessScopesCache = ['all' => false, 'departments' => [], 'services' => []];
+        }
+        if ($permission->role === 'admin' || $permission->manager_visibility === 'global' || $permission->scope_level === 'society') {
+            return $this->projectAccessScopesCache = ['all' => true, 'departments' => [], 'services' => []];
+        }
+
+        $departments = [];
+        $services = [];
+        if ($permission->role === 'manager') {
+            foreach ($this->fetchTable('Departments')->find()->select(['id'])->where(['responsible_user_id' => $userId])->all() as $department) {
+                $departments[(int)$department->id] = (int)$department->id;
+            }
+            foreach ($this->fetchTable('Services')->find()->select(['id'])->where(['responsible_user_id' => $userId])->all() as $service) {
+                $services[(int)$service->id] = (int)$service->id;
+            }
+        }
+
+        // Keep the explicit permission scope as a backwards-compatible access grant.
+        if ($permission->scope_level === 'department' && $permission->department_id !== null) {
+            $departments[(int)$permission->department_id] = (int)$permission->department_id;
+        }
+        if ($permission->scope_level === 'service' && $permission->service_id !== null) {
+            $services[(int)$permission->service_id] = (int)$permission->service_id;
+        }
+
+        return $this->projectAccessScopesCache = [
+            'all' => false,
+            'departments' => array_values($departments),
+            'services' => array_values($services),
+        ];
+    }
+
+    /**
+     * @return array{service: bool, department: bool, society: bool}
+     */
+    protected function projectOverviewAccess(): array
+    {
+        $access = $this->projectAccessScopes();
+        if ($access['all']) {
+            return ['service' => true, 'department' => true, 'society' => true];
+        }
+
+        return [
+            'service' => $access['services'] !== [] || $access['departments'] !== [],
+            'department' => $access['departments'] !== [],
+            'society' => false,
+        ];
     }
 
     private function canAccessProject(EntityInterface|array|Project $project, bool $manage): bool
     {
         $permission = $this->currentPermission();
-        if ($permission === null || $permission->role === 'admin' || $permission->manager_visibility === 'global') {
+        $access = $this->projectAccessScopes();
+        if ($permission === null) {
+            return false;
+        }
+        if ($access['all']) {
             return true;
         }
-
-        $projectPath = $this->projectScopePath($project);
-        $permissionPath = $this->permissionScopePath($permission);
-
-        if ($projectPath === [] || $permissionPath === []) {
+        if ($manage && $permission->role !== 'manager') {
             return false;
         }
 
-        if ($manage) {
-            return $this->pathStartsWith($projectPath, $permissionPath);
+        $projectPath = $this->projectScopePath($project);
+        if ($projectPath === []) {
+            return false;
         }
 
-        if ($this->pathStartsWith($projectPath, $permissionPath)) {
-            return true;
-        }
+        foreach ($this->projectAccessScopePaths($access) as $scopePath) {
+            if ($this->pathStartsWith($projectPath, $scopePath)) {
+                return true;
+            }
 
-        if ($permission->manager_visibility === 'include_parent') {
-            return $this->pathStartsWith($permissionPath, $projectPath);
+            if (!$manage && $permission->manager_visibility === 'include_parent' && $this->pathStartsWith($scopePath, $projectPath)) {
+                return true;
+            }
         }
 
         return false;
+    }
+
+    /**
+     * @param array{all: bool, departments: array<int, int>, services: array<int, int>} $access
+     * @return array<int, array<int, array{level: string, id: int|null}>>
+     */
+    private function projectAccessScopePaths(array $access): array
+    {
+        $paths = [];
+        foreach ($access['departments'] as $departmentId) {
+            $paths[] = [
+                ['level' => 'society', 'id' => null],
+                ['level' => 'department', 'id' => $departmentId],
+            ];
+        }
+        if ($access['services'] !== []) {
+            foreach ($this->fetchTable('Services')->find()->select(['id', 'department_id'])->where(['id IN' => $access['services']])->all() as $service) {
+                $paths[] = [
+                    ['level' => 'society', 'id' => null],
+                    ['level' => 'department', 'id' => (int)$service->department_id],
+                    ['level' => 'service', 'id' => (int)$service->id],
+                ];
+            }
+        }
+
+        return $paths;
     }
 
     private function projectScopePath(EntityInterface|array|Project $project): array
@@ -427,10 +506,18 @@ class AppController extends Controller
             ];
         }
 
-        if ($level === 'service' && !empty($data['department_id']) && !empty($data['service_id'])) {
+        if ($level === 'service' && !empty($data['service_id'])) {
+            $service = $data['service'] ?? $this->fetchTable('Services')->get((int)$data['service_id']);
+            $departmentId = $data['department_id'] ?? ($service instanceof EntityInterface
+                ? $service->get('department_id')
+                : ($service['department_id'] ?? null));
+            if (empty($departmentId)) {
+                return [];
+            }
+
             return [
                 ['level' => 'society', 'id' => null],
-                ['level' => 'department', 'id' => (int)$data['department_id']],
+                ['level' => 'department', 'id' => (int)$departmentId],
                 ['level' => 'service', 'id' => (int)$data['service_id']],
             ];
         }
@@ -440,24 +527,30 @@ class AppController extends Controller
                 (int)$data['team_id'],
                 contain: ['Departments', 'Services' => ['Departments']]
             );
+            $teamData = $team instanceof EntityInterface ? $team->toArray() : $team;
+            $teamService = $teamData['service'] ?? null;
+            $teamServiceId = $teamData['service_id'] ?? null;
 
-            if ($team->service_id !== null && $team->service !== null) {
-                $departmentId = $team->service->department_id !== null ? (int)$team->service->department_id : null;
+            if ($teamServiceId !== null && $teamService !== null) {
+                $serviceDepartmentId = $teamService instanceof EntityInterface
+                    ? $teamService->get('department_id')
+                    : ($teamService['department_id'] ?? null);
+                $departmentId = $serviceDepartmentId !== null ? (int)$serviceDepartmentId : null;
                 if ($departmentId !== null) {
                     return [
                         ['level' => 'society', 'id' => null],
                         ['level' => 'department', 'id' => $departmentId],
-                        ['level' => 'service', 'id' => (int)$team->service_id],
-                        ['level' => 'team', 'id' => (int)$team->id],
+                        ['level' => 'service', 'id' => (int)$teamServiceId],
+                        ['level' => 'team', 'id' => (int)$teamData['id']],
                     ];
                 }
             }
 
-            if ($team->department_id !== null) {
+            if (($teamData['department_id'] ?? null) !== null) {
                 return [
                     ['level' => 'society', 'id' => null],
-                    ['level' => 'department', 'id' => (int)$team->department_id],
-                    ['level' => 'team', 'id' => (int)$team->id],
+                    ['level' => 'department', 'id' => (int)$teamData['department_id']],
+                    ['level' => 'team', 'id' => (int)$teamData['id']],
                 ];
             }
         }

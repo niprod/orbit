@@ -18,9 +18,8 @@ switch ($controller) {
     case 'Activities':
     case 'ActivityRoleLoads':
     case 'Milestones':
-        $activeTab = $controller === 'Projects' && $action === 'index' && $scope === 'society'
-            ? 'society'
-            : 'projects';
+        $activeTab = $controller === 'Projects' && $action === 'index' && in_array($scope, ['service', 'department', 'society'], true)
+            ? $scope : 'projects';
         break;
     case 'Services':
         $activeTab = 'service';
@@ -127,9 +126,15 @@ $ribbonCommandContent = static function (string $icon, string $label) use ($ribb
             <div class="orbit-tabs">
                 <?= $this->Html->link(__('Ressources'), ['controller' => 'Employees', 'action' => 'index'], ['class' => 'orbit-tab' . ($activeTab === 'employees' ? ' is-active' : '')]) ?>
                 <?= $this->Html->link(__('Projets'), ['controller' => 'Projects', 'action' => 'index'], ['class' => 'orbit-tab' . ($activeTab === 'projects' ? ' is-active' : '')]) ?>
-                <?= $this->Html->link(__('Service'), ['controller' => 'Services', 'action' => 'index'], ['class' => 'orbit-tab' . ($activeTab === 'service' ? ' is-active' : '')]) ?>
-                <?= $this->Html->link(__('Département'), ['controller' => 'Capacity', 'action' => 'index'], ['class' => 'orbit-tab' . ($activeTab === 'department' ? ' is-active' : '')]) ?>
-                <?= $this->Html->link(__('Société'), ['controller' => 'Projects', 'action' => 'index', '?' => ['scope' => 'society']], ['class' => 'orbit-tab' . ($activeTab === 'society' ? ' is-active' : '')]) ?>
+                <?php if (!empty($orbitProjectOverviewAccess['service'])) : ?>
+                    <?= $this->Html->link(__('Service'), ['controller' => 'Projects', 'action' => 'index', '?' => ['scope' => 'service']], ['class' => 'orbit-tab' . ($activeTab === 'service' ? ' is-active' : '')]) ?>
+                <?php endif; ?>
+                <?php if (!empty($orbitProjectOverviewAccess['department'])) : ?>
+                    <?= $this->Html->link(__('Département'), ['controller' => 'Projects', 'action' => 'index', '?' => ['scope' => 'department']], ['class' => 'orbit-tab' . ($activeTab === 'department' ? ' is-active' : '')]) ?>
+                <?php endif; ?>
+                <?php if (!empty($orbitProjectOverviewAccess['society'])) : ?>
+                    <?= $this->Html->link(__('Société'), ['controller' => 'Projects', 'action' => 'index', '?' => ['scope' => 'society']], ['class' => 'orbit-tab' . ($activeTab === 'society' ? ' is-active' : '')]) ?>
+                <?php endif; ?>
                 <?= $this->Html->link(__('Administration'), ['controller' => 'UserPermissions', 'action' => 'index'], ['class' => 'orbit-tab' . ($activeTab === 'administration' ? ' is-active' : '')]) ?>
                 <?= $this->Html->link(__('Mon compte'), ['controller' => 'MyAccount', 'action' => 'index'], ['class' => 'orbit-tab' . ($activeTab === 'my-account' ? ' is-active' : '')]) ?>
             </div>
@@ -172,7 +177,7 @@ $ribbonCommandContent = static function (string $icon, string $label) use ($ribb
                         </div>
                         <div class="orbit-command-group-label"><?= h(__('Ressource sélectionnée')) ?></div>
                     </div>
-                <?php elseif ($activeTab === 'projects') : ?>
+                <?php elseif ($activeTab === 'projects' || ($controller === 'Projects' && $action === 'index')) : ?>
                     <?php if ($controller === 'ProjectVersions' && $action === 'view' && isset($projectVersion)) : ?>
                         <?php
                         $projectRibbonStatusLabels = [

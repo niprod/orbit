@@ -128,6 +128,8 @@ Les vues `Projet`, `Service`, `Département` et `Société` partagent donc la m�
 
 Elles doivent toutes présenter un tableur mensuel cohérent avec les anciens fichiers Excel : lignes de capacité et de charge en haut, projets et activités en dessous, années séparées visuellement, mois en colonnes et écarts charge/capacité immédiatement lisibles.
 
+Pour les vues `Service`, `Département` et `Société`, les projets visibles sont assemblés en une seule forêt hiérarchique. Le filtrage des droits intervient avant la reconstruction de cette forêt : un projet enfant dont le parent n'est pas visible est affiché à la racine. Ainsi, aucune indentation, aucun libellé et aucun filtre ne divulgue un projet ou un périmètre non accessible. Les responsabilités peuvent être multiples : les périmètres de tous les départements et services dont le manager est responsable sont réunis. La visibilité `global` donne accès à la consolidation société ; les autres visibilités ne donnent accès qu'aux niveaux couverts par les responsabilités ou le périmètre explicitement accordé.
+
 L'esprit attendu mélange deux références :
 
 - Microsoft Project pour la structuration des projets en lots, activités et sous-activités

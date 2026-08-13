@@ -19,9 +19,15 @@ class ProjectsController extends AppController
     public function index(): ?Response
     {
         $scope = (string)$this->request->getQuery('scope', '');
-        $isSocietyScope = $scope === 'society';
+        $scope = in_array($scope, ['service', 'department', 'society'], true) ? $scope : '';
+        $overviewAccess = $this->projectOverviewAccess();
+        if ($scope !== '' && !$overviewAccess[$scope]) {
+            $this->Flash->error(__('Vous n’avez pas accès à cette vue consolidée.'));
+
+            return $this->redirect(['action' => 'index']);
+        }
         $filters = $this->rememberedFilters(
-            'projects.' . ($isSocietyScope ? 'society' : 'index'),
+            'projects.' . ($scope !== '' ? $scope : 'index'),
             ['q', 'status', 'organization_level', 'planning_status', 'department_id', 'service_id', 'team_id'],
         );
         $departmentId = $filters['department_id'] ?? '';
@@ -33,9 +39,7 @@ class ProjectsController extends AppController
         $planningStatus = $filters['planning_status'] ?? '';
 
         $visibleProjects = $this->accessibleProjectsQuery($this->Projects->find());
-        if ($isSocietyScope) {
-            $visibleProjects->where(['Projects.organization_level' => 'society']);
-        }
+        $this->applyOverviewScope($visibleProjects, $scope);
         if ($departmentId !== null && $departmentId !== '') {
             $visibleProjects->where(['Projects.department_id' => $departmentId]);
         }
@@ -69,9 +73,8 @@ class ProjectsController extends AppController
             $visibleProjects->where(['Projects.id NOT IN' => $projectIdsWithVersions]);
         }
 
-        $query = (clone $visibleProjects)
+        $projects = (clone $visibleProjects)
             ->contain([
-                'ParentProjects',
                 'Departments',
                 'Services',
                 'Teams',
@@ -79,9 +82,10 @@ class ProjectsController extends AppController
                     return $versionQuery->orderBy(['ProjectVersions.created_at' => 'DESC', 'ProjectVersions.id' => 'DESC']);
                 },
             ])
-            ->orderBy(['Projects.updated_at' => 'DESC', 'Projects.id' => 'DESC']);
-
-        $projects = $this->paginate($query);
+            ->orderBy(['Projects.name' => 'ASC', 'Projects.id' => 'ASC'])
+            ->all()
+            ->toList();
+        [$projects, $projectDepths] = $this->orderProjectsAsVisibleTree($projects);
         $manageableProjectIds = [];
         foreach ($projects as $project) {
             if ($this->canManageProject($project)) {
@@ -95,21 +99,18 @@ class ProjectsController extends AppController
             'active' => (clone $visibleProjects)->where(['Projects.status' => 'active'])->count(),
             'archived' => (clone $visibleProjects)->where(['Projects.status' => 'archived'])->count(),
         ];
-        $departments = $this->Projects->Departments->find('list', limit: 200)
-            ->orderBy(['Departments.name' => 'ASC'])
-            ->all();
-        $services = $this->Projects->Services->find('list', limit: 200)
-            ->orderBy(['Services.name' => 'ASC'])
-            ->all();
-        $teams = $this->Projects->Teams->find('list', limit: 200)
-            ->orderBy(['Teams.name' => 'ASC'])
-            ->all();
+        $access = $this->projectAccessScopes();
+        $departments = $this->accessibleDepartmentOptions($access);
+        $services = $this->accessibleServiceOptions($access);
+        $teams = $this->accessibleTeamOptions($access);
 
         $this->set(compact(
             'projects',
             'stats',
-            'isSocietyScope',
+            'scope',
+            'overviewAccess',
             'manageableProjectIds',
+            'projectDepths',
             'departments',
             'services',
             'teams',
@@ -117,6 +118,124 @@ class ProjectsController extends AppController
         ));
 
         return null;
+    }
+
+    private function applyOverviewScope(SelectQuery $query, string $scope): void
+    {
+        $access = $this->projectAccessScopes();
+        if ($scope === 'society' || $access['all']) {
+            return;
+        }
+
+        $teams = $this->Projects->Teams->find()->select(['id']);
+        if ($scope === 'service') {
+            $serviceIds = $access['services'];
+            if ($access['departments'] !== []) {
+                $servicesInDepartments = $this->Projects->Services->find()
+                    ->select(['id'])
+                    ->where(['department_id IN' => $access['departments']]);
+                $serviceIds = array_values(array_unique(array_merge($serviceIds, $servicesInDepartments->all()->extract('id')->toList())));
+            }
+            $teams->where(['service_id IN' => $serviceIds]);
+            $query->where(['OR' => [['Projects.service_id IN' => $serviceIds], ['Projects.team_id IN' => $teams]]]);
+
+            return;
+        }
+        if ($scope === 'department') {
+            $services = $this->Projects->Services->find()
+                ->select(['id'])
+                ->where(['department_id IN' => $access['departments']]);
+            $teams->where(['OR' => [['department_id IN' => $access['departments']], ['service_id IN' => $services]]]);
+            $query->where(['OR' => [
+                ['Projects.department_id IN' => $access['departments']],
+                ['Projects.service_id IN' => $services],
+                ['Projects.team_id IN' => $teams],
+            ]]);
+        }
+    }
+
+    /**
+     * @param array<int, \App\Model\Entity\Project> $projects
+     * @return array{0: array<int, \App\Model\Entity\Project>, 1: array<int, int>}
+     */
+    private function orderProjectsAsVisibleTree(array $projects): array
+    {
+        $byId = [];
+        $children = [];
+        foreach ($projects as $project) {
+            $byId[(int)$project->id] = $project;
+        }
+        foreach ($projects as $project) {
+            $parentId = (int)($project->parent_project_id ?? 0);
+            if ($parentId > 0 && isset($byId[$parentId])) {
+                $children[$parentId][] = $project;
+            }
+        }
+
+        $ordered = [];
+        $depths = [];
+        $visited = [];
+        $append = function ($project, int $depth) use (&$append, &$ordered, &$depths, &$visited, $children): void {
+            $id = (int)$project->id;
+            if (isset($visited[$id])) {
+                return;
+            }
+            $visited[$id] = true;
+            $ordered[] = $project;
+            $depths[$id] = $depth;
+            foreach ($children[$id] ?? [] as $child) {
+                $append($child, $depth + 1);
+            }
+        };
+        foreach ($projects as $project) {
+            $parentId = (int)($project->parent_project_id ?? 0);
+            if ($parentId === 0 || !isset($byId[$parentId])) {
+                $append($project, 0);
+            }
+        }
+        foreach ($projects as $project) {
+            $append($project, 0);
+        }
+
+        return [$ordered, $depths];
+    }
+
+    /** @param array{all: bool, departments: array<int, int>, services: array<int, int>} $access */
+    private function accessibleDepartmentOptions(array $access): array
+    {
+        $query = $this->Projects->Departments->find('list')->orderBy(['Departments.name' => 'ASC']);
+        if (!$access['all']) {
+            $query->where(['Departments.id IN' => $access['departments']]);
+        }
+
+        return $query->toArray();
+    }
+
+    /** @param array{all: bool, departments: array<int, int>, services: array<int, int>} $access */
+    private function accessibleServiceOptions(array $access): array
+    {
+        $query = $this->Projects->Services->find('list')->orderBy(['Services.name' => 'ASC']);
+        if (!$access['all']) {
+            $query->where(['OR' => [['Services.id IN' => $access['services']], ['Services.department_id IN' => $access['departments']]]]);
+        }
+
+        return $query->toArray();
+    }
+
+    /** @param array{all: bool, departments: array<int, int>, services: array<int, int>} $access */
+    private function accessibleTeamOptions(array $access): array
+    {
+        $query = $this->Projects->Teams->find('list')->orderBy(['Teams.name' => 'ASC']);
+        if (!$access['all']) {
+            $services = $this->Projects->Services->find()->select(['id'])->where(['department_id IN' => $access['departments']]);
+            $query->where(['OR' => [
+                ['Teams.department_id IN' => $access['departments']],
+                ['Teams.service_id IN' => $access['services']],
+                ['Teams.service_id IN' => $services],
+            ]]);
+        }
+
+        return $query->toArray();
     }
 
     public function view($id = null): ?Response

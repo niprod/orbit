@@ -3,17 +3,23 @@
  * @var \App\View\AppView $this
  * @var iterable<\App\Model\Entity\Project> $projects
  * @var array<string, int> $stats
- * @var bool $isSocietyScope
+ * @var string $scope
+ * @var array{service: bool, department: bool, society: bool} $overviewAccess
  * @var array<int, bool> $manageableProjectIds
+ * @var array<int, int> $projectDepths
  * @var \Cake\Collection\CollectionInterface $departments
  * @var \Cake\Collection\CollectionInterface $services
  * @var \Cake\Collection\CollectionInterface $teams
  * @var array<string, string> $filters
  */
-$pageTitle = $isSocietyScope ? __('Société') : __('Projets');
-$pageDescription = $isSocietyScope
-    ? __('Programmes et projets transverses au niveau société.')
-    : __('Sélectionnez une tuile, puis utilisez les commandes du ruban.');
+$pageTitles = ['service' => __('Service'), 'department' => __('Département'), 'society' => __('Société')];
+$pageTitle = $pageTitles[$scope] ?? __('Projets');
+$pageDescription = match ($scope) {
+    'service' => __('Projets des services auxquels vous avez accès.'),
+    'department' => __('Projets des départements auxquels vous avez accès.'),
+    'society' => __('Vision consolidée des projets auxquels vous avez accès.'),
+    default => __('Sélectionnez une tuile, puis utilisez les commandes du ruban.'),
+};
 $statusLabels = ['draft' => __('Brouillon'), 'active' => __('Actif'), 'archived' => __('Archivé')];
 $levelLabels = ['team' => __('Équipe'), 'service' => __('Service'), 'department' => __('Département'), 'society' => __('Société')];
 $planningLabels = ['draft' => __('Travail'), 'published' => __('Publié'), 'archived' => __('Archivé')];
@@ -29,8 +35,8 @@ $hasActiveFilters = array_filter($filters, static fn(string $value): bool => $va
     </div>
 
     <form class="orbit-project-filters" method="get" data-project-filters hidden>
-        <?php if ($isSocietyScope) : ?>
-            <?= $this->Form->hidden('scope', ['value' => 'society']) ?>
+        <?php if ($scope !== '') : ?>
+            <?= $this->Form->hidden('scope', ['value' => $scope]) ?>
         <?php endif; ?>
         <div class="orbit-project-filter-grid">
             <?= $this->Form->control('q', ['label' => __('Rechercher'), 'value' => $filters['q'] ?? '', 'placeholder' => __('Nom ou code'), 'required' => false]) ?>
@@ -60,11 +66,12 @@ $hasActiveFilters = array_filter($filters, static fn(string $value): bool => $va
             <?php foreach ($projects as $project) : ?>
                 <?php
                 $latestVersion = $project->project_versions[0] ?? null;
-                $scope = $project->department?->name ?? $project->service?->name ?? $project->team?->name ?? __('Global');
+                $projectScope = $project->department?->name ?? $project->service?->name ?? $project->team?->name ?? __('Global');
                 $canManage = !empty($manageableProjectIds[(int)$project->id]);
+                $depth = $projectDepths[(int)$project->id] ?? 0;
                 ?>
                 <article
-                    class="orbit-project-tile"
+                    class="orbit-project-tile<?= $depth > 0 ? ' orbit-project-tile--child' : '' ?>"
                     role="option"
                     tabindex="0"
                     aria-selected="false"
@@ -76,10 +83,11 @@ $hasActiveFilters = array_filter($filters, static fn(string $value): bool => $va
                     data-project-create-version-url="<?= h($this->Url->build(['action' => 'createVersion', $project->id])) ?>"
                     data-project-archive-url="<?= h($this->Url->build(['action' => 'archive', $project->id])) ?>"
                     data-project-delete-url="<?= h($this->Url->build(['action' => 'delete', $project->id])) ?>"
+                    style="--orbit-project-depth: <?= h((string)$depth) ?>"
                 >
                     <div class="orbit-project-tile-heading"><span class="orbit-project-code"><?= h($project->code) ?></span><span class="orbit-project-status is-<?= h($project->status) ?>"><?= h($statusLabels[$project->status] ?? $project->status) ?></span></div>
                     <h2><?= h($project->name) ?></h2>
-                    <p class="orbit-project-tile-scope"><?= h($levelLabels[$project->organization_level] ?? $project->organization_level) ?> · <?= h($scope) ?></p>
+                    <p class="orbit-project-tile-scope"><?= h($levelLabels[$project->organization_level] ?? $project->organization_level) ?> · <?= h($projectScope) ?></p>
                     <div class="orbit-project-tile-planning">
                         <span><?= __('Planning') ?></span>
                         <strong><?= $latestVersion ? h(($planningLabels[$latestVersion->status] ?? $latestVersion->status) . ' · ' . $latestVersion->name) : __('Aucun planning') ?></strong>
@@ -94,12 +102,6 @@ $hasActiveFilters = array_filter($filters, static fn(string $value): bool => $va
     <?= $this->Form->create(null, ['id' => 'orbit-project-archive-form', 'class' => 'orbit-hidden-form']) ?><?= $this->Form->end() ?>
     <?= $this->Form->create(null, ['id' => 'orbit-project-delete-form', 'class' => 'orbit-hidden-form']) ?><?= $this->Form->end() ?>
 
-    <div class="paginator">
-        <ul class="pagination">
-            <?= $this->Paginator->first('<< ' . __('first')) ?><?= $this->Paginator->prev('< ' . __('previous')) ?><?= $this->Paginator->numbers() ?><?= $this->Paginator->next(__('next') . ' >') ?><?= $this->Paginator->last(__('last') . ' >>') ?>
-        </ul>
-        <p><?= $this->Paginator->counter(__('Page {{page}} of {{pages}}, showing {{current}} record(s) out of {{count}} total')) ?></p>
-    </div>
 </div>
 <script>
 (() => {

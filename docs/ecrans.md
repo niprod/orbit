@@ -251,6 +251,10 @@ Les vues `Projet`, `Service`, `Département` et `Société` ont le même but : a
 - `Département` affiche tous les projets du département et des services rattachés, avec les totaux du département
 - `Société` affiche tous les projets et programmes de la société, avec une vision consolidée
 
+Les trois vues consolidées utilisent exactement le même rendu que l'onglet `Projets`. Elles regroupent tous les projets retenus comme un méga-projet : un enfant est indenté sous son parent uniquement si ce parent appartient lui aussi au périmètre affiché. Si le parent est hors périmètre ou invisible pour l'utilisateur, l'enfant devient une racine, sans révéler le projet masqué.
+
+Le périmètre est d'abord limité par les droits du compte, puis par la responsabilité et la visibilité manager. Un responsable peut cumuler plusieurs départements et services ; les vues regroupent l'union de ces périmètres. Les listes de filtres, les onglets `Service`, `Département` et `Société`, ainsi que les projets affichés, ne doivent jamais révéler un périmètre non autorisé. Une visibilité générale autorise la vue société ; une visibilité limitée ne montre que les onglets correspondant aux niveaux réellement accessibles.
+
 La granularité doit varier selon la vue, mais la structure visuelle doit rester cohérente :
 
 - lignes de synthèse de capacité et charge en haut
