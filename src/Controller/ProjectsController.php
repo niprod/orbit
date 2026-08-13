@@ -389,10 +389,68 @@ class ProjectsController extends AppController
             ->where(['ParentProjects.id !=' => $project->id])
             ->orderBy(['ParentProjects.name' => 'ASC'])
             ->all();
-        $departments = $this->Projects->Departments->find('list', limit: 200)->all();
-        $services = $this->Projects->Services->find('list', limit: 200)->all();
-        $teams = $this->Projects->Teams->find('list', limit: 200)->all();
+        $scopeOptions = $this->projectScopeOptions($project->organization_level);
+        $departments = $scopeOptions['departments'];
+        $services = $scopeOptions['services'];
+        $teams = $scopeOptions['teams'];
         $this->set(compact('project', 'parentProjects', 'departments', 'services', 'teams'));
+
+        return null;
+    }
+
+    /**
+     * Change the organizational level and its matching scope after an explicit impact review.
+     */
+    public function changeScope($id = null): ?Response
+    {
+        $project = $this->Projects->get($id);
+        if (!$this->canManageProject($project)) {
+            $this->Flash->error(__('Vous n’avez pas le droit de modifier ce projet.'));
+
+            return $this->redirect(['action' => 'index']);
+        }
+
+        $diagnosis = null;
+        if ($this->request->is(['post', 'put', 'patch'])) {
+            $submittedData = $this->request->getData();
+            foreach (['name', 'code', 'description', 'status', 'has_level_skip'] as $field) {
+                if (!array_key_exists($field, $submittedData)) {
+                    $submittedData[$field] = $project->get($field);
+                }
+            }
+            $data = $this->normalizeProjectFormData($submittedData, $project->organization_level);
+            $proposedProject = $this->Projects->patchEntity(clone $project, $data);
+            $diagnosis = $this->scopeChangeDiagnosis($project, $proposedProject);
+
+            if ($this->request->getData('confirm_scope_change') === '1') {
+                if (empty($this->request->getData('scope_change_confirmed'))) {
+                    $this->Flash->error(__('Confirmez la prise en compte des conséquences avant de changer de périmètre.'));
+                } elseif ($diagnosis['blockers'] !== []) {
+                    $this->Flash->error(__('Le changement de périmètre ne peut pas être appliqué tant que les points bloquants ne sont pas résolus.'));
+                } elseif ($proposedProject->hasErrors()) {
+                    $this->Flash->error(__('Le nouveau périmètre est invalide. Corrigez les champs signalés.'));
+                } elseif (!$this->canManageProject($proposedProject)) {
+                    $this->Flash->error(__('Vous n’avez pas le droit de gérer ce projet dans le périmètre demandé.'));
+                } elseif ($this->Projects->save($proposedProject, ['allowOrganizationLevelChange' => true])) {
+                    $this->Flash->success(__('Le périmètre du projet a été modifié. Les versions existantes ont été conservées.'));
+
+                    return $this->redirect(['action' => 'view', $project->id]);
+                } else {
+                    $this->Flash->error(__('Le changement de périmètre n’a pas pu être enregistré.'));
+                }
+            }
+            $project = $proposedProject;
+        }
+
+        $parentProjects = $this->Projects->ParentProjects->find('list', limit: 200)
+            ->where(['ParentProjects.id !=' => $project->id])
+            ->orderBy(['ParentProjects.name' => 'ASC'])
+            ->all();
+        $scopeOptions = $this->projectScopeOptions();
+        $departments = $scopeOptions['departments'];
+        $services = $scopeOptions['services'];
+        $teams = $scopeOptions['teams'];
+        $this->set(compact('project', 'parentProjects', 'departments', 'services', 'teams', 'diagnosis'));
 
         return null;
     }
@@ -808,6 +866,104 @@ class ProjectsController extends AppController
         $data['has_level_skip'] = !empty($data['has_level_skip']) ? '1' : '0';
 
         return $data;
+    }
+
+    /** @return array{departments: array<int|string, string>, services: array<int|string, string>, teams: array<int|string, string>} */
+    private function projectScopeOptions(?string $level = null): array
+    {
+        return [
+            'departments' => $level === null || $level === 'department'
+                ? $this->Projects->Departments->find('list', limit: 200)->orderBy(['Departments.name' => 'ASC'])->toArray()
+                : [],
+            'services' => $level === null || $level === 'service'
+                ? $this->Projects->Services->find('list', limit: 200)->orderBy(['Services.name' => 'ASC'])->toArray()
+                : [],
+            'teams' => $level === null || $level === 'team'
+                ? $this->Projects->Teams->find('list', limit: 200)->orderBy(['Teams.name' => 'ASC'])->toArray()
+                : [],
+        ];
+    }
+
+    /**
+     * @return array{warnings: array<int, string>, blockers: array<int, string>}
+     */
+    private function scopeChangeDiagnosis($currentProject, $proposedProject): array
+    {
+        $levelLabels = [
+            'society' => __('Société / programme'),
+            'department' => __('Département'),
+            'service' => __('Service'),
+            'team' => __('Équipe'),
+        ];
+        $ranks = ['society' => 1, 'department' => 2, 'service' => 3, 'team' => 4];
+        $warnings = [];
+        $blockers = [];
+        $currentLevel = (string)$currentProject->organization_level;
+        $proposedLevel = (string)$proposedProject->organization_level;
+
+        if ($currentLevel !== $proposedLevel) {
+            $warnings[] = __('Le niveau passe de {0} à {1}.', $levelLabels[$currentLevel] ?? $currentLevel, $levelLabels[$proposedLevel] ?? $proposedLevel);
+        }
+        if ((bool)$currentProject->is_program !== (bool)$proposedProject->is_program) {
+            $warnings[] = (bool)$proposedProject->is_program
+                ? __('Le projet deviendra un programme société.')
+                : __('Le projet ne sera plus traité comme un programme société.');
+        }
+
+        $versions = $this->Projects->ProjectVersions->find()->where(['project_id' => $currentProject->id]);
+        $versionCount = $versions->count();
+        if ($versionCount > 0) {
+            $warnings[] = __('Les {0} version(s) de planning, leurs activités, jalons et charges sont conservés. Les vues métier les afficheront dans le nouveau périmètre.', $versionCount);
+        }
+        $reportCount = $this->Projects->PublicationReports->find()->where(['project_id' => $currentProject->id])->count();
+        if ($reportCount > 0) {
+            $warnings[] = __('Les {0} rapport(s) de publication restent rattachés à ce projet et sont conservés.', $reportCount);
+        }
+
+        $parentId = $proposedProject->parent_project_id;
+        if ($parentId !== null && $parentId !== '') {
+            $parent = $this->Projects->find()->select(['id', 'organization_level'])->where(['id' => $parentId])->first();
+            if ($parent === null) {
+                $blockers[] = __('Le projet parent sélectionné n’existe plus.');
+            } elseif (($ranks[(string)$parent->organization_level] ?? 99) >= ($ranks[$proposedLevel] ?? 0)) {
+                $blockers[] = __('Le parent doit être situé à un niveau strictement supérieur au nouveau niveau du projet.');
+            } elseif ($this->wouldCreateProjectCycle((int)$currentProject->id, (int)$parentId)) {
+                $blockers[] = __('Le parent sélectionné est un descendant de ce projet et créerait un cycle hiérarchique.');
+            }
+        }
+
+        $children = $this->Projects->find()
+            ->select(['id', 'name', 'organization_level'])
+            ->where(['parent_project_id' => $currentProject->id])
+            ->all();
+        foreach ($children as $child) {
+            if (($ranks[(string)$child->organization_level] ?? 0) <= ($ranks[$proposedLevel] ?? 99)) {
+                $blockers[] = __('Le projet enfant « {0} » ({1}) ne serait plus situé sous un parent de niveau supérieur. Modifiez d’abord son rattachement ou son périmètre.', $child->name, $levelLabels[(string)$child->organization_level] ?? $child->organization_level);
+            }
+        }
+
+        return compact('warnings', 'blockers');
+    }
+
+    private function wouldCreateProjectCycle(int $projectId, int $parentProjectId): bool
+    {
+        $visited = [];
+        while ($parentProjectId > 0 && !isset($visited[$parentProjectId])) {
+            if ($parentProjectId === $projectId) {
+                return true;
+            }
+            $visited[$parentProjectId] = true;
+            $parent = $this->Projects->find()
+                ->select(['id', 'parent_project_id'])
+                ->where(['id' => $parentProjectId])
+                ->first();
+            if ($parent === null || $parent->parent_project_id === null) {
+                return false;
+            }
+            $parentProjectId = (int)$parent->parent_project_id;
+        }
+
+        return false;
     }
 
     private function nextProjectCode(string $name): string

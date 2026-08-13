@@ -182,7 +182,7 @@ class ProjectsTable extends Table
         $rules->add($rules->existsIn(['service_id'], 'Services'), ['errorField' => 'service_id']);
         $rules->add($rules->existsIn(['team_id'], 'Teams'), ['errorField' => 'team_id']);
         $rules->add(
-            fn (EntityInterface $entity, array $options): bool => $this->isOrganizationLevelUnchanged($entity),
+            fn (EntityInterface $entity, array $options): bool => $this->isOrganizationLevelUnchanged($entity, $options),
             'organizationLevelUnchanged',
             [
                 'errorField' => 'organization_level',
@@ -217,9 +217,10 @@ class ProjectsTable extends Table
         return $rules;
     }
 
-    private function isOrganizationLevelUnchanged(EntityInterface $entity): bool
+    /** @param array<string, mixed> $options */
+    private function isOrganizationLevelUnchanged(EntityInterface $entity, array $options): bool
     {
-        if ($entity->isNew() || !$entity->isDirty('organization_level')) {
+        if ($entity->isNew() || !$entity->isDirty('organization_level') || !empty($options['allowOrganizationLevelChange'])) {
             return true;
         }
 

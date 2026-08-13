@@ -176,9 +176,65 @@ class ProjectsControllerTest extends TestCase
      * @return void
      * @link \App\Controller\ProjectsController::edit()
      */
-    public function testEdit(): void
+    public function testEditOnlyOffersTheCurrentScopeField(): void
     {
-        $this->markTestIncomplete('Not implemented yet.');
+        $this->get('/projects/edit/2');
+
+        $this->assertResponseOk();
+        $this->assertResponseContains('Changer de périmètre');
+        $this->assertResponseContains('department-id');
+        $this->assertResponseNotContains('service-id');
+        $this->assertResponseNotContains('team-id');
+    }
+
+    public function testChangeScopeDiagnosesAndConfirmsAValidChange(): void
+    {
+        $this->getTableLocator()->get('ProjectVersions')->saveOrFail(
+            $this->getTableLocator()->get('ProjectVersions')->newEntity([
+                'project_id' => 4,
+                'name' => 'Planning équipe',
+                'status' => 'draft',
+            ])
+        );
+
+        $this->post('/projects/change-scope/4', [
+            'organization_level' => 'service',
+            'service_id' => 1,
+            'parent_project_id' => 2,
+            'has_level_skip' => '0',
+        ]);
+
+        $this->assertResponseOk();
+        $this->assertResponseContains('Conséquences diagnostiquées');
+        $this->assertResponseContains('Les 1 version(s) de planning');
+
+        $this->post('/projects/change-scope/4', [
+            'organization_level' => 'service',
+            'service_id' => 1,
+            'parent_project_id' => 2,
+            'has_level_skip' => '0',
+            'scope_change_confirmed' => '1',
+            'confirm_scope_change' => '1',
+        ]);
+
+        $this->assertRedirect(['controller' => 'Projects', 'action' => 'view', 4]);
+        $project = $this->getTableLocator()->get('Projects')->get(4);
+        $this->assertSame('service', $project->organization_level);
+        $this->assertSame(1, $project->service_id);
+        $this->assertNull($project->department_id);
+    }
+
+    public function testChangeScopeBlocksAChangeThatWouldInvalidateAChild(): void
+    {
+        $this->post('/projects/change-scope/2', [
+            'organization_level' => 'team',
+            'team_id' => 1,
+            'parent_project_id' => 1,
+        ]);
+
+        $this->assertResponseOk();
+        $this->assertResponseContains('Points bloquants');
+        $this->assertResponseContains('Service Project');
     }
 
     /**
