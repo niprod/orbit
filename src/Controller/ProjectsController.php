@@ -603,8 +603,7 @@ class ProjectsController extends AppController
 
         $connection = $this->Projects->getConnection();
         try {
-            $nextDraftVersionId = null;
-            $connection->transactional(function () use ($project, $version, $comment, &$nextDraftVersionId): void {
+            $connection->transactional(function () use ($project, $version, $comment): void {
                 $currentPublished = $this->Projects->ProjectVersions->find()
                     ->where(['project_id' => $project->id, 'status' => 'published'])
                     ->all();
@@ -618,16 +617,6 @@ class ProjectsController extends AppController
                 $version->status = 'published';
                 $version->published_at = FrozenTime::now();
                 $this->Projects->ProjectVersions->saveOrFail($version);
-
-                $nextDraft = $this->Projects->ProjectVersions->newEntity([
-                    'project_id' => $project->id,
-                    'name' => __('Brouillon {0}', FrozenTime::now()->format('Y-m-d H:i')),
-                    'status' => 'draft',
-                    'published_at' => null,
-                ]);
-                $nextDraft = $this->Projects->ProjectVersions->saveOrFail($nextDraft);
-                $this->copyVersionSnapshot($version, $nextDraft);
-                $nextDraftVersionId = (int)$nextDraft->id;
 
                 $rootProjectId = $this->resolveRootProjectId((int)$project->id);
                 $report = $this->Projects->PublicationReports->newEntity([
@@ -661,12 +650,52 @@ class ProjectsController extends AppController
                     $this->Projects->PublicationReports->PublicationReportItems->saveManyOrFail($items);
                 }
             });
-            $this->Flash->success(__('La version a été publiée. Un nouveau brouillon a été créé.'));
+            $this->Flash->success(__('La version a été publiée.'));
         } catch (RuntimeException $exception) {
             $this->Flash->error($exception->getMessage());
         }
 
-        return $this->redirect(['controller' => 'ProjectVersions', 'action' => 'view', $nextDraftVersionId ?? $version->id]);
+        return $this->redirect(['controller' => 'ProjectVersions', 'action' => 'view', $version->id]);
+    }
+
+    public function startDraft($projectId = null, $sourceVersionId = null): Response
+    {
+        $this->request->allowMethod(['post']);
+        $project = $this->Projects->get($projectId);
+        if ($response = $this->projectManageDeniedResponse($project)) {
+            return $response;
+        }
+        $sourceVersion = $this->Projects->ProjectVersions->get($sourceVersionId, contain: [
+            'Activities' => ['ActivityRoleLoads', 'ActivityMilestoneDependencies'],
+            'Milestones',
+        ]);
+        if ((int)$sourceVersion->project_id !== (int)$project->id || $sourceVersion->status === 'draft') {
+            $this->Flash->error(__('La version sélectionnée ne peut pas servir de référence publiée.'));
+
+            return $this->redirect(['controller' => 'ProjectVersions', 'action' => $sourceVersion->id]);
+        }
+
+        $draft = $this->Projects->ProjectVersions->find()
+            ->where(['project_id' => $project->id, 'status' => 'draft'])
+            ->orderBy(['created_at' => 'DESC', 'id' => 'DESC'])
+            ->first();
+        if ($draft === null) {
+            $draft = $this->Projects->getConnection()->transactional(function () use ($project, $sourceVersion) {
+                $newDraft = $this->Projects->ProjectVersions->newEntity([
+                    'project_id' => $project->id,
+                    'name' => __('Brouillon {0}', FrozenTime::now()->format('Y-m-d H:i')),
+                    'status' => 'draft',
+                    'published_at' => null,
+                ]);
+                $newDraft = $this->Projects->ProjectVersions->saveOrFail($newDraft);
+                $this->copyVersionSnapshot($sourceVersion, $newDraft);
+
+                return $newDraft;
+            });
+            $this->Flash->success(__('Un brouillon a été créé pour vos modifications.'));
+        }
+
+        return $this->redirect(['controller' => 'ProjectVersions', 'action' => $draft->id]);
     }
 
     public function deleteDraftVersion($projectId = null, $versionId = null): Response

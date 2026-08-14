@@ -212,18 +212,20 @@ class ProjectsControllerTest extends TestCase
         $this->assertResponseNotContains('Society Program');
     }
 
-    public function testPublishingCreatesANewDraftForFurtherWork(): void
+    public function testPublishingCreatesADraftOnlyWhenPlanningIsModified(): void
     {
         $this->post('/projects/publish-version/1/1', ['comment' => 'Ready']);
 
-        $versions = $this->getTableLocator()->get('ProjectVersions')->find()
-            ->where(['project_id' => 1])
-            ->orderBy(['id' => 'DESC'])
-            ->all()
-            ->toList();
         $this->assertSame('published', $this->getTableLocator()->get('ProjectVersions')->get(1)->status);
-        $this->assertSame('draft', $versions[0]->status);
-        $this->assertRedirect(['controller' => 'ProjectVersions', 'action' => 'view', $versions[0]->id]);
+        $this->assertSame(1, $this->getTableLocator()->get('ProjectVersions')->find()->where(['project_id' => 1])->count());
+        $this->assertRedirect(['controller' => 'ProjectVersions', 'action' => 'view', 1]);
+
+        $this->post('/projects/start-draft/1/1');
+
+        $draft = $this->getTableLocator()->get('ProjectVersions')->find()
+            ->where(['project_id' => 1, 'status' => 'draft'])
+            ->firstOrFail();
+        $this->assertRedirect(['controller' => 'ProjectVersions', 'action' => 'view', $draft->id]);
     }
 
     public function testIndexLabelsAnUnpublishedProjectAsPrivateDraft(): void

@@ -70,7 +70,7 @@ Le MVP doit être exploitable rapidement par un petit groupe d'utilisateurs pilo
 - publier explicitement une version de planning
 - garantir qu'une seule version de planning est publique par projet
 - rendre la version publiée totalement en lecture seule
-- archiver automatiquement l'ancienne version publiée et créer un nouveau brouillon à partir de la publication
+- archiver automatiquement l'ancienne version publiée, puis créer un brouillon à partir de la publication au premier besoin de modification
 - conserver les versions archivées en lecture seule
 - afficher les versions archivées par défaut dans l'interface
 - créer automatiquement un rapport de publication à chaque publication

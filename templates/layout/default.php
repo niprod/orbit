@@ -227,10 +227,12 @@ $ribbonCommandContent = static function (string $icon, string $label) use ($ribb
                                     </select>
                                 </label>
                                 <?php if (!empty($canManageProject)) : ?>
-                                    <button class="orbit-command orbit-command-large" type="button" data-modal-open="orbit-project-version-modal"><?= $ribbonCommandContent('new-version', (string)__('Nouvelle')) ?></button>
                                     <?php if ($projectVersion->status === 'draft') : ?>
+                                        <button class="orbit-command orbit-command-large" type="button" data-modal-open="orbit-project-version-modal"><?= $ribbonCommandContent('new-version', (string)__('Nouvelle')) ?></button>
                                         <button class="orbit-command orbit-command-large" type="button" data-modal-open="orbit-project-publish-modal"><?= $ribbonCommandContent('publish', (string)__('Publier')) ?></button>
                                         <button class="orbit-command orbit-command-small orbit-command-secondary" type="button" data-submit-form="orbit-project-version-delete-form" data-confirm="<?= h(__('Supprimer cette version de travail ?')) ?>"><?= $ribbonCommandContent('remove', (string)__('Suppr. version')) ?></button>
+                                    <?php elseif ($projectVersion->status === 'published') : ?>
+                                        <button class="orbit-command orbit-command-large orbit-command-primary" type="button" data-submit-form="orbit-project-start-draft-form"><?= $ribbonCommandContent('edit', (string)__('Modifier le planning')) ?></button>
                                     <?php endif; ?>
                                 <?php endif; ?>
                             </div>

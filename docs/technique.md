@@ -83,7 +83,7 @@ Ces deux axes doivent rester distincts.
 - une version publiée expose ses jalons publics aux projets de la même hiérarchie
 - une version publiée est totalement en lecture seule
 - une seule version publiée doit exister à la fois pour un projet
-- lorsqu'une version est publiée, l'ancienne version publiée passe au statut `archived` et une copie `draft` est créée pour poursuivre le travail
+- lorsqu'une version est publiée, l'ancienne version publiée passe au statut `archived`; une copie `draft` est créée au premier besoin de modification
 - une version `archived` est conservée en lecture seule
 - les versions `archived` restent visibles par défaut dans l'interface
 - chaque version doit avoir un nom et des horodatages
@@ -376,7 +376,7 @@ Règles :
 - une version `archived` est conservée en lecture seule
 - une version `archived` reste visible par défaut
 - une seule version `published` est autorisée par projet
-- publier une version archive la version publiée précédente et crée un nouveau brouillon identique
+- publier une version archive la version publiée précédente ; le brouillon est créé à la première modification
 - les métadonnées du projet ne sont pas versionnées dans le MVP
 - une version peut être créée depuis une version source du même projet ou sans source
 - la version source peut être `draft`, `published` ou `archived`

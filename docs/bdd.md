@@ -369,7 +369,7 @@ Contraintes :
 - `status` obligatoire
 - `published_at` nullable
 - une seule version publiée par projet
-- une version `draft` est créée automatiquement depuis la version qui vient d’être publiée
+- une version `draft` est créée automatiquement depuis la publication lorsque le responsable commence à modifier le planning
 
 Types suggérés pour `status` :
 
@@ -389,7 +389,7 @@ Règles :
 - une version `published` est totalement en lecture seule
 - une version `archived` est conservée en lecture seule
 - une version `archived` reste visible par défaut dans l'interface
-- publier une version archive la version publiée précédente et crée un nouveau brouillon identique
+- publier une version archive la version publiée précédente ; le brouillon identique est créé à la première modification
 - le `name`, `created_at` et `updated_at` permettent de distinguer les versions
 - une version peut être créée depuis une version source du même projet ou sans source
 - la version source peut avoir le statut `draft`, `published` ou `archived`

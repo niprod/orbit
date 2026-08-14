@@ -279,7 +279,7 @@ Une dépendance vers un jalon public pointe vers le jalon de la version publiée
 Si le projet source publie une nouvelle version, les dépendances des autres projets utilisent automatiquement le jalon équivalent dans cette nouvelle version publiée.
 Si la nouvelle version publiée ne contient plus le jalon attendu, la dépendance est conservée mais le système affiche une erreur visible : `jalon public introuvable dans la version publiée actuelle`.
 
-Publier une version rend ses jalons publics et ses charges visibles dans la hiérarchie du projet. La publication archive l’ancienne version publiée, puis crée automatiquement un nouveau brouillon identique pour que le responsable puisse continuer à travailler sans modifier la référence exposée.
+Publier une version rend ses jalons publics et ses charges visibles dans la hiérarchie du projet. La publication archive l’ancienne version publiée. Lors de la première intention de modification du planning, l’application copie automatiquement cette publication dans un brouillon et y redirige le responsable.
 Une seule version publiée doit exister à la fois pour un projet.
 Plusieurs versions de travail peuvent exister en parallèle.
 Chaque version doit avoir un nom et des horodatages pour être identifiable.

@@ -197,7 +197,7 @@ $projectStatusOptions = [
         ]) ?>
         <div class="orbit-modal-body orbit-modal-body-single">
             <div class="orbit-form-context">
-                <?= h(__('La version publiée actuelle sera archivée. Un nouveau brouillon identique sera créé pour poursuivre le travail.')) ?>
+                <?= h(__('La version publiée actuelle sera archivée. Un brouillon sera créé automatiquement lorsque vous commencerez à modifier le planning.')) ?>
             </div>
             <?= $this->Form->control('comment', [
                 'label' => __('Commentaire de publication'),
@@ -233,6 +233,15 @@ $projectStatusOptions = [
 <?= $this->Form->create(null, [
     'url' => ['controller' => 'Projects', 'action' => 'deleteDraftVersion', $project->id, $projectVersion->id],
     'id' => 'orbit-project-version-delete-form',
+    'class' => 'orbit-hidden-form',
+]) ?>
+<?= $this->Form->end() ?>
+<?php endif; ?>
+
+<?php if ($projectVersion->status === 'published'): ?>
+<?= $this->Form->create(null, [
+    'url' => ['controller' => 'Projects', 'action' => 'startDraft', $project->id, $projectVersion->id],
+    'id' => 'orbit-project-start-draft-form',
     'class' => 'orbit-hidden-form',
 ]) ?>
 <?= $this->Form->end() ?>
