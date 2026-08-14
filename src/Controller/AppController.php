@@ -346,43 +346,41 @@ class AppController extends Controller
     {
         $access = $this->projectAccessScopes();
         $query->where(['Projects.deleted_at IS' => null]);
-        if ($access['all']) {
-            return $query;
+        if (!$access['all']) {
+            $teamTable = $this->fetchTable('Teams');
+            $serviceTable = $this->fetchTable('Services');
+            $conditions = ['OR' => []];
+
+            if ($access['departments'] !== []) {
+                $servicesInDepartment = $serviceTable->find()
+                    ->select(['id'])
+                    ->where(['department_id IN' => $access['departments']]);
+
+                $teamsInDepartment = $teamTable->find()
+                    ->select(['id'])
+                    ->where([
+                        'OR' => [
+                            ['department_id IN' => $access['departments']],
+                            ['service_id IN' => $servicesInDepartment],
+                        ],
+                    ]);
+                $conditions['OR'][] = ['Projects.department_id IN' => $access['departments']];
+                $conditions['OR'][] = ['Projects.service_id IN' => $servicesInDepartment];
+                $conditions['OR'][] = ['Projects.team_id IN' => $teamsInDepartment];
+            }
+
+            if ($access['services'] !== []) {
+                $teamsInService = $teamTable->find()
+                    ->select(['id'])
+                    ->where(['service_id IN' => $access['services']]);
+                $conditions['OR'][] = ['Projects.service_id IN' => $access['services']];
+                $conditions['OR'][] = ['Projects.team_id IN' => $teamsInService];
+            }
+
+            $query = $conditions['OR'] === []
+                ? $query->where(['Projects.id IS' => null])
+                : $query->where($conditions);
         }
-
-        $teamTable = $this->fetchTable('Teams');
-        $serviceTable = $this->fetchTable('Services');
-        $conditions = ['OR' => []];
-
-        if ($access['departments'] !== []) {
-            $servicesInDepartment = $serviceTable->find()
-                ->select(['id'])
-                ->where(['department_id IN' => $access['departments']]);
-
-            $teamsInDepartment = $teamTable->find()
-                ->select(['id'])
-                ->where([
-                    'OR' => [
-                        ['department_id IN' => $access['departments']],
-                        ['service_id IN' => $servicesInDepartment],
-                    ],
-                ]);
-            $conditions['OR'][] = ['Projects.department_id IN' => $access['departments']];
-            $conditions['OR'][] = ['Projects.service_id IN' => $servicesInDepartment];
-            $conditions['OR'][] = ['Projects.team_id IN' => $teamsInDepartment];
-        }
-
-        if ($access['services'] !== []) {
-            $teamsInService = $teamTable->find()
-                ->select(['id'])
-                ->where(['service_id IN' => $access['services']]);
-            $conditions['OR'][] = ['Projects.service_id IN' => $access['services']];
-            $conditions['OR'][] = ['Projects.team_id IN' => $teamsInService];
-        }
-
-        $query = $conditions['OR'] === []
-            ? $query->where(['Projects.id IS' => null])
-            : $query->where($conditions);
 
         if (!$this->canAdminister()) {
             $publishedProjectIds = $this->fetchTable('ProjectVersions')->find()

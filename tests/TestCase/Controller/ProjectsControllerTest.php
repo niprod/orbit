@@ -194,6 +194,24 @@ class ProjectsControllerTest extends TestCase
         $this->assertResponseContains('Unpublished Service Project');
     }
 
+    public function testGlobalManagerCannotSeeAnUnpublishedProject(): void
+    {
+        $permissions = $this->getTableLocator()->get('UserPermissions');
+        $permission = $permissions->get(1);
+        $permissions->saveOrFail($permissions->patchEntity($permission, [
+            'role' => 'manager',
+            'scope_level' => null,
+            'department_id' => null,
+            'service_id' => null,
+            'manager_visibility' => 'global',
+        ]));
+
+        $this->get('/projects');
+
+        $this->assertResponseOk();
+        $this->assertResponseNotContains('Society Program');
+    }
+
     public function testPublishingCreatesANewDraftForFurtherWork(): void
     {
         $this->post('/projects/publish-version/1/1', ['comment' => 'Ready']);
