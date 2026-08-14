@@ -14,9 +14,18 @@ class ProjectExcelExporter
      * @param object $projectVersion
      * @param array<int, array{activity: object, level: int, month_totals: array<string, float>, total: float}> $activityRows
      * @param array<int, array{key: string, label: string}> $months
+     * @param array<string, float> $totalLoadByMonth
+     * @param array<string, float> $remainingByMonth
+     * @param array<string, float> $possibleByMonth
      */
-    public function export(object $projectVersion, array $activityRows, array $months): string
-    {
+    public function export(
+        object $projectVersion,
+        array $activityRows,
+        array $months,
+        array $totalLoadByMonth,
+        array $remainingByMonth,
+        array $possibleByMonth,
+    ): string {
         $filename = tempnam(sys_get_temp_dir(), 'orbit-xlsx-');
         if ($filename === false) {
             throw new RuntimeException('Unable to create the Excel export file.');
@@ -33,7 +42,10 @@ class ProjectExcelExporter
             $archive->addFromString('xl/_rels/workbook.xml.rels', $this->workbookRelationshipsXml());
             $archive->addFromString('xl/styles.xml', $this->stylesXml());
             $archive->addFromString('xl/worksheets/sheet1.xml', $this->informationSheetXml($projectVersion));
-            $archive->addFromString('xl/worksheets/sheet2.xml', $this->planningSheetXml($activityRows, $months));
+            $archive->addFromString(
+                'xl/worksheets/sheet2.xml',
+                $this->planningSheetXml($activityRows, $months, $totalLoadByMonth, $remainingByMonth, $possibleByMonth),
+            );
             $archive->addFromString('xl/worksheets/sheet3.xml', $this->milestonesSheetXml($projectVersion));
             $archive->close();
 
@@ -71,13 +83,34 @@ class ProjectExcelExporter
     /**
      * @param array<int, array{activity: object, level: int, month_totals: array<string, float>, total: float}> $activityRows
      * @param array<int, array{key: string, label: string}> $months
+     * @param array<string, float> $totalLoadByMonth
+     * @param array<string, float> $remainingByMonth
+     * @param array<string, float> $possibleByMonth
      */
-    private function planningSheetXml(array $activityRows, array $months): string
-    {
+    private function planningSheetXml(
+        array $activityRows,
+        array $months,
+        array $totalLoadByMonth,
+        array $remainingByMonth,
+        array $possibleByMonth,
+    ): string {
         $rows = [[
             'Niveau', 'Activité', 'Rôle', 'Début', 'Fin', 'Charge totale',
             ...array_map(static fn(array $month): string => $month['label'], $months),
         ]];
+        $summaryRows = [
+            'Charge total' => $totalLoadByMonth,
+            'Charge restant' => $remainingByMonth,
+            'Charge possible' => $possibleByMonth,
+        ];
+        foreach ($summaryRows as $label => $monthTotals) {
+            $values = [$label, '', '', '', '', ''];
+            foreach ($months as $month) {
+                $value = (float)($monthTotals[$month['key']] ?? 0.0);
+                $values[] = abs($value) < 0.005 ? '' : $value;
+            }
+            $rows[] = $values;
+        }
         foreach ($activityRows as $row) {
             $activity = $row['activity'];
             $values = [
@@ -86,15 +119,21 @@ class ProjectExcelExporter
                 (string)($activity->role?->name ?? ''),
                 $activity->start_date?->format('d/m/Y') ?? '',
                 $activity->end_date?->format('d/m/Y') ?? '',
-                (float)$row['total'],
+                abs((float)$row['total']) < 0.005 ? '' : (float)$row['total'],
             ];
             foreach ($months as $month) {
-                $values[] = (float)($row['month_totals'][$month['key']] ?? 0.0);
+                $value = (float)($row['month_totals'][$month['key']] ?? 0.0);
+                $values[] = abs($value) < 0.005 ? '' : $value;
             }
             $rows[] = $values;
         }
 
-        return $this->worksheetXml($rows, array_merge([10, 42, 24, 13, 13, 16], array_fill(0, count($months), 13)), true);
+        return $this->worksheetXml(
+            $rows,
+            array_merge([10, 42, 24, 13, 13, 16], array_fill(0, count($months), 13)),
+            true,
+            [1 => 2, 2 => 2, 3 => 2],
+        );
     }
 
     /** Builds the milestones worksheet. */
@@ -115,8 +154,12 @@ class ProjectExcelExporter
         return $this->worksheetXml($rows, [20, 40, 18, 16, 14, 40], true);
     }
 
-    /** @param array<int, array<int, string|int|float>> $rows @param array<int, int> $widths */
-    private function worksheetXml(array $rows, array $widths, bool $hasHeader = false): string
+    /**
+     * @param array<int, array<int, string|int|float>> $rows
+     * @param array<int, int> $widths
+     * @param array<int, int> $rowStyles
+     */
+    private function worksheetXml(array $rows, array $widths, bool $hasHeader = false, array $rowStyles = []): string
     {
         $columns = '';
         foreach ($widths as $index => $width) {
@@ -128,7 +171,8 @@ class ProjectExcelExporter
             $cells = '';
             foreach ($row as $columnIndex => $value) {
                 $cellReference = $this->columnName($columnIndex + 1) . ($rowIndex + 1);
-                $style = $hasHeader && $rowIndex === 0 ? ' s="1"' : '';
+                $styleIndex = $rowStyles[$rowIndex] ?? ($hasHeader && $rowIndex === 0 ? 1 : 0);
+                $style = $styleIndex > 0 ? ' s="' . $styleIndex . '"' : '';
                 if (is_int($value) || is_float($value)) {
                     $cells .= sprintf('<c r="%s"%s><v>%s</v></c>', $cellReference, $style, $this->number($value));
                 } else {
@@ -206,7 +250,7 @@ class ProjectExcelExporter
     /** Builds the minimal style definitions used by the worksheets. */
     private function stylesXml(): string
     {
-        return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs></styleSheet>';
+        return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFB7E5F4"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/></cellXfs></styleSheet>';
     }
 }
 // phpcs:enable Generic.Files.LineLength.TooLong

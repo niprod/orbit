@@ -40,10 +40,36 @@ class ProjectVersionsController extends AppController
                     ($activityLoadTotals[(int)$activity->id][$load->month_key] ?? 0.0) + (float)$load->load_value;
             }
         }
+        $activityRows = $this->buildActivityRows($projectVersion->activities ?? [], $activityLoadTotals, $months);
+        $totalLoadByMonth = $this->emptyMonthTotals($months);
+        foreach ($activityRows as $row) {
+            if (!$row['is_leaf']) {
+                continue;
+            }
+            foreach ($months as $month) {
+                $totalLoadByMonth[$month['key']] += (float)($row['month_totals'][$month['key']] ?? 0.0);
+            }
+        }
+        $possibleByMonth = $this->emptyMonthTotals($months);
+        foreach ($this->projectCapacityByRoleMonth($projectVersion->project, $months) as $roleMonthTotals) {
+            foreach ($months as $month) {
+                $possibleByMonth[$month['key']] += (float)($roleMonthTotals[$month['key']] ?? 0.0);
+            }
+        }
+        $remainingByMonth = $this->emptyMonthTotals($months);
+        foreach ($months as $month) {
+            $monthKey = $month['key'];
+            $totalLoadByMonth[$monthKey] = round($totalLoadByMonth[$monthKey], 2);
+            $possibleByMonth[$monthKey] = round($possibleByMonth[$monthKey], 2);
+            $remainingByMonth[$monthKey] = round($possibleByMonth[$monthKey] - $totalLoadByMonth[$monthKey], 2);
+        }
         $contents = (new ProjectExcelExporter())->export(
             $projectVersion,
-            $this->buildActivityRows($projectVersion->activities ?? [], $activityLoadTotals, $months),
+            $activityRows,
             $months,
+            $totalLoadByMonth,
+            $remainingByMonth,
+            $possibleByMonth,
         );
         $filename = $this->exportFilename((string)$projectVersion->project->code, (string)$projectVersion->name);
 

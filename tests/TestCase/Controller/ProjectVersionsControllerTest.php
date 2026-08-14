@@ -86,7 +86,11 @@ class ProjectVersionsControllerTest extends TestCase
         try {
             $this->assertTrue($archive->open($filename) === true);
             $this->assertStringContainsString('name="Planning"', (string)$archive->getFromName('xl/workbook.xml'));
-            $this->assertStringContainsString('Lorem ipsum dolor sit amet', (string)$archive->getFromName('xl/worksheets/sheet2.xml'));
+            $planning = (string)$archive->getFromName('xl/worksheets/sheet2.xml');
+            $this->assertStringContainsString('Charge total', $planning);
+            $this->assertStringContainsString('Charge restant', $planning);
+            $this->assertStringContainsString('Charge possible', $planning);
+            $this->assertStringContainsString('Lorem ipsum dolor sit amet', $planning);
         } finally {
             $archive->close();
             unlink($filename);
