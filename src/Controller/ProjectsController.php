@@ -675,7 +675,7 @@ class ProjectsController extends AppController
             return $this->redirect([
                 'controller' => 'ProjectVersions',
                 'action' => 'view',
-                'pass' => [$sourceVersion->id],
+                $sourceVersion->id,
             ]);
         }
 
@@ -684,25 +684,35 @@ class ProjectsController extends AppController
             ->orderBy(['created_at' => 'DESC', 'id' => 'DESC'])
             ->first();
         if ($draft === null) {
-            $draft = $this->Projects->getConnection()->transactional(function () use ($project, $sourceVersion) {
-                $newDraft = $this->Projects->ProjectVersions->newEntity([
-                    'project_id' => $project->id,
-                    'name' => __('Brouillon {0}', FrozenTime::now()->format('Y-m-d H:i')),
-                    'status' => 'draft',
-                    'published_at' => null,
-                ]);
-                $newDraft = $this->Projects->ProjectVersions->saveOrFail($newDraft);
-                $this->copyVersionSnapshot($sourceVersion, $newDraft);
+            try {
+                $draft = $this->Projects->getConnection()->transactional(function () use ($project, $sourceVersion) {
+                    $newDraft = $this->Projects->ProjectVersions->newEntity([
+                        'project_id' => $project->id,
+                        'name' => __('Brouillon {0}', FrozenTime::now()->format('Y-m-d H:i')),
+                        'status' => 'draft',
+                        'published_at' => null,
+                    ]);
+                    $newDraft = $this->Projects->ProjectVersions->saveOrFail($newDraft);
+                    $this->copyVersionSnapshot($sourceVersion, $newDraft);
 
-                return $newDraft;
-            });
+                    return $newDraft;
+                });
+            } catch (Throwable) {
+                $this->Flash->error(__('Impossible de préparer le brouillon. La version publiée reste inchangée.'));
+
+                return $this->redirect([
+                    'controller' => 'ProjectVersions',
+                    'action' => 'view',
+                    $sourceVersion->id,
+                ]);
+            }
             $this->Flash->success(__('Un brouillon a été créé pour vos modifications.'));
         }
 
         return $this->redirect([
             'controller' => 'ProjectVersions',
             'action' => 'view',
-            'pass' => [$draft->id],
+            $draft->id,
         ]);
     }
 
