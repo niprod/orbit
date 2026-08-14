@@ -231,14 +231,12 @@ $ribbonCommandContent = static function (string $icon, string $label) use ($ribb
                                         <button class="orbit-command orbit-command-large" type="button" data-modal-open="orbit-project-version-modal"><?= $ribbonCommandContent('new-version', (string)__('Nouvelle')) ?></button>
                                         <button class="orbit-command orbit-command-large" type="button" data-modal-open="orbit-project-publish-modal"><?= $ribbonCommandContent('publish', (string)__('Publier')) ?></button>
                                         <button class="orbit-command orbit-command-small orbit-command-secondary" type="button" data-submit-form="orbit-project-version-delete-form" data-confirm="<?= h(__('Supprimer cette version de travail ?')) ?>"><?= $ribbonCommandContent('remove', (string)__('Suppr. version')) ?></button>
-                                    <?php elseif ($projectVersion->status === 'published') : ?>
-                                        <button class="orbit-command orbit-command-large orbit-command-primary" type="button" data-submit-form="orbit-project-start-draft-form"><?= $ribbonCommandContent('edit', (string)__('Modifier le planning')) ?></button>
                                     <?php endif; ?>
                                 <?php endif; ?>
                             </div>
                             <div class="orbit-command-group-label"><?= h(__('Version')) ?></div>
                         </div>
-                        <?php if (!empty($canManageProject) && $projectVersion->status === 'draft') : ?>
+                        <?php if (!empty($canManageProject) && in_array($projectVersion->status, ['draft', 'published'], true)) : ?>
                         <div class="orbit-command-group orbit-command-group-labeled" aria-label="<?= h(__('Planning')) ?>">
                             <div class="orbit-command-set">
                                 <button class="orbit-command orbit-command-large orbit-command-primary" type="button" data-project-add-root-button><?= $ribbonCommandContent('activity', (string)__('Activité')) ?></button>

@@ -27,7 +27,7 @@
  * @var array<int, \App\Model\Entity\ActivityRoleLoad> $outOfPeriodLoads
  */
 $project = $projectVersion->project;
-$canEditPlanning = $projectVersion->status === 'draft' && $canManageProject;
+$canEditPlanning = in_array($projectVersion->status, ['draft', 'published'], true) && $canManageProject;
 $loadUpdateUrl = $this->Url->build(['controller' => 'ActivityRoleLoads', 'action' => 'autosave']);
 $deleteActivityUrlTemplate = $this->Url->build(['controller' => 'Activities', 'action' => 'delete', '__ID__']);
 $gridShellBeforeUrl = $this->Url->build([
@@ -533,10 +533,38 @@ $projectStatusOptions = [
     const childButton = document.querySelector('[data-project-add-child-button]');
     const deleteButton = document.querySelector('[data-project-delete-activity-button]');
     const deleteForm = document.getElementById('orbit-project-activity-delete-form');
+    const startDraftForm = document.getElementById('orbit-project-start-draft-form');
     const parentInput = document.querySelector('[data-project-activity-parent]');
     const activityContext = document.querySelector('[data-project-activity-context]');
     const activityModalTitle = document.querySelector('[data-project-activity-modal-title]');
     let selectedActivity = null;
+    let startDraftPromise = null;
+
+    const startDraftIfNeeded = (intent = '') => {
+        if (!startDraftForm) return Promise.resolve(false);
+        if (intent) window.sessionStorage.setItem('orbit-project-pending-intent', intent);
+        if (startDraftPromise) return startDraftPromise;
+        startDraftPromise = fetch(startDraftForm.action, {
+            method: 'POST',
+            headers: {'X-CSRF-Token': csrfToken},
+        }).then((response) => {
+            window.location.assign(response.url);
+            return true;
+        }).catch(() => {
+            startDraftPromise = null;
+            setMessage('Impossible de préparer le brouillon.', true);
+            return true;
+        });
+
+        return startDraftPromise;
+    };
+
+    document.addEventListener('click', (event) => {
+        if (!startDraftForm || !event.target.closest('[data-modal-open="orbit-project-milestone-modal"]')) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        startDraftIfNeeded('milestone');
+    }, true);
 
     const parseNumber = (value) => {
         const normalized = String(value || '').trim().replace(/\s/g, '').replace(',', '.');
@@ -596,11 +624,13 @@ $projectStatusOptions = [
         modal.querySelector('input, select, textarea, button, a')?.focus();
     };
 
-    rootButton?.addEventListener('click', () => {
+    rootButton?.addEventListener('click', async () => {
+        if (await startDraftIfNeeded('root')) return;
         setActivityParent('', 'Racine du projet');
         openModal('orbit-project-activity-modal');
     });
-    childButton?.addEventListener('click', () => {
+    childButton?.addEventListener('click', async () => {
+        if (await startDraftIfNeeded('child')) return;
         if (!selectedActivity || !selectedActivity.canReceiveChild) {
             return;
         }
@@ -614,7 +644,8 @@ $projectStatusOptions = [
         setActivityParent(selectedActivity.activityId, `Sous-activité de ${selectedActivity.activityName}`);
         openModal('orbit-project-activity-modal');
     });
-    deleteButton?.addEventListener('click', () => {
+    deleteButton?.addEventListener('click', async () => {
+        if (await startDraftIfNeeded('delete')) return;
         if (!selectedActivity?.canDelete || !deleteForm) {
             return;
         }
@@ -793,7 +824,8 @@ $projectStatusOptions = [
     grid.querySelectorAll('[data-project-load-input]').forEach((input) => {
         input.addEventListener('input', () => recalculatePlanningTotals());
         input.addEventListener('change', () => saveLoad(input));
-        input.addEventListener('focus', () => {
+        input.addEventListener('focus', async () => {
+            if (await startDraftIfNeeded('load')) return;
             input.select();
         });
     });
@@ -817,6 +849,18 @@ $projectStatusOptions = [
 
     if (gridShell && currentMonthKey) {
         grid.querySelector(`thead [data-month-column="${currentMonthKey}"]`)?.scrollIntoView({block: 'nearest', inline: 'start'});
+    }
+    const pendingIntent = window.sessionStorage.getItem('orbit-project-pending-intent');
+    if (pendingIntent && !startDraftForm) {
+        window.sessionStorage.removeItem('orbit-project-pending-intent');
+        if (pendingIntent === 'root') {
+            setActivityParent('', 'Racine du projet');
+            openModal('orbit-project-activity-modal');
+        } else if (pendingIntent === 'milestone') {
+            openModal('orbit-project-milestone-modal');
+        } else {
+            setMessage('Brouillon prêt : poursuivez votre modification.');
+        }
     }
 })();
 </script>
