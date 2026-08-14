@@ -6,6 +6,7 @@
  * @var string $scope
  * @var array{service: bool, department: bool, society: bool} $overviewAccess
  * @var array<int, bool> $manageableProjectIds
+ * @var array<int, string> $projectDisplayStatuses
  * @var array<int, int> $projectDepths
  * @var \Cake\Collection\CollectionInterface $departments
  * @var \Cake\Collection\CollectionInterface $services
@@ -20,7 +21,20 @@ $pageDescription = match ($scope) {
     'society' => __('Vision consolidée des projets auxquels vous avez accès.'),
     default => __('Sélectionnez une tuile, puis utilisez les commandes du ruban.'),
 };
-$statusLabels = ['active' => __('Actif'), 'archived' => __('Archivé'), 'cancelled' => __('Annulé')];
+$statusLabels = [
+    'draft_only' => __('Brouillon privé'),
+    'published' => __('Publié'),
+    'published_with_draft' => __('Publié · brouillon en cours'),
+    'archived' => __('Archivé'),
+    'cancelled' => __('Annulé'),
+];
+$displayStatusLabels = [
+    'draft_only' => __('Brouillon privé'),
+    'published' => __('Publié'),
+    'published_with_draft' => __('Publié · brouillon en cours'),
+    'archived' => __('Archivé'),
+    'cancelled' => __('Annulé'),
+];
 $levelLabels = ['team' => __('Équipe'), 'service' => __('Service'), 'department' => __('Département'), 'society' => __('Société')];
 $planningLabels = ['draft' => __('Travail'), 'published' => __('Publié'), 'archived' => __('Archivé')];
 $hasActiveFilters = array_filter($filters, static fn(string $value): bool => $value !== '') !== [];
@@ -59,7 +73,9 @@ if ($scope !== '') {
 
     <div class="orbit-project-stats">
         <div class="card"><strong><?= h((string)($stats['projects'] ?? 0)) ?></strong><div><?= __('Projets') ?></div></div>
-        <div class="card"><strong><?= h((string)($stats['active'] ?? 0)) ?></strong><div><?= __('Actifs') ?></div></div>
+        <div class="card"><strong><?= h((string)($stats['draft_only'] ?? 0)) ?></strong><div><?= __('Brouillons privés') ?></div></div>
+        <div class="card"><strong><?= h((string)($stats['published'] ?? 0)) ?></strong><div><?= __('Publiés') ?></div></div>
+        <div class="card"><strong><?= h((string)($stats['published_with_draft'] ?? 0)) ?></strong><div><?= __('Publiés avec brouillon') ?></div></div>
         <div class="card"><strong><?= h((string)($stats['archived'] ?? 0)) ?></strong><div><?= __('Archivés') ?></div></div>
         <div class="card"><strong><?= h((string)($stats['cancelled'] ?? 0)) ?></strong><div><?= __('Annulés') ?></div></div>
     </div>
@@ -74,6 +90,7 @@ if ($scope !== '') {
                 $projectScope = $project->department?->name ?? $project->service?->name ?? $project->team?->name ?? __('Global');
                 $canManage = !empty($manageableProjectIds[(int)$project->id]);
                 $depth = $projectDepths[(int)$project->id] ?? 0;
+                $displayStatus = $projectDisplayStatuses[(int)$project->id] ?? 'draft_only';
                 ?>
                 <article
                     class="orbit-project-tile<?= $depth > 0 ? ' orbit-project-tile--child' : '' ?>"
@@ -90,7 +107,7 @@ if ($scope !== '') {
                     data-project-delete-url="<?= h($this->Url->build(['action' => 'delete', $project->id])) ?>"
                     style="--orbit-project-depth: <?= h((string)$depth) ?>"
                 >
-                    <div class="orbit-project-tile-heading"><span class="orbit-project-code"><?= h($project->code) ?></span><span class="orbit-project-status is-<?= h($project->status) ?>"><?= h($statusLabels[$project->status] ?? $project->status) ?></span></div>
+                    <div class="orbit-project-tile-heading"><span class="orbit-project-code"><?= h($project->code) ?></span><span class="orbit-project-status is-<?= h($displayStatus) ?>"><?= h($displayStatusLabels[$displayStatus] ?? $displayStatus) ?></span></div>
                     <h2><?= h($project->name) ?></h2>
                     <p class="orbit-project-tile-scope"><?= h($levelLabels[$project->organization_level] ?? $project->organization_level) ?> · <?= h($projectScope) ?></p>
                     <div class="orbit-project-tile-planning">

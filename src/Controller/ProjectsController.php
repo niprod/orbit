@@ -58,7 +58,19 @@ class ProjectsController extends AppController
                 ],
             ]);
         }
-        if (in_array($status, ['active', 'archived', 'cancelled'], true)) {
+        $publishedProjectIds = $this->Projects->ProjectVersions->find()
+            ->select(['project_id'])
+            ->where(['status' => 'published']);
+        $draftProjectIds = $this->Projects->ProjectVersions->find()
+            ->select(['project_id'])
+            ->where(['status' => 'draft']);
+        if ($status === 'draft_only') {
+            $visibleProjects->where(['Projects.status' => 'active', 'Projects.id NOT IN' => $publishedProjectIds]);
+        } elseif ($status === 'published') {
+            $visibleProjects->where(['Projects.status' => 'active', 'Projects.id IN' => $publishedProjectIds, 'Projects.id NOT IN' => $draftProjectIds]);
+        } elseif ($status === 'published_with_draft') {
+            $visibleProjects->where(['Projects.status' => 'active', 'Projects.id IN' => $publishedProjectIds, 'Projects.id IN' => $draftProjectIds]);
+        } elseif (in_array($status, ['archived', 'cancelled'], true)) {
             $visibleProjects->where(['Projects.status' => $status]);
         }
         if (in_array($organizationLevel, ['team', 'service', 'department', 'society'], true)) {
@@ -113,15 +125,19 @@ class ProjectsController extends AppController
         }
         $overviewProjectRows = $scope === '' ? [] : $this->buildOverviewProjectRows($projects, $projectDepths, $months);
         $manageableProjectIds = [];
+        $projectDisplayStatuses = [];
         foreach ($projects as $project) {
             if ($this->canManageProject($project)) {
                 $manageableProjectIds[(int)$project->id] = true;
             }
+            $projectDisplayStatuses[(int)$project->id] = $this->projectDisplayStatus($project);
         }
         $stats = [
             'projects' => (clone $visibleProjects)->count(),
             'programs' => (clone $visibleProjects)->where(['Projects.is_program' => true])->count(),
-            'active' => (clone $visibleProjects)->where(['Projects.status' => 'active'])->count(),
+            'draft_only' => (clone $visibleProjects)->where(['Projects.status' => 'active', 'Projects.id NOT IN' => $publishedProjectIds])->count(),
+            'published' => (clone $visibleProjects)->where(['Projects.status' => 'active', 'Projects.id IN' => $publishedProjectIds, 'Projects.id NOT IN' => $draftProjectIds])->count(),
+            'published_with_draft' => (clone $visibleProjects)->where(['Projects.status' => 'active', 'Projects.id IN' => $publishedProjectIds, 'Projects.id IN' => $draftProjectIds])->count(),
             'archived' => (clone $visibleProjects)->where(['Projects.status' => 'archived'])->count(),
             'cancelled' => (clone $visibleProjects)->where(['Projects.status' => 'cancelled'])->count(),
         ];
@@ -136,6 +152,7 @@ class ProjectsController extends AppController
             'scope',
             'overviewAccess',
             'manageableProjectIds',
+            'projectDisplayStatuses',
             'projectDepths',
             'months',
             'monthGroups',
@@ -147,6 +164,28 @@ class ProjectsController extends AppController
         ));
 
         return null;
+    }
+
+    private function projectDisplayStatus(object $project): string
+    {
+        if ($project->status === 'archived') {
+            return 'archived';
+        }
+        if ($project->status === 'cancelled') {
+            return 'cancelled';
+        }
+
+        $hasPublishedVersion = false;
+        $hasDraftVersion = false;
+        foreach ($project->project_versions ?? [] as $version) {
+            $hasPublishedVersion = $hasPublishedVersion || $version->status === 'published';
+            $hasDraftVersion = $hasDraftVersion || $version->status === 'draft';
+        }
+        if (!$hasPublishedVersion) {
+            return 'draft_only';
+        }
+
+        return $hasDraftVersion ? 'published_with_draft' : 'published';
     }
 
     /** @return array<int, array{key: string, shortLabel: string, year: string}> */

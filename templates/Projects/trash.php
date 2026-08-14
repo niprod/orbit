@@ -14,12 +14,13 @@
     <?php else : ?>
         <table class="orbit-grid">
             <thead>
-                <tr><th><?= h(__('Projet')) ?></th><th><?= h(__('Périmètre')) ?></th><th><?= h(__('Supprimé le')) ?></th><th><?= h(__('Actions')) ?></th></tr>
+                <tr><th><?= h(__('Projet')) ?></th><th><?= h(__('Statut')) ?></th><th><?= h(__('Périmètre')) ?></th><th><?= h(__('Supprimé le')) ?></th><th><?= h(__('Actions')) ?></th></tr>
             </thead>
             <tbody>
                 <?php foreach ($projects as $project) : ?>
                     <tr>
                         <td><strong><?= h($project->code) ?></strong> · <?= h($project->name) ?></td>
+                        <td><span class="orbit-project-status is-deleted"><?= h(__('Supprimé')) ?></span></td>
                         <td><?= h($project->department?->name ?? $project->service?->name ?? $project->team?->name ?? __('Société')) ?></td>
                         <td><?= h($project->deleted_at?->i18nFormat('dd/MM/yyyy HH:mm') ?? '') ?></td>
                         <td>

@@ -271,6 +271,8 @@ Les informations de base du projet restent hors version dans le MVP :
 
 Chaque projet actif peut avoir une version de travail modifiable et une seule version publiée visible dans les vues générales. Tant qu'aucune version n'est publiée, le projet et son brouillon restent visibles uniquement par son responsable.
 
+Dans la liste des projets, le statut affiché est calculé à partir des versions : `Brouillon privé`, `Publié`, ou `Publié · brouillon en cours`. Les états de fermeture (`Archivé`, `Annulé`) ont priorité. Les projets supprimés sont affichés comme `Supprimé` uniquement dans la corbeille administrateur.
+
 Les autres projets ne doivent pas voir les modifications en cours tant qu'une version n'est pas publiée.
 Les jalons publics utilisés comme dépendances par d'autres projets proviennent de la version publiée du projet.
 Une dépendance vers un jalon public pointe vers le jalon de la version publiée actuelle du projet source.

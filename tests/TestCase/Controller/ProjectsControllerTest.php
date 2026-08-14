@@ -183,6 +183,14 @@ class ProjectsControllerTest extends TestCase
         $this->assertRedirect(['controller' => 'ProjectVersions', 'action' => 'view', $versions[0]->id]);
     }
 
+    public function testIndexLabelsAnUnpublishedProjectAsPrivateDraft(): void
+    {
+        $this->get('/projects');
+
+        $this->assertResponseContains('Brouillon privé');
+        $this->assertResponseNotContains('>Actif</span>');
+    }
+
     public function testArchivingARootProjectPropagatesToChildren(): void
     {
         $this->post('/projects/archive/1');
