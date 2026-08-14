@@ -20,9 +20,9 @@ $versionStatusHints = [
     'archived' => __('Version archivée en lecture seule : conservée pour historique.'),
 ];
 $projectStatusLabels = [
-    'draft' => __('Brouillon'),
     'active' => __('Actif'),
     'archived' => __('Archivé'),
+    'cancelled' => __('Annulé'),
 ];
 ?>
 <div class="projects view content">
@@ -39,8 +39,9 @@ $projectStatusLabels = [
             <?= $this->Form->postLink(
                 __('Archive'),
                 ['action' => 'archive', $project->id],
-                ['class' => 'button', 'confirm' => __('Archive project {0}? Draft and archived versions will be removed.', $project->code)]
+                ['class' => 'button', 'confirm' => __('Archiver le projet racine et tous ses projets enfants ? Les versions seront conservées en lecture seule.', $project->code)]
             ) ?>
+            <?= $this->Form->postLink(__('Annuler'), ['action' => 'cancel', $project->id], ['class' => 'button', 'confirm' => __('Annuler le projet racine et tous ses projets enfants ? Les charges ne seront plus comptées.', $project->code)]) ?>
             <?= $this->Form->postLink(
                 __('Delete'),
                 ['action' => 'delete', $project->id],

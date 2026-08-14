@@ -1454,6 +1454,11 @@ textarea {
 .orbit-project-stats .card div { color: var(--orbit-muted); font-size: 12px; }
 .orbit-project-tile-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(245px, 1fr)); gap: 14px; }
 .orbit-project-tile { min-height: 188px; display: flex; flex-direction: column; border: 1px solid var(--orbit-border); border-radius: 6px; background: #fff; box-shadow: 0 1px 2px rgba(16, 24, 40, .05); cursor: pointer; padding: 14px; transition: border-color .14s ease, box-shadow .14s ease, transform .14s ease; }
+.orbit-project-tile--child { margin-left: calc(var(--orbit-project-depth) * 18px); border-left: 4px solid #c7d9f3; }
+.orbit-project-overview { padding: 18px; }
+.orbit-project-overview-grid .orbit-project-task-name { color: var(--orbit-text); font-weight: 700; text-decoration: none; }
+.orbit-project-overview-grid .orbit-project-task-name:hover { color: var(--orbit-accent); text-decoration: underline; }
+.orbit-project-overview-load { background: #eaf3ff; font-weight: 600; }
 .orbit-project-tile:hover { border-color: var(--orbit-accent); box-shadow: 0 5px 14px rgba(24, 90, 189, .13); transform: translateY(-1px); }
 .orbit-project-tile:focus-visible { outline: 3px solid rgba(24, 90, 189, .3); outline-offset: 2px; }
 .orbit-project-tile[aria-selected="true"] { border-color: var(--orbit-accent); background: #f4f8ff; box-shadow: inset 0 0 0 1px var(--orbit-accent), 0 5px 14px rgba(24, 90, 189, .15); }
@@ -1463,6 +1468,12 @@ textarea {
 .orbit-project-status.is-draft { background: #fff4ce; color: #7a5b00; }
 .orbit-project-status.is-active { background: #dcfae6; color: #087443; }
 .orbit-project-status.is-archived { background: #eaecf0; color: #475467; }
+.orbit-project-status.is-cancelled { background: #f2f4f7; color: #667085; }
+.orbit-project-status.is-draft_only { background: #fff4e5; color: #9a6700; }
+.orbit-project-status.is-published { background: #dcfae6; color: #067647; }
+.orbit-project-status.is-published_with_draft { background: #e0eaff; color: #3538cd; }
+.orbit-project-status.is-deleted { background: #fee4e2; color: #b42318; }
+.orbit-project-overview-row--archived { opacity: .66; background: #f8f9fb; }
 .orbit-project-tile h2 { margin: 13px 0 4px; color: var(--orbit-text); font-size: 17px; font-weight: 700; line-height: 1.3; }
 .orbit-project-tile-scope { margin: 0; color: var(--orbit-muted); font-size: 12px; }
 .orbit-project-tile-planning { display: grid; gap: 2px; margin-top: auto; padding-top: 14px; border-top: 1px solid var(--orbit-border); }

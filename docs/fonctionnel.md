@@ -128,6 +128,8 @@ Les vues `Projet`, `Service`, `Département` et `Société` partagent donc la m�
 
 Elles doivent toutes présenter un tableur mensuel cohérent avec les anciens fichiers Excel : lignes de capacité et de charge en haut, projets et activités en dessous, années séparées visuellement, mois en colonnes et écarts charge/capacité immédiatement lisibles.
 
+Pour les vues `Service`, `Département` et `Société`, les projets visibles sont assemblés en une seule forêt hiérarchique. Le filtrage des droits intervient avant la reconstruction de cette forêt : un projet enfant dont le parent n'est pas visible est affiché à la racine. Ainsi, aucune indentation, aucun libellé et aucun filtre ne divulgue un projet ou un périmètre non accessible. Les responsabilités peuvent être multiples : les périmètres de tous les départements et services dont le manager est responsable sont réunis. La visibilité `global` donne accès à la consolidation société ; les autres visibilités ne donnent accès qu'aux niveaux couverts par les responsabilités ou le périmètre explicitement accordé.
+
 L'esprit attendu mélange deux références :
 
 - Microsoft Project pour la structuration des projets en lots, activités et sous-activités
@@ -267,10 +269,9 @@ Les informations de base du projet restent hors version dans le MVP :
 - rattachement organisationnel
 - parent projet
 
-Chaque projet peut avoir :
+Chaque projet actif peut avoir une version de travail modifiable et une seule version publiée visible dans les vues générales. Tant qu'aucune version n'est publiée, le projet et son brouillon restent visibles uniquement par son responsable.
 
-- une ou plusieurs versions de travail modifiables
-- une version publiée visible par les autres projets de la même hiérarchie et totalement en lecture seule
+Dans la liste des projets, le statut affiché est calculé à partir des versions : `Brouillon privé`, `Publié`, ou `Publié · brouillon en cours`. Les états de fermeture (`Archivé`, `Annulé`) ont priorité. Les projets supprimés sont affichés comme `Supprimé` uniquement dans la corbeille administrateur.
 
 Les autres projets ne doivent pas voir les modifications en cours tant qu'une version n'est pas publiée.
 Les jalons publics utilisés comme dépendances par d'autres projets proviennent de la version publiée du projet.
@@ -278,7 +279,7 @@ Une dépendance vers un jalon public pointe vers le jalon de la version publiée
 Si le projet source publie une nouvelle version, les dépendances des autres projets utilisent automatiquement le jalon équivalent dans cette nouvelle version publiée.
 Si la nouvelle version publiée ne contient plus le jalon attendu, la dépendance est conservée mais le système affiche une erreur visible : `jalon public introuvable dans la version publiée actuelle`.
 
-Publier une version rend ses jalons publics visibles dans la hiérarchie du projet.
+Publier une version rend ses jalons publics et ses charges visibles dans la hiérarchie du projet. La publication archive l’ancienne version publiée. Lors de la première intention de modification du planning, l’application copie automatiquement cette publication dans un brouillon et y redirige le responsable.
 Une seule version publiée doit exister à la fois pour un projet.
 Plusieurs versions de travail peuvent exister en parallèle.
 Chaque version doit avoir un nom et des horodatages pour être identifiable.
@@ -290,7 +291,15 @@ Les versions archivées restent visibles par défaut dans l'interface.
 Elles doivent être clairement identifiées comme archivées et non modifiables.
 
 Le MVP doit permettre de préparer une nouvelle version de planning sans impacter les autres projets, puis de la publier explicitement.
-Pour corriger une version publiée, il faut créer une nouvelle version de travail, puis la publier.
+Le responsable peut aussi charger toute version publiée ou archivée comme base d’un brouillon.
+
+### Statut des projets
+
+- `active` : le projet et son brouillon restent modifiables par le responsable ; les vues générales affichent uniquement sa dernière version publiée.
+- `archived` : le projet est en lecture seule ; il reste affiché, grisé et en bas des vues générales.
+- `cancelled` : mêmes règles visuelles et de lecture seule que `archived`, mais ses charges publiées sont exclues des calculs de charge.
+
+L’archivage ou l’annulation ne peut être lancé que depuis un projet racine. Le statut est alors propagé à tous ses projets enfants ; un projet enfant ne peut pas être clos seul.
 
 Lors de la création d'une version de travail, l'utilisateur peut :
 

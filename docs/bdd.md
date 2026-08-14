@@ -331,10 +331,11 @@ Règles d'intégrité :
 - `has_level_skip = true` si au moins un niveau organisationnel est sauté entre le parent et l'enfant
 - `has_level_skip = false` pour un rattachement direct ou un projet racine
 - aucune justification textuelle du saut de niveau n'est stockée dans le MVP
-- `status` peut valoir `draft`, `active` ou `archived`
+- `status` peut valoir `active`, `archived` ou `cancelled`
 - un projet `archived` est totalement en lecture seule
-- archiver un projet supprime ses versions `draft` et `archived`
-- archiver un projet conserve ses versions `published` et ses rapports de publication
+- un projet `cancelled` est totalement en lecture seule et ses charges ne sont pas comptées
+- l’archivage ou l’annulation d’un projet racine se propage à tous ses enfants ; un enfant ne peut pas être clos seul
+- les versions et rapports sont conservés lors de l’archivage ou de l’annulation
 - un projet non lié à un autre projet peut être supprimé
 - un projet lié à un autre projet ne peut être supprimé que par un `admin`
 
@@ -368,7 +369,7 @@ Contraintes :
 - `status` obligatoire
 - `published_at` nullable
 - une seule version publiée par projet
-- plusieurs versions de travail sont autorisées par projet
+- une version `draft` est créée automatiquement depuis la publication lorsque le responsable commence à modifier le planning
 
 Types suggérés pour `status` :
 
@@ -388,7 +389,7 @@ Règles :
 - une version `published` est totalement en lecture seule
 - une version `archived` est conservée en lecture seule
 - une version `archived` reste visible par défaut dans l'interface
-- publier une version archive la version publiée précédente
+- publier une version archive la version publiée précédente ; le brouillon identique est créé à la première modification
 - le `name`, `created_at` et `updated_at` permettent de distinguer les versions
 - une version peut être créée depuis une version source du même projet ou sans source
 - la version source peut avoir le statut `draft`, `published` ou `archived`

@@ -13,11 +13,6 @@ $levelOptions = [
     'department' => __('Département'),
     'society' => __('Société / programme'),
 ];
-$statusOptions = [
-    'draft' => __('Brouillon'),
-    'active' => __('Actif'),
-    'archived' => __('Archivé'),
-];
 $currentLevelLabel = $levelOptions[$project->organization_level] ?? $project->organization_level;
 ?>
 <div class="projects form content orbit-guided-form">
@@ -66,11 +61,12 @@ $currentLevelLabel = $levelOptions[$project->organization_level] ?? $project->or
             <span class="orbit-step">2</span>
             <div>
                 <h2><?= __('Niveau et périmètre') ?></h2>
-                <p><?= __('Le niveau est fixé à la création. Modifiez seulement le périmètre correspondant au niveau actuel.') ?></p>
+                <p><?= __('Le niveau est fixé à la création. Seul le périmètre correspondant au niveau actuel est modifiable ici.') ?></p>
             </div>
         </div>
         <div class="orbit-alert orbit-alert-warning orbit-form-wide">
-            <?= __('Le niveau d’un projet est censé rester fixe après création. Pour préserver les versions et les vues métier, il n’est pas modifiable ici.') ?>
+            <?= __('Pour changer de niveau, utilisez l’action dédiée : elle diagnostique les conséquences avant toute modification.') ?>
+            <?= $this->Html->link(__('Changer de périmètre'), ['action' => 'changeScope', $project->id], ['class' => 'button button-outline']) ?>
         </div>
         <?= $this->Form->hidden('organization_level', ['value' => $project->organization_level]) ?>
         <div class="orbit-form-grid">
@@ -83,37 +79,14 @@ $currentLevelLabel = $levelOptions[$project->organization_level] ?? $project->or
                     ? __('Ce projet est automatiquement traité comme programme.')
                     : __('Ce projet n’est pas un programme société.') ?>
             </div>
-            <?= $this->Form->control('department_id', [
-                'label' => __('Département concerné'),
-                'options' => $departments,
-                'empty' => __('Aucun département'),
-                'required' => false,
-            ]) ?>
-            <div class="orbit-field-note">
-                <?= __('À renseigner uniquement si le niveau fixe est Département.') ?>
-            </div>
-            <?= $this->Form->control('service_id', [
-                'label' => __('Service concerné'),
-                'options' => $services,
-                'empty' => __('Aucun service'),
-                'required' => false,
-            ]) ?>
-            <div class="orbit-field-note">
-                <?= __('À renseigner uniquement si le niveau fixe est Service.') ?>
-            </div>
-            <?= $this->Form->control('team_id', [
-                'label' => __('Équipe concernée'),
-                'options' => $teams,
-                'empty' => __('Aucune équipe'),
-                'required' => false,
-            ]) ?>
-            <div class="orbit-field-note">
-                <?= __('À renseigner uniquement si le niveau fixe est Équipe.') ?>
-            </div>
+            <?php if ($project->organization_level === 'department'): ?>
+                <?= $this->Form->control('department_id', ['label' => __('Département concerné'), 'options' => $departments, 'empty' => __('Choisir un département')]) ?>
+            <?php elseif ($project->organization_level === 'service'): ?>
+                <?= $this->Form->control('service_id', ['label' => __('Service concerné'), 'options' => $services, 'empty' => __('Choisir un service')]) ?>
+            <?php elseif ($project->organization_level === 'team'): ?>
+                <?= $this->Form->control('team_id', ['label' => __('Équipe concernée'), 'options' => $teams, 'empty' => __('Choisir une équipe')]) ?>
+            <?php endif; ?>
         </div>
-        <p class="orbit-form-help">
-            <?= __('Règle MVP : un seul périmètre selon le niveau. Les champs non utiles sont ignorés à l’enregistrement.') ?>
-        </p>
     </section>
 
     <section class="orbit-form-section">
@@ -144,25 +117,9 @@ $currentLevelLabel = $levelOptions[$project->organization_level] ?? $project->or
         </div>
     </section>
 
-    <section class="orbit-form-section">
-        <div class="orbit-form-section-heading">
-            <span class="orbit-step">4</span>
-            <div>
-                <h2><?= __('Options de statut') ?></h2>
-                <p><?= __('Le statut pilote la visibilité métier du projet. Les versions de planning restent gérées depuis la fiche projet.') ?></p>
-            </div>
-        </div>
-        <div class="orbit-form-grid">
-            <?= $this->Form->control('status', [
-                'label' => __('Statut du projet'),
-                'options' => $statusOptions,
-                'required' => true,
-            ]) ?>
-            <div class="orbit-field-note">
-                <?= __('Brouillon pour préparer, actif pour suivre, archivé pour conserver en lecture seule.') ?>
-            </div>
-        </div>
-    </section>
+    <div class="orbit-alert orbit-alert-info">
+        <?= __('Le brouillon et la publication concernent les versions. L’archivage et l’annulation se font uniquement depuis un projet racine et se propagent à ses enfants.') ?>
+    </div>
 
     <div class="orbit-form-actions">
         <?= $this->Form->button(__('Enregistrer les modifications')) ?>

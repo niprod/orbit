@@ -83,7 +83,7 @@ Ces deux axes doivent rester distincts.
 - une version publiée expose ses jalons publics aux projets de la même hiérarchie
 - une version publiée est totalement en lecture seule
 - une seule version publiée doit exister à la fois pour un projet
-- lorsqu'une version est publiée, l'ancienne version publiée passe au statut `archived`
+- lorsqu'une version est publiée, l'ancienne version publiée passe au statut `archived`; une copie `draft` est créée au premier besoin de modification
 - une version `archived` est conservée en lecture seule
 - les versions `archived` restent visibles par défaut dans l'interface
 - chaque version doit avoir un nom et des horodatages
@@ -347,10 +347,10 @@ Règles :
 - un parent ne peut jamais être situé à un niveau inférieur au projet enfant
 - un saut de niveau doit être identifié comme tel par la logique métier avant validation
 - aucune justification textuelle du saut de niveau n'est stockée dans le MVP
-- `status` peut valoir `draft`, `active` ou `archived`
+- `status` peut valoir `active`, `archived` ou `cancelled`
 - un projet `archived` est totalement en lecture seule
 - archiver un projet supprime ses versions `draft` et `archived`
-- archiver un projet conserve ses versions `published` et ses rapports de publication
+- archiver ou annuler un projet racine propage le statut aux enfants, conserve les versions et les rapports, et rend l'ensemble en lecture seule
 - un projet non lié à un autre projet peut être supprimé
 - un projet lié à un autre projet ne peut être supprimé que par un `admin`
 
@@ -376,7 +376,7 @@ Règles :
 - une version `archived` est conservée en lecture seule
 - une version `archived` reste visible par défaut
 - une seule version `published` est autorisée par projet
-- publier une version archive la version publiée précédente
+- publier une version archive la version publiée précédente ; le brouillon est créé à la première modification
 - les métadonnées du projet ne sont pas versionnées dans le MVP
 - une version peut être créée depuis une version source du même projet ou sans source
 - la version source peut être `draft`, `published` ou `archived`

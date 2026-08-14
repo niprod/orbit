@@ -27,7 +27,7 @@
  * @var array<int, \App\Model\Entity\ActivityRoleLoad> $outOfPeriodLoads
  */
 $project = $projectVersion->project;
-$canEditPlanning = $projectVersion->status === 'draft' && $canManageProject;
+$canEditPlanning = in_array($projectVersion->status, ['draft', 'published'], true) && $canManageProject;
 $loadUpdateUrl = $this->Url->build(['controller' => 'ActivityRoleLoads', 'action' => 'autosave']);
 $deleteActivityUrlTemplate = $this->Url->build(['controller' => 'Activities', 'action' => 'delete', '__ID__']);
 $gridShellBeforeUrl = $this->Url->build([
@@ -48,7 +48,6 @@ $gridShellAfterUrl = $this->Url->build([
         'grid_years_after' => $gridYearsAfter + 1,
     ],
 ]);
-
 $formatNumber = static function ($value): string {
     $number = (float)$value;
     if (abs($number) < 0.005) {
@@ -197,7 +196,7 @@ $projectStatusOptions = [
         ]) ?>
         <div class="orbit-modal-body orbit-modal-body-single">
             <div class="orbit-form-context">
-                <?= h(__('La version publiée actuelle sera archivée automatiquement.')) ?>
+                <?= h(__('La version publiée actuelle sera archivée. Un brouillon sera créé automatiquement lorsque vous commencerez à modifier le planning.')) ?>
             </div>
             <?= $this->Form->control('comment', [
                 'label' => __('Commentaire de publication'),
@@ -233,6 +232,15 @@ $projectStatusOptions = [
 <?= $this->Form->create(null, [
     'url' => ['controller' => 'Projects', 'action' => 'deleteDraftVersion', $project->id, $projectVersion->id],
     'id' => 'orbit-project-version-delete-form',
+    'class' => 'orbit-hidden-form',
+]) ?>
+<?= $this->Form->end() ?>
+<?php endif; ?>
+
+<?php if ($projectVersion->status === 'published'): ?>
+<?= $this->Form->create(null, [
+    'url' => ['controller' => 'Projects', 'action' => 'startDraft', $project->id, $projectVersion->id],
+    'id' => 'orbit-project-start-draft-form',
     'class' => 'orbit-hidden-form',
 ]) ?>
 <?= $this->Form->end() ?>
@@ -524,10 +532,37 @@ $projectStatusOptions = [
     const childButton = document.querySelector('[data-project-add-child-button]');
     const deleteButton = document.querySelector('[data-project-delete-activity-button]');
     const deleteForm = document.getElementById('orbit-project-activity-delete-form');
+    const startDraftForm = document.getElementById('orbit-project-start-draft-form');
     const parentInput = document.querySelector('[data-project-activity-parent]');
     const activityContext = document.querySelector('[data-project-activity-context]');
     const activityModalTitle = document.querySelector('[data-project-activity-modal-title]');
     let selectedActivity = null;
+    const startDraftIfNeeded = (intent = '') => {
+        if (!startDraftForm) return false;
+        if (intent) window.sessionStorage.setItem('orbit-project-pending-intent', intent);
+        // This must be a normal form submission: CakePHP's request-method and
+        // CSRF middleware then receive the same POST payload as every other
+        // project command. In particular, do not use fetch here, as its
+        // redirect handling can turn the action into an invalid request.
+        startDraftForm.submit();
+
+        return true;
+    };
+
+    document.addEventListener('click', (event) => {
+        if (!startDraftForm || !event.target.closest('[data-modal-open="orbit-project-milestone-modal"]')) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        startDraftIfNeeded('milestone');
+    }, true);
+
+    document.addEventListener('submit', (event) => {
+        if (!startDraftForm || !event.target.matches('#orbit-project-activity-modal form, #orbit-project-milestone-modal form')) {
+            return;
+        }
+        event.preventDefault();
+        startDraftIfNeeded(event.target.closest('#orbit-project-milestone-modal') ? 'milestone' : 'root');
+    }, true);
 
     const parseNumber = (value) => {
         const normalized = String(value || '').trim().replace(/\s/g, '').replace(',', '.');
@@ -588,10 +623,12 @@ $projectStatusOptions = [
     };
 
     rootButton?.addEventListener('click', () => {
+        if (startDraftIfNeeded('root')) return;
         setActivityParent('', 'Racine du projet');
         openModal('orbit-project-activity-modal');
     });
     childButton?.addEventListener('click', () => {
+        if (startDraftIfNeeded('child')) return;
         if (!selectedActivity || !selectedActivity.canReceiveChild) {
             return;
         }
@@ -606,6 +643,7 @@ $projectStatusOptions = [
         openModal('orbit-project-activity-modal');
     });
     deleteButton?.addEventListener('click', () => {
+        if (startDraftIfNeeded('delete')) return;
         if (!selectedActivity?.canDelete || !deleteForm) {
             return;
         }
@@ -785,6 +823,7 @@ $projectStatusOptions = [
         input.addEventListener('input', () => recalculatePlanningTotals());
         input.addEventListener('change', () => saveLoad(input));
         input.addEventListener('focus', () => {
+            if (startDraftIfNeeded('load')) return;
             input.select();
         });
     });
@@ -808,6 +847,18 @@ $projectStatusOptions = [
 
     if (gridShell && currentMonthKey) {
         grid.querySelector(`thead [data-month-column="${currentMonthKey}"]`)?.scrollIntoView({block: 'nearest', inline: 'start'});
+    }
+    const pendingIntent = window.sessionStorage.getItem('orbit-project-pending-intent');
+    if (pendingIntent && !startDraftForm) {
+        window.sessionStorage.removeItem('orbit-project-pending-intent');
+        if (pendingIntent === 'root') {
+            setActivityParent('', 'Racine du projet');
+            openModal('orbit-project-activity-modal');
+        } else if (pendingIntent === 'milestone') {
+            openModal('orbit-project-milestone-modal');
+        } else {
+            setMessage('Brouillon prêt : poursuivez votre modification.');
+        }
     }
 })();
 </script>

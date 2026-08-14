@@ -21,6 +21,15 @@ Strict rules:
 The production update tool reads CakePHP datasource configuration and applies
 pending SQL files in order.
 
+## User Interface Commands
+
+In a project planning view, every new user action must be added to the main
+ribbon (`templates/layout/default.php`), not as an isolated button in the page
+content. Each ribbon action must use the existing `orbit-command` pattern and
+have a dedicated icon registered in `$ribbonIcons`. Before placing a new action,
+inspect the ribbon groups and add it to the semantically appropriate group (or
+create a clearly labelled group when needed).
+
 ## Git Workflow
 
 AI agents must use a dedicated development branch for their work.

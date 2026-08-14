@@ -6,6 +6,7 @@ namespace App\Controller;
 use Cake\Http\Response;
 use Cake\I18n\FrozenTime;
 use Cake\ORM\Query\SelectQuery;
+use DateTimeImmutable;
 use RuntimeException;
 use Throwable;
 
@@ -19,9 +20,15 @@ class ProjectsController extends AppController
     public function index(): ?Response
     {
         $scope = (string)$this->request->getQuery('scope', '');
-        $isSocietyScope = $scope === 'society';
+        $scope = in_array($scope, ['service', 'department', 'society'], true) ? $scope : '';
+        $overviewAccess = $this->projectOverviewAccess();
+        if ($scope !== '' && !$overviewAccess[$scope]) {
+            $this->Flash->error(__('Vous n’avez pas accès à cette vue consolidée.'));
+
+            return $this->redirect(['action' => 'index']);
+        }
         $filters = $this->rememberedFilters(
-            'projects.' . ($isSocietyScope ? 'society' : 'index'),
+            'projects.' . ($scope !== '' ? $scope : 'index'),
             ['q', 'status', 'organization_level', 'planning_status', 'department_id', 'service_id', 'team_id'],
         );
         $departmentId = $filters['department_id'] ?? '';
@@ -33,9 +40,7 @@ class ProjectsController extends AppController
         $planningStatus = $filters['planning_status'] ?? '';
 
         $visibleProjects = $this->accessibleProjectsQuery($this->Projects->find());
-        if ($isSocietyScope) {
-            $visibleProjects->where(['Projects.organization_level' => 'society']);
-        }
+        $this->applyOverviewScope($visibleProjects, $scope);
         if ($departmentId !== null && $departmentId !== '') {
             $visibleProjects->where(['Projects.department_id' => $departmentId]);
         }
@@ -53,7 +58,19 @@ class ProjectsController extends AppController
                 ],
             ]);
         }
-        if (in_array($status, ['draft', 'active', 'archived'], true)) {
+        $publishedProjectIds = $this->Projects->ProjectVersions->find()
+            ->select(['project_id'])
+            ->where(['status' => 'published']);
+        $draftProjectIds = $this->Projects->ProjectVersions->find()
+            ->select(['project_id'])
+            ->where(['status' => 'draft']);
+        if ($status === 'draft_only') {
+            $visibleProjects->where(['Projects.status' => 'active', 'Projects.id NOT IN' => $publishedProjectIds]);
+        } elseif ($status === 'published') {
+            $visibleProjects->where(['Projects.status' => 'active', 'Projects.id IN' => $publishedProjectIds, 'Projects.id NOT IN' => $draftProjectIds]);
+        } elseif ($status === 'published_with_draft') {
+            $visibleProjects->where(['Projects.status' => 'active', 'Projects.id IN' => $publishedProjectIds, 'Projects.id IN' => $draftProjectIds]);
+        } elseif (in_array($status, ['archived', 'cancelled'], true)) {
             $visibleProjects->where(['Projects.status' => $status]);
         }
         if (in_array($organizationLevel, ['team', 'service', 'department', 'society'], true)) {
@@ -69,47 +86,67 @@ class ProjectsController extends AppController
             $visibleProjects->where(['Projects.id NOT IN' => $projectIdsWithVersions]);
         }
 
-        $query = (clone $visibleProjects)
+        if ($scope !== '') {
+            $visibleProjects->where(['Projects.id IN' => $this->Projects->ProjectVersions->find()
+                ->select(['project_id'])
+                ->where(['status' => 'published'])]);
+        }
+
+        $projects = (clone $visibleProjects)
             ->contain([
-                'ParentProjects',
                 'Departments',
                 'Services',
                 'Teams',
-                'ProjectVersions' => function (SelectQuery $versionQuery): SelectQuery {
+                'ProjectVersions' => function (SelectQuery $versionQuery) use ($scope): SelectQuery {
+                    $versionQuery = $versionQuery
+                        ->contain(['Activities' => function (SelectQuery $activityQuery): SelectQuery {
+                            return $activityQuery->contain(['ActivityRoleLoads']);
+                        }]);
+                    if ($scope !== '') {
+                        return $versionQuery->where(['ProjectVersions.status' => 'published'])
+                            ->orderBy(['ProjectVersions.published_at' => 'DESC', 'ProjectVersions.id' => 'DESC']);
+                    }
+
                     return $versionQuery->orderBy(['ProjectVersions.created_at' => 'DESC', 'ProjectVersions.id' => 'DESC']);
                 },
             ])
-            ->orderBy(['Projects.updated_at' => 'DESC', 'Projects.id' => 'DESC']);
-
-        $projects = $this->paginate($query);
+            ->orderBy(['Projects.name' => 'ASC', 'Projects.id' => 'ASC'])
+            ->all()
+            ->toList();
+        [$projects, $projectDepths] = $this->orderProjectsAsVisibleTree($projects);
+        $projects = array_merge(
+            array_filter($projects, static fn($project): bool => !in_array($project->status, ['archived', 'cancelled'], true)),
+            array_filter($projects, static fn($project): bool => in_array($project->status, ['archived', 'cancelled'], true)),
+        );
+        $months = $scope === '' ? [] : $this->buildOverviewMonths();
+        $monthGroups = [];
+        foreach ($months as $month) {
+            $monthGroups[$month['year']]['months'][] = $month;
+        }
+        $overviewProjectRows = $scope === '' ? [] : $this->buildOverviewProjectRows($projects, $projectDepths, $months);
         $manageableProjectIds = [];
+        $projectDisplayStatuses = [];
         foreach ($projects as $project) {
             if ($this->canManageProject($project)) {
                 $manageableProjectIds[(int)$project->id] = true;
             }
+            $projectDisplayStatuses[(int)$project->id] = $this->projectDisplayStatus($project);
         }
-        $stats = [
-            'projects' => (clone $visibleProjects)->count(),
-            'programs' => (clone $visibleProjects)->where(['Projects.is_program' => true])->count(),
-            'draft' => (clone $visibleProjects)->where(['Projects.status' => 'draft'])->count(),
-            'active' => (clone $visibleProjects)->where(['Projects.status' => 'active'])->count(),
-            'archived' => (clone $visibleProjects)->where(['Projects.status' => 'archived'])->count(),
-        ];
-        $departments = $this->Projects->Departments->find('list', limit: 200)
-            ->orderBy(['Departments.name' => 'ASC'])
-            ->all();
-        $services = $this->Projects->Services->find('list', limit: 200)
-            ->orderBy(['Services.name' => 'ASC'])
-            ->all();
-        $teams = $this->Projects->Teams->find('list', limit: 200)
-            ->orderBy(['Teams.name' => 'ASC'])
-            ->all();
+        $access = $this->projectAccessScopes();
+        $departments = $this->accessibleDepartmentOptions($access);
+        $services = $this->accessibleServiceOptions($access);
+        $teams = $this->accessibleTeamOptions($access);
 
         $this->set(compact(
             'projects',
-            'stats',
-            'isSocietyScope',
+            'scope',
+            'overviewAccess',
             'manageableProjectIds',
+            'projectDisplayStatuses',
+            'projectDepths',
+            'months',
+            'monthGroups',
+            'overviewProjectRows',
             'departments',
             'services',
             'teams',
@@ -117,6 +154,204 @@ class ProjectsController extends AppController
         ));
 
         return null;
+    }
+
+    private function projectDisplayStatus(object $project): string
+    {
+        if ($project->status === 'archived') {
+            return 'archived';
+        }
+        if ($project->status === 'cancelled') {
+            return 'cancelled';
+        }
+
+        $hasPublishedVersion = false;
+        $hasDraftVersion = false;
+        foreach ($project->project_versions ?? [] as $version) {
+            $hasPublishedVersion = $hasPublishedVersion || $version->status === 'published';
+            $hasDraftVersion = $hasDraftVersion || $version->status === 'draft';
+        }
+        if (!$hasPublishedVersion) {
+            return 'draft_only';
+        }
+
+        return $hasDraftVersion ? 'published_with_draft' : 'published';
+    }
+
+    /** @return array<int, array{key: string, shortLabel: string, year: string}> */
+    private function buildOverviewMonths(): array
+    {
+        $labels = [1 => 'janv', 2 => 'févr', 3 => 'mars', 4 => 'avr', 5 => 'mai', 6 => 'juin', 7 => 'juil', 8 => 'août', 9 => 'sept', 10 => 'oct', 11 => 'nov', 12 => 'déc'];
+        $current = new DateTimeImmutable('first day of this month');
+        $start = $current->modify('-1 year')->modify('first day of January');
+        $end = $current->modify('+2 years')->modify('last day of December');
+        $months = [];
+        for ($cursor = $start; $cursor <= $end; $cursor = $cursor->modify('+1 month')) {
+            $months[] = ['key' => $cursor->format('Y-m'), 'shortLabel' => $labels[(int)$cursor->format('n')] ?? $cursor->format('m'), 'year' => $cursor->format('Y')];
+        }
+
+        return $months;
+    }
+
+    /**
+     * @param array<int, \App\Model\Entity\Project> $projects
+     * @param array<int, int> $projectDepths
+     * @param array<int, array{key: string}> $months
+     * @return array<int, array{project: \App\Model\Entity\Project, depth: int, month_totals: array<string, float>, total: float}>
+     */
+    private function buildOverviewProjectRows(array $projects, array $projectDepths, array $months): array
+    {
+        $rows = [];
+        foreach ($projects as $project) {
+            $totals = array_fill_keys(array_column($months, 'key'), 0.0);
+            $version = $project->project_versions[0] ?? null;
+            foreach ($project->status === 'cancelled' ? [] : ($version?->activities ?? []) as $activity) {
+                foreach ($activity->activity_role_loads ?? [] as $load) {
+                    if (array_key_exists($load->month_key, $totals)) {
+                        $totals[$load->month_key] += (float)$load->load_value;
+                    }
+                }
+            }
+            foreach ($totals as $month => $total) {
+                $totals[$month] = round($total, 2);
+            }
+            $rows[] = ['project' => $project, 'depth' => $projectDepths[(int)$project->id] ?? 0, 'month_totals' => $totals, 'total' => round(array_sum($totals), 2)];
+        }
+
+        return $rows;
+    }
+
+    private function applyOverviewScope(SelectQuery $query, string $scope): void
+    {
+        $access = $this->projectAccessScopes();
+        if ($scope === 'society' || $access['all']) {
+            return;
+        }
+
+        $teams = $this->Projects->Teams->find()->select(['id']);
+        if ($scope === 'service') {
+            $serviceIds = $access['services'];
+            if ($access['departments'] !== []) {
+                $servicesInDepartments = $this->Projects->Services->find()
+                    ->select(['id'])
+                    ->where(['department_id IN' => $access['departments']]);
+                $serviceIds = array_values(array_unique(array_merge($serviceIds, $servicesInDepartments->all()->extract('id')->toList())));
+            }
+            $teams->where(['service_id IN' => $serviceIds]);
+            $query->where(['OR' => [['Projects.service_id IN' => $serviceIds], ['Projects.team_id IN' => $teams]]]);
+
+            return;
+        }
+        if ($scope === 'department') {
+            $services = $this->Projects->Services->find()
+                ->select(['id'])
+                ->where(['department_id IN' => $access['departments']]);
+            $teams->where(['OR' => [['department_id IN' => $access['departments']], ['service_id IN' => $services]]]);
+            $query->where(['OR' => [
+                ['Projects.department_id IN' => $access['departments']],
+                ['Projects.service_id IN' => $services],
+                ['Projects.team_id IN' => $teams],
+            ]]);
+        }
+    }
+
+    /**
+     * @param array<int, \App\Model\Entity\Project> $projects
+     * @return array{0: array<int, \App\Model\Entity\Project>, 1: array<int, int>}
+     */
+    private function orderProjectsAsVisibleTree(array $projects): array
+    {
+        $byId = [];
+        $children = [];
+        foreach ($projects as $project) {
+            $byId[(int)$project->id] = $project;
+        }
+        foreach ($projects as $project) {
+            $parentId = (int)($project->parent_project_id ?? 0);
+            if ($parentId > 0 && isset($byId[$parentId])) {
+                $children[$parentId][] = $project;
+            }
+        }
+
+        $ordered = [];
+        $depths = [];
+        $visited = [];
+        $append = function ($project, int $depth) use (&$append, &$ordered, &$depths, &$visited, $children): void {
+            $id = (int)$project->id;
+            if (isset($visited[$id])) {
+                return;
+            }
+            $visited[$id] = true;
+            $ordered[] = $project;
+            $depths[$id] = $depth;
+            foreach ($children[$id] ?? [] as $child) {
+                $append($child, $depth + 1);
+            }
+        };
+        foreach ($projects as $project) {
+            $parentId = (int)($project->parent_project_id ?? 0);
+            if ($parentId === 0 || !isset($byId[$parentId])) {
+                $append($project, 0);
+            }
+        }
+        foreach ($projects as $project) {
+            $append($project, 0);
+        }
+
+        return [$ordered, $depths];
+    }
+
+    /** @param array{all: bool, departments: array<int, int>, services: array<int, int>} $access */
+    private function accessibleDepartmentOptions(array $access): array
+    {
+        $query = $this->Projects->Departments->find('list')->orderBy(['Departments.name' => 'ASC']);
+        if (!$access['all']) {
+            $query->where($access['departments'] === []
+                ? ['Departments.id IS' => null]
+                : ['Departments.id IN' => $access['departments']]);
+        }
+
+        return $query->toArray();
+    }
+
+    /** @param array{all: bool, departments: array<int, int>, services: array<int, int>} $access */
+    private function accessibleServiceOptions(array $access): array
+    {
+        $query = $this->Projects->Services->find('list')->orderBy(['Services.name' => 'ASC']);
+        if (!$access['all']) {
+            $conditions = [];
+            if ($access['services'] !== []) {
+                $conditions[] = ['Services.id IN' => $access['services']];
+            }
+            if ($access['departments'] !== []) {
+                $conditions[] = ['Services.department_id IN' => $access['departments']];
+            }
+            $query->where($conditions === [] ? ['Services.id IS' => null] : ['OR' => $conditions]);
+        }
+
+        return $query->toArray();
+    }
+
+    /** @param array{all: bool, departments: array<int, int>, services: array<int, int>} $access */
+    private function accessibleTeamOptions(array $access): array
+    {
+        $query = $this->Projects->Teams->find('list')->orderBy(['Teams.name' => 'ASC']);
+        if (!$access['all']) {
+            $conditions = [];
+            if ($access['departments'] !== []) {
+                $services = $this->Projects->Services->find()
+                    ->select(['id'])
+                    ->where(['department_id IN' => $access['departments']]);
+                $conditions[] = ['Teams.department_id IN' => $access['departments']];
+                $conditions[] = ['Teams.service_id IN' => $services];
+            }
+            if ($access['services'] !== []) {
+                $conditions[] = ['Teams.service_id IN' => $access['services']];
+            }
+            $query->where($conditions === [] ? ['Teams.id IS' => null] : ['OR' => $conditions]);
+        }
+
+        return $query->toArray();
     }
 
     public function view($id = null): ?Response
@@ -189,9 +424,11 @@ class ProjectsController extends AppController
         }
 
         if ($this->request->is(['patch', 'post', 'put'])) {
+            $data = $this->request->getData();
+            $data['status'] = $project->status;
             $project = $this->Projects->patchEntity(
                 $project,
-                $this->normalizeProjectFormData($this->request->getData(), $project->organization_level)
+                $this->normalizeProjectFormData($data, $project->organization_level)
             );
             if (!$this->canManageProject($project)) {
                 $this->Flash->error(__('You do not have permission to manage this project.'));
@@ -213,10 +450,69 @@ class ProjectsController extends AppController
             ->where(['ParentProjects.id !=' => $project->id])
             ->orderBy(['ParentProjects.name' => 'ASC'])
             ->all();
-        $departments = $this->Projects->Departments->find('list', limit: 200)->all();
-        $services = $this->Projects->Services->find('list', limit: 200)->all();
-        $teams = $this->Projects->Teams->find('list', limit: 200)->all();
+        $scopeOptions = $this->projectScopeOptions($project->organization_level);
+        $departments = $scopeOptions['departments'];
+        $services = $scopeOptions['services'];
+        $teams = $scopeOptions['teams'];
         $this->set(compact('project', 'parentProjects', 'departments', 'services', 'teams'));
+
+        return null;
+    }
+
+    /**
+     * Change the organizational level and its matching scope after an explicit impact review.
+     */
+    public function changeScope($id = null): ?Response
+    {
+        $project = $this->Projects->get($id);
+        if (!$this->canManageProject($project)) {
+            $this->Flash->error(__('Vous n’avez pas le droit de modifier ce projet.'));
+
+            return $this->redirect(['action' => 'index']);
+        }
+
+        $diagnosis = null;
+        if ($this->request->is(['post', 'put', 'patch'])) {
+            $submittedData = $this->request->getData();
+            foreach (['name', 'code', 'description', 'status', 'has_level_skip'] as $field) {
+                if (!array_key_exists($field, $submittedData)) {
+                    $submittedData[$field] = $project->get($field);
+                }
+            }
+            $submittedData['status'] = $project->status;
+            $data = $this->normalizeProjectFormData($submittedData, $project->organization_level);
+            $proposedProject = $this->Projects->patchEntity(clone $project, $data);
+            $diagnosis = $this->scopeChangeDiagnosis($project, $proposedProject);
+
+            if ($this->request->getData('confirm_scope_change') === '1') {
+                if (empty($this->request->getData('scope_change_confirmed'))) {
+                    $this->Flash->error(__('Confirmez la prise en compte des conséquences avant de changer de périmètre.'));
+                } elseif ($diagnosis['blockers'] !== []) {
+                    $this->Flash->error(__('Le changement de périmètre ne peut pas être appliqué tant que les points bloquants ne sont pas résolus.'));
+                } elseif ($proposedProject->hasErrors()) {
+                    $this->Flash->error(__('Le nouveau périmètre est invalide. Corrigez les champs signalés.'));
+                } elseif (!$this->canManageProject($proposedProject)) {
+                    $this->Flash->error(__('Vous n’avez pas le droit de gérer ce projet dans le périmètre demandé.'));
+                } elseif ($this->Projects->save($proposedProject, ['allowOrganizationLevelChange' => true])) {
+                    $this->Flash->success(__('Le périmètre du projet a été modifié. Les versions existantes ont été conservées.'));
+
+                    return $this->redirect(['action' => 'view', $project->id]);
+                } else {
+                    $this->Flash->error(__('Le changement de périmètre n’a pas pu être enregistré.'));
+                }
+            }
+            $project = $proposedProject;
+        }
+
+        $parentProjects = $this->Projects->ParentProjects->find('list', limit: 200)
+            ->where(['ParentProjects.id !=' => $project->id])
+            ->orderBy(['ParentProjects.name' => 'ASC'])
+            ->all();
+        $scopeOptions = $this->projectScopeOptions();
+        $departments = $scopeOptions['departments'];
+        $services = $scopeOptions['services'];
+        $teams = $scopeOptions['teams'];
+        $this->set(compact('project', 'parentProjects', 'departments', 'services', 'teams', 'diagnosis'));
 
         return null;
     }
@@ -354,12 +650,70 @@ class ProjectsController extends AppController
                     $this->Projects->PublicationReports->PublicationReportItems->saveManyOrFail($items);
                 }
             });
-            $this->Flash->success(__('The version has been published.'));
+            $this->Flash->success(__('La version a été publiée.'));
         } catch (RuntimeException $exception) {
             $this->Flash->error($exception->getMessage());
         }
 
         return $this->redirect(['controller' => 'ProjectVersions', 'action' => 'view', $version->id]);
+    }
+
+    public function startDraft($projectId = null, $sourceVersionId = null): Response
+    {
+        $this->request->allowMethod(['post']);
+        $project = $this->Projects->get($projectId);
+        if ($response = $this->projectManageDeniedResponse($project)) {
+            return $response;
+        }
+        $sourceVersion = $this->Projects->ProjectVersions->get($sourceVersionId, contain: [
+            'Activities' => ['ActivityRoleLoads', 'ActivityMilestoneDependencies'],
+            'Milestones',
+        ]);
+        if ((int)$sourceVersion->project_id !== (int)$project->id || $sourceVersion->status === 'draft') {
+            $this->Flash->error(__('La version sélectionnée ne peut pas servir de référence publiée.'));
+
+            return $this->redirect([
+                'controller' => 'ProjectVersions',
+                'action' => 'view',
+                $sourceVersion->id,
+            ]);
+        }
+
+        $draft = $this->Projects->ProjectVersions->find()
+            ->where(['project_id' => $project->id, 'status' => 'draft'])
+            ->orderBy(['created_at' => 'DESC', 'id' => 'DESC'])
+            ->first();
+        if ($draft === null) {
+            try {
+                $draft = $this->Projects->getConnection()->transactional(function () use ($project, $sourceVersion) {
+                    $newDraft = $this->Projects->ProjectVersions->newEntity([
+                        'project_id' => $project->id,
+                        'name' => __('Brouillon {0}', FrozenTime::now()->format('Y-m-d H:i')),
+                        'status' => 'draft',
+                        'published_at' => null,
+                    ]);
+                    $newDraft = $this->Projects->ProjectVersions->saveOrFail($newDraft);
+                    $this->copyVersionSnapshot($sourceVersion, $newDraft);
+
+                    return $newDraft;
+                });
+            } catch (Throwable) {
+                $this->Flash->error(__('Impossible de préparer le brouillon. La version publiée reste inchangée.'));
+
+                return $this->redirect([
+                    'controller' => 'ProjectVersions',
+                    'action' => 'view',
+                    $sourceVersion->id,
+                ]);
+            }
+            $this->Flash->success(__('Un brouillon a été créé pour vos modifications.'));
+        }
+
+        return $this->redirect([
+            'controller' => 'ProjectVersions',
+            'action' => 'view',
+            $draft->id,
+        ]);
     }
 
     public function deleteDraftVersion($projectId = null, $versionId = null): Response
@@ -422,31 +776,47 @@ class ProjectsController extends AppController
 
     public function archive($projectId = null): Response
     {
-        $this->request->allowMethod(['post']);
+        return $this->closeProject($projectId, 'archived');
+    }
 
-        $project = $this->Projects->get($projectId, contain: ['ProjectVersions']);
+    public function cancel($projectId = null): Response
+    {
+        return $this->closeProject($projectId, 'cancelled');
+    }
+
+    private function closeProject($projectId, string $status): Response
+    {
+        $this->request->allowMethod(['post']);
+        $project = $this->Projects->get($projectId);
         if ($response = $this->projectManageDeniedResponse($project)) {
             return $response;
         }
-        $connection = $this->Projects->getConnection();
+        if ($project->parent_project_id !== null) {
+            $this->Flash->error(__('Un projet enfant ne peut pas être {0} seul.', $status === 'archived' ? __('archivé') : __('annulé')));
 
-        try {
-            $connection->transactional(function () use ($project): void {
-                foreach ($project->project_versions ?? [] as $version) {
-                    if ($version->status !== 'published') {
-                        $this->Projects->ProjectVersions->deleteOrFail($version);
-                    }
-                }
+            return $this->redirect(['action' => 'view', $project->id]);
+        }
+        $projectIds = $this->descendantProjectIds((int)$project->id);
+        $this->Projects->updateAll(['status' => $status], ['id IN' => $projectIds]);
+        $this->Flash->success($status === 'archived'
+            ? __('Le projet et ses projets enfants ont été archivés.')
+            : __('Le projet et ses projets enfants ont été annulés.'));
 
-                $project->status = 'archived';
-                $this->Projects->saveOrFail($project);
-            });
-            $this->Flash->success(__('The project has been archived.'));
-        } catch (RuntimeException $exception) {
-            $this->Flash->error($exception->getMessage());
+        return $this->redirect(['action' => 'index']);
+    }
+
+    /** @return array<int, int> */
+    private function descendantProjectIds(int $projectId): array
+    {
+        $ids = [$projectId];
+        $pending = [$projectId];
+        while ($pending !== []) {
+            $children = $this->Projects->find()->select(['id'])->where(['parent_project_id IN' => $pending])->all()->extract('id')->toList();
+            $pending = array_values(array_diff(array_map('intval', $children), $ids));
+            $ids = array_merge($ids, $pending);
         }
 
-        return $this->projectWorkspaceRedirect((int)$project->id);
+        return $ids;
     }
 
     public function delete($id = null): Response
@@ -467,13 +837,69 @@ class ProjectsController extends AppController
             return $this->redirect(['action' => 'view', $project->id]);
         }
 
-        if ($this->Projects->delete($project)) {
-            $this->Flash->success(__('The project has been deleted.'));
+        $project->deleted_at = FrozenTime::now();
+        $project->deleted_by_user_id = $this->currentUserId();
+        if ($this->Projects->save($project)) {
+            $this->Flash->success(__('Le projet a été déplacé dans la corbeille.'));
         } else {
             $this->Flash->error(__('The project could not be deleted. Please, try again.'));
         }
 
         return $this->redirect(['action' => 'index']);
+    }
+
+    public function trash(): ?Response
+    {
+        if ($response = $this->requireAdminAccess(__('La corbeille est réservée aux administrateurs.'))) {
+            return $response;
+        }
+
+        $projects = $this->Projects->find()
+            ->contain(['Departments', 'Services', 'Teams'])
+            ->where(['Projects.deleted_at IS NOT' => null])
+            ->orderBy(['Projects.deleted_at' => 'DESC', 'Projects.id' => 'DESC'])
+            ->all();
+        $this->set(compact('projects'));
+
+        return null;
+    }
+
+    public function restore($id = null): Response
+    {
+        $this->request->allowMethod(['post']);
+        if ($response = $this->requireAdminAccess(__('La restauration est réservée aux administrateurs.'))) {
+            return $response;
+        }
+        $project = $this->Projects->get($id);
+        if ($project->deleted_at === null) {
+            $this->Flash->error(__('Ce projet n’est pas dans la corbeille.'));
+        } else {
+            $project->deleted_at = null;
+            $project->deleted_by_user_id = null;
+            $this->Projects->saveOrFail($project);
+            $this->Flash->success(__('Le projet a été rétabli.'));
+        }
+
+        return $this->redirect(['action' => 'trash']);
+    }
+
+    public function purge($id = null): Response
+    {
+        $this->request->allowMethod(['post', 'delete']);
+        if ($response = $this->requireAdminAccess(__('La suppression définitive est réservée aux administrateurs.'))) {
+            return $response;
+        }
+        $project = $this->Projects->get($id);
+        if ($project->deleted_at === null) {
+            $this->Flash->error(__('Seuls les projets de la corbeille peuvent être supprimés définitivement.'));
+        } elseif ($this->Projects->exists(['parent_project_id' => $project->id])) {
+            $this->Flash->error(__('Ce projet est encore lié à un autre projet et ne peut pas être supprimé définitivement.'));
+        } else {
+            $this->Projects->deleteOrFail($project);
+            $this->Flash->success(__('Le projet a été supprimé définitivement.'));
+        }
+
+        return $this->redirect(['action' => 'trash']);
     }
 
     private function projectWorkspaceRedirect(int $projectId): Response
@@ -614,7 +1040,7 @@ class ProjectsController extends AppController
             $data['code'] = $this->nextProjectCode($data['name']);
         }
         if (!array_key_exists('status', $data) || $data['status'] === '') {
-            $data['status'] = 'draft';
+            $data['status'] = 'active';
         }
 
         $data['is_program'] = $level === 'society' ? '1' : '0';
@@ -632,6 +1058,104 @@ class ProjectsController extends AppController
         $data['has_level_skip'] = !empty($data['has_level_skip']) ? '1' : '0';
 
         return $data;
+    }
+
+    /** @return array{departments: array<int|string, string>, services: array<int|string, string>, teams: array<int|string, string>} */
+    private function projectScopeOptions(?string $level = null): array
+    {
+        return [
+            'departments' => $level === null || $level === 'department'
+                ? $this->Projects->Departments->find('list', limit: 200)->orderBy(['Departments.name' => 'ASC'])->toArray()
+                : [],
+            'services' => $level === null || $level === 'service'
+                ? $this->Projects->Services->find('list', limit: 200)->orderBy(['Services.name' => 'ASC'])->toArray()
+                : [],
+            'teams' => $level === null || $level === 'team'
+                ? $this->Projects->Teams->find('list', limit: 200)->orderBy(['Teams.name' => 'ASC'])->toArray()
+                : [],
+        ];
+    }
+
+    /**
+     * @return array{warnings: array<int, string>, blockers: array<int, string>}
+     */
+    private function scopeChangeDiagnosis($currentProject, $proposedProject): array
+    {
+        $levelLabels = [
+            'society' => __('Société / programme'),
+            'department' => __('Département'),
+            'service' => __('Service'),
+            'team' => __('Équipe'),
+        ];
+        $ranks = ['society' => 1, 'department' => 2, 'service' => 3, 'team' => 4];
+        $warnings = [];
+        $blockers = [];
+        $currentLevel = (string)$currentProject->organization_level;
+        $proposedLevel = (string)$proposedProject->organization_level;
+
+        if ($currentLevel !== $proposedLevel) {
+            $warnings[] = __('Le niveau passe de {0} à {1}.', $levelLabels[$currentLevel] ?? $currentLevel, $levelLabels[$proposedLevel] ?? $proposedLevel);
+        }
+        if ((bool)$currentProject->is_program !== (bool)$proposedProject->is_program) {
+            $warnings[] = (bool)$proposedProject->is_program
+                ? __('Le projet deviendra un programme société.')
+                : __('Le projet ne sera plus traité comme un programme société.');
+        }
+
+        $versions = $this->Projects->ProjectVersions->find()->where(['project_id' => $currentProject->id]);
+        $versionCount = $versions->count();
+        if ($versionCount > 0) {
+            $warnings[] = __('Les {0} version(s) de planning, leurs activités, jalons et charges sont conservés. Les vues métier les afficheront dans le nouveau périmètre.', $versionCount);
+        }
+        $reportCount = $this->Projects->PublicationReports->find()->where(['project_id' => $currentProject->id])->count();
+        if ($reportCount > 0) {
+            $warnings[] = __('Les {0} rapport(s) de publication restent rattachés à ce projet et sont conservés.', $reportCount);
+        }
+
+        $parentId = $proposedProject->parent_project_id;
+        if ($parentId !== null && $parentId !== '') {
+            $parent = $this->Projects->find()->select(['id', 'organization_level'])->where(['id' => $parentId])->first();
+            if ($parent === null) {
+                $blockers[] = __('Le projet parent sélectionné n’existe plus.');
+            } elseif (($ranks[(string)$parent->organization_level] ?? 99) >= ($ranks[$proposedLevel] ?? 0)) {
+                $blockers[] = __('Le parent doit être situé à un niveau strictement supérieur au nouveau niveau du projet.');
+            } elseif ($this->wouldCreateProjectCycle((int)$currentProject->id, (int)$parentId)) {
+                $blockers[] = __('Le parent sélectionné est un descendant de ce projet et créerait un cycle hiérarchique.');
+            }
+        }
+
+        $children = $this->Projects->find()
+            ->select(['id', 'name', 'organization_level'])
+            ->where(['parent_project_id' => $currentProject->id])
+            ->all();
+        foreach ($children as $child) {
+            if (($ranks[(string)$child->organization_level] ?? 0) <= ($ranks[$proposedLevel] ?? 99)) {
+                $blockers[] = __('Le projet enfant « {0} » ({1}) ne serait plus situé sous un parent de niveau supérieur. Modifiez d’abord son rattachement ou son périmètre.', $child->name, $levelLabels[(string)$child->organization_level] ?? $child->organization_level);
+            }
+        }
+
+        return compact('warnings', 'blockers');
+    }
+
+    private function wouldCreateProjectCycle(int $projectId, int $parentProjectId): bool
+    {
+        $visited = [];
+        while ($parentProjectId > 0 && !isset($visited[$parentProjectId])) {
+            if ($parentProjectId === $projectId) {
+                return true;
+            }
+            $visited[$parentProjectId] = true;
+            $parent = $this->Projects->find()
+                ->select(['id', 'parent_project_id'])
+                ->where(['id' => $parentProjectId])
+                ->first();
+            if ($parent === null || $parent->parent_project_id === null) {
+                return false;
+            }
+            $parentProjectId = (int)$parent->parent_project_id;
+        }
+
+        return false;
     }
 
     private function nextProjectCode(string $name): string

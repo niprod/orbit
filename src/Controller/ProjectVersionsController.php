@@ -3,7 +3,9 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use App\Service\ProjectExcelExporter;
 use Cake\I18n\Date;
+use Cake\Http\Response;
 use Cake\ORM\Query\SelectQuery;
 
 /**
@@ -13,6 +15,70 @@ use Cake\ORM\Query\SelectQuery;
  */
 class ProjectVersionsController extends AppController
 {
+    public function export(?string $id = null): Response
+    {
+        $projectVersion = $this->ProjectVersions->get($id, contain: [
+            'Projects' => ['Departments', 'Services', 'Teams'],
+            'Activities' => function (SelectQuery $query): SelectQuery {
+                return $query->contain(['Roles', 'ActivityRoleLoads'])->orderBy(['Activities.sort_order' => 'ASC', 'Activities.id' => 'ASC']);
+            },
+            'Milestones' => function (SelectQuery $query): SelectQuery {
+                return $query->contain(['Activities'])->orderBy(['Milestones.id' => 'ASC']);
+            },
+        ]);
+        if ($response = $this->projectAccessDeniedResponse($projectVersion->project)) {
+            return $response;
+        }
+
+        $yearsBefore = min(10, max(1, (int)$this->request->getQuery('grid_years_before', 1)));
+        $yearsAfter = min(10, max(2, (int)$this->request->getQuery('grid_years_after', 2)));
+        $months = $this->buildGridMonths(new \DateTimeImmutable('first day of this month'), $yearsBefore, $yearsAfter);
+        $activityLoadTotals = [];
+        foreach ($projectVersion->activities ?? [] as $activity) {
+            foreach ($activity->activity_role_loads ?? [] as $load) {
+                $activityLoadTotals[(int)$activity->id][$load->month_key] =
+                    ($activityLoadTotals[(int)$activity->id][$load->month_key] ?? 0.0) + (float)$load->load_value;
+            }
+        }
+        $activityRows = $this->buildActivityRows($projectVersion->activities ?? [], $activityLoadTotals, $months);
+        $totalLoadByMonth = $this->emptyMonthTotals($months);
+        foreach ($activityRows as $row) {
+            if (!$row['is_leaf']) {
+                continue;
+            }
+            foreach ($months as $month) {
+                $totalLoadByMonth[$month['key']] += (float)($row['month_totals'][$month['key']] ?? 0.0);
+            }
+        }
+        $possibleByMonth = $this->emptyMonthTotals($months);
+        foreach ($this->projectCapacityByRoleMonth($projectVersion->project, $months) as $roleMonthTotals) {
+            foreach ($months as $month) {
+                $possibleByMonth[$month['key']] += (float)($roleMonthTotals[$month['key']] ?? 0.0);
+            }
+        }
+        $remainingByMonth = $this->emptyMonthTotals($months);
+        foreach ($months as $month) {
+            $monthKey = $month['key'];
+            $totalLoadByMonth[$monthKey] = round($totalLoadByMonth[$monthKey], 2);
+            $possibleByMonth[$monthKey] = round($possibleByMonth[$monthKey], 2);
+            $remainingByMonth[$monthKey] = round($possibleByMonth[$monthKey] - $totalLoadByMonth[$monthKey], 2);
+        }
+        $contents = (new ProjectExcelExporter())->export(
+            $projectVersion,
+            $activityRows,
+            $months,
+            $totalLoadByMonth,
+            $remainingByMonth,
+            $possibleByMonth,
+        );
+        $filename = $this->exportFilename((string)$projectVersion->project->code, (string)$projectVersion->name);
+
+        return $this->response
+            ->withType('xlsx')
+            ->withHeader('Content-Disposition', 'attachment; filename="' . $filename . '"')
+            ->withStringBody($contents);
+    }
+
     /**
      * Index method
      *
@@ -204,6 +270,14 @@ class ProjectVersionsController extends AppController
         }
 
         return $months;
+    }
+
+    private function exportFilename(string $projectCode, string $versionName): string
+    {
+        $name = trim($projectCode . '-' . $versionName);
+        $name = preg_replace('/[^A-Za-z0-9_-]+/', '-', $name) ?? 'projet';
+
+        return trim($name, '-') . '.xlsx';
     }
 
     /**

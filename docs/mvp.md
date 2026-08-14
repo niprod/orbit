@@ -63,14 +63,14 @@ Le MVP doit être exploitable rapidement par un petit groupe d'utilisateurs pilo
 - autoriser plusieurs versions de travail en parallèle pour un projet
 - nommer les versions de planning pour les distinguer
 - choisir une version source à copier lors de la création d'une version de travail
-- autoriser la copie depuis une version de travail, publiée ou archivée
+- autoriser la copie depuis une version de travail, publiée ou archivée, notamment pour charger une ancienne publication en brouillon
 - créer une version de planning vide
 - supprimer une version de travail
 - supprimer directement une version de travail, même si elle contient des données de planning
 - publier explicitement une version de planning
 - garantir qu'une seule version de planning est publique par projet
 - rendre la version publiée totalement en lecture seule
-- archiver automatiquement l'ancienne version publiée lorsqu'une nouvelle version est publiée
+- archiver automatiquement l'ancienne version publiée, puis créer un brouillon à partir de la publication au premier besoin de modification
 - conserver les versions archivées en lecture seule
 - afficher les versions archivées par défaut dans l'interface
 - créer automatiquement un rapport de publication à chaque publication
@@ -82,7 +82,7 @@ Le MVP doit être exploitable rapidement par un petit groupe d'utilisateurs pilo
 - garder les informations de base du projet hors version
 - archiver un projet en lecture seule
 - supprimer les versions `draft` et `archived` lorsqu'un projet est archivé
-- conserver les versions publiées et les rapports lors de l'archivage d'un projet
+- conserver toutes les versions et les rapports lors de l'archivage ou de l'annulation d'un projet ; propager cette fermeture aux projets enfants
 - supprimer un projet non lié à un autre projet
 - réserver à l'`Admin` la suppression d'un projet lié à un autre projet
 

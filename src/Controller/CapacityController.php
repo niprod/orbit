@@ -45,6 +45,9 @@ class CapacityController extends AppController
             if (!$this->projectMatchesScope($project, $scope)) {
                 continue;
             }
+            if ($project?->status === 'cancelled' || $load->activity?->project_version?->status !== 'published') {
+                continue;
+            }
 
             $this->registerMonthBound($monthBounds, $load->month_key);
         }
@@ -87,6 +90,9 @@ class CapacityController extends AppController
         foreach ($activityRoleLoads as $load) {
             $project = $load->activity?->project;
             if (!$this->projectMatchesScope($project, $scope)) {
+                continue;
+            }
+            if ($project?->status === 'cancelled' || $load->activity?->project_version?->status !== 'published') {
                 continue;
             }
             if ($project !== null && !$this->canViewProject($project)) {
