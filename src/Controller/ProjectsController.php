@@ -306,7 +306,9 @@ class ProjectsController extends AppController
     {
         $query = $this->Projects->Departments->find('list')->orderBy(['Departments.name' => 'ASC']);
         if (!$access['all']) {
-            $query->where(['Departments.id IN' => $access['departments']]);
+            $query->where($access['departments'] === []
+                ? ['Departments.id IS' => null]
+                : ['Departments.id IN' => $access['departments']]);
         }
 
         return $query->toArray();
@@ -317,7 +319,14 @@ class ProjectsController extends AppController
     {
         $query = $this->Projects->Services->find('list')->orderBy(['Services.name' => 'ASC']);
         if (!$access['all']) {
-            $query->where(['OR' => [['Services.id IN' => $access['services']], ['Services.department_id IN' => $access['departments']]]]);
+            $conditions = [];
+            if ($access['services'] !== []) {
+                $conditions[] = ['Services.id IN' => $access['services']];
+            }
+            if ($access['departments'] !== []) {
+                $conditions[] = ['Services.department_id IN' => $access['departments']];
+            }
+            $query->where($conditions === [] ? ['Services.id IS' => null] : ['OR' => $conditions]);
         }
 
         return $query->toArray();
@@ -328,12 +337,18 @@ class ProjectsController extends AppController
     {
         $query = $this->Projects->Teams->find('list')->orderBy(['Teams.name' => 'ASC']);
         if (!$access['all']) {
-            $services = $this->Projects->Services->find()->select(['id'])->where(['department_id IN' => $access['departments']]);
-            $query->where(['OR' => [
-                ['Teams.department_id IN' => $access['departments']],
-                ['Teams.service_id IN' => $access['services']],
-                ['Teams.service_id IN' => $services],
-            ]]);
+            $conditions = [];
+            if ($access['departments'] !== []) {
+                $services = $this->Projects->Services->find()
+                    ->select(['id'])
+                    ->where(['department_id IN' => $access['departments']]);
+                $conditions[] = ['Teams.department_id IN' => $access['departments']];
+                $conditions[] = ['Teams.service_id IN' => $services];
+            }
+            if ($access['services'] !== []) {
+                $conditions[] = ['Teams.service_id IN' => $access['services']];
+            }
+            $query->where($conditions === [] ? ['Teams.id IS' => null] : ['OR' => $conditions]);
         }
 
         return $query->toArray();

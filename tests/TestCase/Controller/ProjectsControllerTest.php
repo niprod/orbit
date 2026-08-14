@@ -59,6 +59,31 @@ class ProjectsControllerTest extends TestCase
         $this->assertResponseContains('Refermez ce panneau pour les effacer.');
     }
 
+    public function testIndexHandlesAManagerWithoutDepartmentOrService(): void
+    {
+        $users = $this->getTableLocator()->get('Users');
+        $user = $users->saveOrFail($users->newEntity([
+            'first_name' => 'Tristan',
+            'last_name' => 'Caron',
+            'email' => 'tristan.caron@example.test',
+        ]));
+        $permissions = $this->getTableLocator()->get('UserPermissions');
+        $permissions->saveOrFail($permissions->newEntity([
+            'user_id' => $user->id,
+            'role' => 'manager',
+            'scope_level' => null,
+            'department_id' => null,
+            'service_id' => null,
+            'manager_visibility' => 'own_and_below',
+        ]));
+        $this->session(['Orbit.authenticatedUserId' => $user->id]);
+
+        $this->get('/projects');
+
+        $this->assertResponseOk();
+        $this->assertResponseContains('Aucun projet trouvé');
+    }
+
     public function testIndexFiltersProjectsWithoutPlanning(): void
     {
         $this->get('/projects?planning_status=none');
