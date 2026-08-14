@@ -672,7 +672,11 @@ class ProjectsController extends AppController
         if ((int)$sourceVersion->project_id !== (int)$project->id || $sourceVersion->status === 'draft') {
             $this->Flash->error(__('La version sélectionnée ne peut pas servir de référence publiée.'));
 
-            return $this->redirect(['controller' => 'ProjectVersions', 'action' => $sourceVersion->id]);
+            return $this->redirect([
+                'controller' => 'ProjectVersions',
+                'action' => 'view',
+                'pass' => [$sourceVersion->id],
+            ]);
         }
 
         $draft = $this->Projects->ProjectVersions->find()
@@ -695,7 +699,11 @@ class ProjectsController extends AppController
             $this->Flash->success(__('Un brouillon a été créé pour vos modifications.'));
         }
 
-        return $this->redirect(['controller' => 'ProjectVersions', 'action' => $draft->id]);
+        return $this->redirect([
+            'controller' => 'ProjectVersions',
+            'action' => 'view',
+            'pass' => [$draft->id],
+        ]);
     }
 
     public function deleteDraftVersion($projectId = null, $versionId = null): Response
