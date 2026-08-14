@@ -66,6 +66,7 @@ class ProjectVersionsControllerTest extends TestCase
         $this->assertResponseContains('Workpackage / Task');
         $this->assertResponseContains('data-project-version-switch');
         $this->assertResponseContains('Exporter Excel');
+        $this->assertResponseContains('aria-label="Export"');
     }
 
     public function testExportDownloadsAnExcelWorkbook(): void

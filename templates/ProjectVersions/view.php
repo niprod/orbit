@@ -48,16 +48,6 @@ $gridShellAfterUrl = $this->Url->build([
         'grid_years_after' => $gridYearsAfter + 1,
     ],
 ]);
-$exportUrl = $this->Url->build([
-    'controller' => 'ProjectVersions',
-    'action' => 'export',
-    $projectVersion->id,
-    '?' => [
-        'grid_years_before' => $gridYearsBefore,
-        'grid_years_after' => $gridYearsAfter,
-    ],
-]);
-
 $formatNumber = static function ($value): string {
     $number = (float)$value;
     if (abs($number) < 0.005) {
@@ -95,7 +85,6 @@ $projectStatusOptions = [
         </p>
     </div>
     <div class="orbit-status-row">
-        <?= $this->Html->link(__('Exporter Excel'), $exportUrl, ['class' => 'button button-outline']) ?>
         <span class="orbit-pill"><?= h(__('Version {0}', $projectVersion->status)) ?></span>
         <span class="orbit-pill"><?= h(__('{0} activité(s)', count($activityRows))) ?></span>
         <?php if ($outOfPeriodLoads !== []): ?>

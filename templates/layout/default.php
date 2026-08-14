@@ -53,6 +53,7 @@ $ribbonIcons = [
     'delete' => '<svg viewBox="0 0 32 32" focusable="false"><path class="orbit-icon-danger" d="M11 11l10 10M21 11L11 21"/><path class="orbit-icon-line" d="M8 8h16M13 8V6h6v2M10 11l1 15h10l1-15"/></svg>',
     'department' => '<svg viewBox="0 0 32 32" focusable="false"><path class="orbit-icon-paper" d="M6 8h20v18H6z"/><path class="orbit-icon-line" d="M11 26V6h10v20M10 13h3M10 18h3M19 13h3M19 18h3"/><path class="orbit-icon-accent-fill" d="M14 22h4v4h-4z"/></svg>',
     'edit' => '<svg viewBox="0 0 32 32" focusable="false"><path class="orbit-icon-paper" d="M7 6h15v20H7z"/><path class="orbit-icon-line" d="M11 12h8M11 17h6"/><path class="orbit-icon-accent" d="M18 23l6-6 3 3-6 6-4 1z"/></svg>',
+    'export' => '<svg viewBox="0 0 32 32" focusable="false"><path class="orbit-icon-paper" d="M7 5h14l4 4v18H7z"/><path class="orbit-icon-line" d="M21 5v5h5M11 15h10M11 20h6M16 11v11M12 18l4 4 4-4"/><path class="orbit-icon-accent-fill" d="M9 10h7v5H9z"/></svg>',
     'filter' => '<svg viewBox="0 0 32 32" focusable="false"><path class="orbit-icon-paper" d="M6 7h20l-8 9v7l-4 2v-9z"/><path class="orbit-icon-line" d="M6 7h20l-8 9v7l-4 2v-9z"/><path class="orbit-icon-accent" d="M22 21h6M25 18v6"/></svg>',
     'milestone' => '<svg viewBox="0 0 32 32" focusable="false"><path class="orbit-icon-line" d="M9 6v22M10 8h14l-3 5 3 5H10"/><path class="orbit-icon-accent-fill" d="M11 10h9l-2 3 2 3h-9z"/></svg>',
     'new-project' => '<svg viewBox="0 0 32 32" focusable="false"><path class="orbit-icon-paper" d="M6 8h20v18H6z"/><path class="orbit-icon-line" d="M6 14h20M13 8v18"/><path class="orbit-icon-accent" d="M21 20h6M24 17v6"/></svg>',
@@ -249,6 +250,24 @@ $ribbonCommandContent = static function (string $icon, string $label) use ($ribb
                             <div class="orbit-command-group-label"><?= h(__('Planning')) ?></div>
                         </div>
                         <?php endif; ?>
+                        <div class="orbit-command-group orbit-command-group-labeled" aria-label="<?= h(__('Export')) ?>">
+                            <div class="orbit-command-set">
+                                <?= $this->Html->link(
+                                    $ribbonCommandContent('export', (string)__('Exporter Excel')),
+                                    [
+                                        'controller' => 'ProjectVersions',
+                                        'action' => 'export',
+                                        $projectVersion->id,
+                                        '?' => [
+                                            'grid_years_before' => $gridYearsBefore ?? 1,
+                                            'grid_years_after' => $gridYearsAfter ?? 2,
+                                        ],
+                                    ],
+                                    ['class' => 'orbit-command orbit-command-large', 'escape' => false],
+                                ) ?>
+                            </div>
+                            <div class="orbit-command-group-label"><?= h(__('Export')) ?></div>
+                        </div>
                         <div class="orbit-command-group orbit-command-group-labeled" aria-label="<?= h(__('Affichage')) ?>">
                             <div class="orbit-command-set">
                                 <div class="orbit-command-stack">
