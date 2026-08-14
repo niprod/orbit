@@ -44,36 +44,37 @@ $currentUserName = !empty($orbitCurrentUser)
     : __('No user selected');
 $currentRole = $orbitCurrentPermission !== null ? $orbitCurrentPermission->role : '';
 $orbitCssVersion = (string)filemtime(WWW_ROOT . 'css' . DS . 'orbit.css');
-// phpcs:disable Generic.Files.LineLength.TooLong
 $ribbonIcons = [
-    'activity' => '<svg viewBox="0 0 32 32" focusable="false"><path class="orbit-icon-paper" d="M7 5h14l4 4v18H7z"/><path class="orbit-icon-line" d="M21 5v5h5M11 14h9M11 19h7"/><path class="orbit-icon-accent" d="M21 21h5M23.5 18.5v5"/></svg>',
-    'archive' => '<svg viewBox="0 0 32 32" focusable="false"><path class="orbit-icon-paper" d="M7 11h18v14H7z"/><path class="orbit-icon-line" d="M5 7h22v4H5zM12 15h8"/><path class="orbit-icon-muted-fill" d="M11 20h10v3H11z"/></svg>',
-    'back' => '<svg viewBox="0 0 32 32" focusable="false"><path class="orbit-icon-line" d="M19 8l-8 8 8 8M12 16h14"/><path class="orbit-icon-muted" d="M7 6v20"/></svg>',
-    'capacity' => '<svg viewBox="0 0 32 32" focusable="false"><path class="orbit-icon-paper" d="M6 8h20v16H6z"/><path class="orbit-icon-line" d="M6 14h20M12 8v16M19 8v16"/><path class="orbit-icon-accent-fill" d="M8 17h8v5H8zM20 10h4v12h-4z"/></svg>',
-    'delete' => '<svg viewBox="0 0 32 32" focusable="false"><path class="orbit-icon-danger" d="M11 11l10 10M21 11L11 21"/><path class="orbit-icon-line" d="M8 8h16M13 8V6h6v2M10 11l1 15h10l1-15"/></svg>',
-    'department' => '<svg viewBox="0 0 32 32" focusable="false"><path class="orbit-icon-paper" d="M6 8h20v18H6z"/><path class="orbit-icon-line" d="M11 26V6h10v20M10 13h3M10 18h3M19 13h3M19 18h3"/><path class="orbit-icon-accent-fill" d="M14 22h4v4h-4z"/></svg>',
-    'edit' => '<svg viewBox="0 0 32 32" focusable="false"><path class="orbit-icon-paper" d="M7 6h15v20H7z"/><path class="orbit-icon-line" d="M11 12h8M11 17h6"/><path class="orbit-icon-accent" d="M18 23l6-6 3 3-6 6-4 1z"/></svg>',
-    'export' => '<svg viewBox="0 0 32 32" focusable="false"><path class="orbit-icon-paper" d="M7 5h14l4 4v18H7z"/><path class="orbit-icon-line" d="M21 5v5h5M11 15h10M11 20h6M16 11v11M12 18l4 4 4-4"/><path class="orbit-icon-accent-fill" d="M9 10h7v5H9z"/></svg>',
-    'filter' => '<svg viewBox="0 0 32 32" focusable="false"><path class="orbit-icon-paper" d="M6 7h20l-8 9v7l-4 2v-9z"/><path class="orbit-icon-line" d="M6 7h20l-8 9v7l-4 2v-9z"/><path class="orbit-icon-accent" d="M22 21h6M25 18v6"/></svg>',
-    'milestone' => '<svg viewBox="0 0 32 32" focusable="false"><path class="orbit-icon-line" d="M9 6v22M10 8h14l-3 5 3 5H10"/><path class="orbit-icon-accent-fill" d="M11 10h9l-2 3 2 3h-9z"/></svg>',
-    'new-project' => '<svg viewBox="0 0 32 32" focusable="false"><path class="orbit-icon-paper" d="M6 8h20v18H6z"/><path class="orbit-icon-line" d="M6 14h20M13 8v18"/><path class="orbit-icon-accent" d="M21 20h6M24 17v6"/></svg>',
-    'new-version' => '<svg viewBox="0 0 32 32" focusable="false"><path class="orbit-icon-paper" d="M8 7h13l4 4v16H8z"/><path class="orbit-icon-line" d="M21 7v5h5M12 16h8M12 20h6"/><path class="orbit-icon-accent" d="M22 23h5M24.5 20.5v5"/></svg>',
-    'next' => '<svg viewBox="0 0 32 32" focusable="false"><path class="orbit-icon-line" d="M13 8l8 8-8 8M6 16h14"/><path class="orbit-icon-muted" d="M25 6v20"/></svg>',
-    'person-add' => '<svg viewBox="0 0 32 32" focusable="false"><path class="orbit-icon-paper" d="M8 26c1-5 5-8 9-8s8 3 9 8"/><circle class="orbit-icon-paper" cx="17" cy="11" r="5"/><path class="orbit-icon-line" d="M8 26c1-5 5-8 9-8s8 3 9 8M17 16a5 5 0 1 0 0-10 5 5 0 0 0 0 10z"/><path class="orbit-icon-accent" d="M7 12h6M10 9v6"/></svg>',
-    'previous' => '<svg viewBox="0 0 32 32" focusable="false"><path class="orbit-icon-line" d="M19 8l-8 8 8 8M12 16h14"/><path class="orbit-icon-muted" d="M7 6v20"/></svg>',
-    'project' => '<svg viewBox="0 0 32 32" focusable="false"><path class="orbit-icon-paper" d="M6 8h20v16H6z"/><path class="orbit-icon-line" d="M6 14h20M12 8v16"/><path class="orbit-icon-accent-fill" d="M15 17h8v4h-8z"/></svg>',
-    'publish' => '<svg viewBox="0 0 32 32" focusable="false"><path class="orbit-icon-paper" d="M8 7h16v18H8z"/><path class="orbit-icon-line" d="M12 15l3 3 6-7M11 22h10"/><path class="orbit-icon-accent" d="M24 19v7H8v-7"/></svg>',
-    'remove' => '<svg viewBox="0 0 32 32" focusable="false"><path class="orbit-icon-paper" d="M7 7h18v18H7z"/><path class="orbit-icon-line" d="M11 16h10"/><path class="orbit-icon-danger" d="M21 11l-10 10"/></svg>',
-    'role' => '<svg viewBox="0 0 32 32" focusable="false"><path class="orbit-icon-paper" d="M7 9h18v15H7z"/><path class="orbit-icon-line" d="M11 9V7h10v2M11 15h10M11 20h7"/><path class="orbit-icon-accent-fill" d="M21 18h5v5h-5z"/></svg>',
-    'service' => '<svg viewBox="0 0 32 32" focusable="false"><path class="orbit-icon-paper" d="M7 11h18v14H7z"/><path class="orbit-icon-line" d="M10 11V8h12v3M11 16h10M11 21h7"/><path class="orbit-icon-accent-fill" d="M20 19h5v5h-5z"/></svg>',
-    'subactivity' => '<svg viewBox="0 0 32 32" focusable="false"><path class="orbit-icon-line" d="M8 7v18h8M12 13h7M12 19h7"/><path class="orbit-icon-paper" d="M16 10h10v12H16z"/><path class="orbit-icon-accent" d="M22 22h5M24.5 19.5v5"/></svg>',
-    'team' => '<svg viewBox="0 0 32 32" focusable="false"><circle class="orbit-icon-paper" cx="12" cy="11" r="4"/><circle class="orbit-icon-paper" cx="21" cy="12" r="3"/><path class="orbit-icon-line" d="M5 25c1-5 4-8 8-8s7 3 8 8M18 18c3 0 6 2 7 6"/><path class="orbit-icon-accent" d="M22 7h6M25 4v6"/></svg>',
-    'today' => '<svg viewBox="0 0 32 32" focusable="false"><path class="orbit-icon-paper" d="M7 8h18v17H7z"/><path class="orbit-icon-line" d="M7 13h18M11 6v5M21 6v5"/><path class="orbit-icon-accent-fill" d="M12 16h8v6h-8z"/></svg>',
-    'user-add' => '<svg viewBox="0 0 32 32" focusable="false"><circle class="orbit-icon-paper" cx="14" cy="11" r="5"/><path class="orbit-icon-line" d="M5 26c1-5 5-8 9-8s8 3 9 8M14 16a5 5 0 1 0 0-10 5 5 0 0 0 0 10z"/><path class="orbit-icon-accent" d="M22 12h6M25 9v6"/></svg>',
+    'activity' => '/svg-images/Activité.svg',
+    'archive' => '/svg-images/Archiver.svg',
+    'back' => '/svg-images/Retour aux projets.svg',
+    'capacity' => '/svg-images/Capacité.svg',
+    'delete' => '/svg-images/Supprimer.svg',
+    'department' => '/svg-images/Département.svg',
+    'edit' => '/svg-images/Modifier.svg',
+    'export' => '/svg-images/Exporter vers Excel.svg',
+    'filter' => '/svg-images/Filtrer.svg',
+    'milestone' => '/svg-images/Jalon.svg',
+    'new-project' => '/svg-images/Nouveau projet.svg',
+    'new-version' => '/svg-images/Nouvelle version.svg',
+    'next' => '/svg-images/Suivant.svg',
+    'person-add' => '/svg-images/Ajouter une ressource.svg',
+    'previous' => '/svg-images/Précédent.svg',
+    'project' => '/svg-images/Projet.svg',
+    'publish' => '/svg-images/Publier.svg',
+    'remove' => '/svg-images/Retirer - supprimer une association.svg',
+    'role' => '/svg-images/Rôle.svg',
+    'service' => '/svg-images/Service.svg',
+    'subactivity' => '/svg-images/Sous-activité.svg',
+    'team' => '/svg-images/Équipe.svg',
+    'today' => '/svg-images/Aujourdhui.svg',
+    'user-add' => '/svg-images/Ajouter un utilisateur.svg',
 ];
-$ribbonIcon = static function (string $name) use ($ribbonIcons): string {
+$ribbonIcon = function (string $name) use ($ribbonIcons): string {
+    $iconPath = $ribbonIcons[$name] ?? $ribbonIcons['project'];
+
     return '<span class="orbit-command-icon" aria-hidden="true">'
-        . ($ribbonIcons[$name] ?? $ribbonIcons['project'])
+        . '<img src="' . h($this->Url->build($iconPath)) . '" alt="">'
         . '</span>';
 };
 $ribbonCommandContent = static function (string $icon, string $label) use ($ribbonIcon): string {

@@ -403,6 +403,13 @@ textarea {
     display: block;
 }
 
+.orbit-command-icon img {
+    width: 100%;
+    height: 100%;
+    display: block;
+    object-fit: contain;
+}
+
 .orbit-icon-paper {
     fill: #ffffff;
     stroke: #365f7d;
