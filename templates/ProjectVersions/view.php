@@ -538,25 +538,16 @@ $projectStatusOptions = [
     const activityContext = document.querySelector('[data-project-activity-context]');
     const activityModalTitle = document.querySelector('[data-project-activity-modal-title]');
     let selectedActivity = null;
-    let startDraftPromise = null;
-
     const startDraftIfNeeded = (intent = '') => {
-        if (!startDraftForm) return Promise.resolve(false);
+        if (!startDraftForm) return false;
         if (intent) window.sessionStorage.setItem('orbit-project-pending-intent', intent);
-        if (startDraftPromise) return startDraftPromise;
-        startDraftPromise = fetch(startDraftForm.action, {
-            method: 'POST',
-            headers: {'X-CSRF-Token': csrfToken},
-        }).then((response) => {
-            window.location.assign(response.url);
-            return true;
-        }).catch(() => {
-            startDraftPromise = null;
-            setMessage('Impossible de préparer le brouillon.', true);
-            return true;
-        });
+        // This must be a normal form submission: CakePHP's request-method and
+        // CSRF middleware then receive the same POST payload as every other
+        // project command. In particular, do not use fetch here, as its
+        // redirect handling can turn the action into an invalid request.
+        startDraftForm.submit();
 
-        return startDraftPromise;
+        return true;
     };
 
     document.addEventListener('click', (event) => {
@@ -564,6 +555,14 @@ $projectStatusOptions = [
         event.preventDefault();
         event.stopImmediatePropagation();
         startDraftIfNeeded('milestone');
+    }, true);
+
+    document.addEventListener('submit', (event) => {
+        if (!startDraftForm || !event.target.matches('#orbit-project-activity-modal form, #orbit-project-milestone-modal form')) {
+            return;
+        }
+        event.preventDefault();
+        startDraftIfNeeded(event.target.closest('#orbit-project-milestone-modal') ? 'milestone' : 'root');
     }, true);
 
     const parseNumber = (value) => {
@@ -624,13 +623,13 @@ $projectStatusOptions = [
         modal.querySelector('input, select, textarea, button, a')?.focus();
     };
 
-    rootButton?.addEventListener('click', async () => {
-        if (await startDraftIfNeeded('root')) return;
+    rootButton?.addEventListener('click', () => {
+        if (startDraftIfNeeded('root')) return;
         setActivityParent('', 'Racine du projet');
         openModal('orbit-project-activity-modal');
     });
-    childButton?.addEventListener('click', async () => {
-        if (await startDraftIfNeeded('child')) return;
+    childButton?.addEventListener('click', () => {
+        if (startDraftIfNeeded('child')) return;
         if (!selectedActivity || !selectedActivity.canReceiveChild) {
             return;
         }
@@ -644,8 +643,8 @@ $projectStatusOptions = [
         setActivityParent(selectedActivity.activityId, `Sous-activité de ${selectedActivity.activityName}`);
         openModal('orbit-project-activity-modal');
     });
-    deleteButton?.addEventListener('click', async () => {
-        if (await startDraftIfNeeded('delete')) return;
+    deleteButton?.addEventListener('click', () => {
+        if (startDraftIfNeeded('delete')) return;
         if (!selectedActivity?.canDelete || !deleteForm) {
             return;
         }
@@ -824,8 +823,8 @@ $projectStatusOptions = [
     grid.querySelectorAll('[data-project-load-input]').forEach((input) => {
         input.addEventListener('input', () => recalculatePlanningTotals());
         input.addEventListener('change', () => saveLoad(input));
-        input.addEventListener('focus', async () => {
-            if (await startDraftIfNeeded('load')) return;
+        input.addEventListener('focus', () => {
+            if (startDraftIfNeeded('load')) return;
             input.select();
         });
     });
