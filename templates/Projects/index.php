@@ -2,7 +2,6 @@
 /**
  * @var \App\View\AppView $this
  * @var iterable<\App\Model\Entity\Project> $projects
- * @var array<string, int> $stats
  * @var string $scope
  * @var array{service: bool, department: bool, society: bool} $overviewAccess
  * @var array<int, bool> $manageableProjectIds
@@ -70,15 +69,6 @@ if ($scope !== '') {
             <span><?= __('Les filtres s’appliquent automatiquement. Refermez ce panneau pour les effacer.') ?></span>
         </div>
     </form>
-
-    <div class="orbit-project-stats">
-        <div class="card"><strong><?= h((string)($stats['projects'] ?? 0)) ?></strong><div><?= __('Projets') ?></div></div>
-        <div class="card"><strong><?= h((string)($stats['draft_only'] ?? 0)) ?></strong><div><?= __('Brouillons privés') ?></div></div>
-        <div class="card"><strong><?= h((string)($stats['published'] ?? 0)) ?></strong><div><?= __('Publiés') ?></div></div>
-        <div class="card"><strong><?= h((string)($stats['published_with_draft'] ?? 0)) ?></strong><div><?= __('Publiés avec brouillon') ?></div></div>
-        <div class="card"><strong><?= h((string)($stats['archived'] ?? 0)) ?></strong><div><?= __('Archivés') ?></div></div>
-        <div class="card"><strong><?= h((string)($stats['cancelled'] ?? 0)) ?></strong><div><?= __('Annulés') ?></div></div>
-    </div>
 
     <?php if (count($projects) === 0) : ?>
         <div class="orbit-empty-state"><h2><?= __('Aucun projet trouvé') ?></h2><p><?= __('Modifiez vos filtres ou créez un nouveau projet depuis le ruban.') ?></p></div>

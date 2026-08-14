@@ -132,15 +132,6 @@ class ProjectsController extends AppController
             }
             $projectDisplayStatuses[(int)$project->id] = $this->projectDisplayStatus($project);
         }
-        $stats = [
-            'projects' => (clone $visibleProjects)->count(),
-            'programs' => (clone $visibleProjects)->where(['Projects.is_program' => true])->count(),
-            'draft_only' => (clone $visibleProjects)->where(['Projects.status' => 'active', 'Projects.id NOT IN' => $publishedProjectIds])->count(),
-            'published' => (clone $visibleProjects)->where(['Projects.status' => 'active', 'Projects.id IN' => $publishedProjectIds, 'Projects.id NOT IN' => $draftProjectIds])->count(),
-            'published_with_draft' => (clone $visibleProjects)->where(['Projects.status' => 'active', 'Projects.id IN' => $publishedProjectIds, 'Projects.id IN' => $draftProjectIds])->count(),
-            'archived' => (clone $visibleProjects)->where(['Projects.status' => 'archived'])->count(),
-            'cancelled' => (clone $visibleProjects)->where(['Projects.status' => 'cancelled'])->count(),
-        ];
         $access = $this->projectAccessScopes();
         $departments = $this->accessibleDepartmentOptions($access);
         $services = $this->accessibleServiceOptions($access);
@@ -148,7 +139,6 @@ class ProjectsController extends AppController
 
         $this->set(compact(
             'projects',
-            'stats',
             'scope',
             'overviewAccess',
             'manageableProjectIds',
