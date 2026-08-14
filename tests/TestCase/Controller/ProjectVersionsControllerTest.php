@@ -21,6 +21,11 @@ class ProjectVersionsControllerTest extends TestCase
      * @var array<string>
      */
     protected array $fixtures = [
+        'app.Users',
+        'app.UserPermissions',
+        'app.Departments',
+        'app.Services',
+        'app.Teams',
         'app.Projects',
         'app.ProjectVersions',
         'app.Roles',
@@ -29,6 +34,12 @@ class ProjectVersionsControllerTest extends TestCase
         'app.Milestones',
         'app.PublicationReports',
     ];
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->session(['Orbit.authenticatedUserId' => 1]);
+    }
 
     /**
      * Test index method
@@ -54,6 +65,31 @@ class ProjectVersionsControllerTest extends TestCase
         $this->assertResponseOk();
         $this->assertResponseContains('Workpackage / Task');
         $this->assertResponseContains('data-project-version-switch');
+        $this->assertResponseContains('Exporter Excel');
+    }
+
+    public function testExportDownloadsAnExcelWorkbook(): void
+    {
+        $this->get('/project-versions/export/1?grid_years_before=1&grid_years_after=2');
+
+        $this->assertResponseOk();
+        $this->assertHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        $this->assertHeaderContains('Content-Disposition', '.xlsx');
+        $contents = (string)$this->_response->getBody();
+        $this->assertStringStartsWith('PK', $contents);
+
+        $filename = tempnam(sys_get_temp_dir(), 'orbit-test-xlsx-');
+        $this->assertNotFalse($filename);
+        file_put_contents($filename, $contents);
+        $archive = new \ZipArchive();
+        try {
+            $this->assertTrue($archive->open($filename) === true);
+            $this->assertStringContainsString('name="Planning"', (string)$archive->getFromName('xl/workbook.xml'));
+            $this->assertStringContainsString('Lorem ipsum dolor sit amet', (string)$archive->getFromName('xl/worksheets/sheet2.xml'));
+        } finally {
+            $archive->close();
+            unlink($filename);
+        }
     }
 
     /**
